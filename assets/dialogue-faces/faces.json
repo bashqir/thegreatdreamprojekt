@@ -1,0 +1,114 @@
+{
+  "characters": {
+    "Kanna": {
+      "name": "Канна",
+      "image": "Kanna-faces.png",
+      "model": "Kanna.glb",
+      "tile": [
+        98,
+        101
+      ],
+      "cell": [
+        102,
+        105
+      ]
+    },
+    "Patch": {
+      "name": "Латка",
+      "image": "Patch-faces.png",
+      "model": "Patch.glb",
+      "tile": [
+        128,
+        128
+      ],
+      "cell": [
+        132,
+        132
+      ]
+    },
+    "Rivet": {
+      "name": "Клёпа",
+      "image": "Rivet-faces.png",
+      "model": "Rivet.glb",
+      "tile": [
+        112,
+        106
+      ],
+      "cell": [
+        116,
+        110
+      ]
+    },
+    "Wick": {
+      "name": "Фитиль",
+      "image": "Wick-faces.png",
+      "model": "Wick.glb",
+      "tile": [
+        128,
+        128
+      ],
+      "cell": [
+        132,
+        132
+      ]
+    },
+    "Mora": {
+      "name": "Мора",
+      "image": "Mora-faces.png",
+      "model": "Mora.glb",
+      "tile": [
+        128,
+        128
+      ],
+      "cell": [
+        132,
+        132
+      ]
+    },
+    "Doc": {
+      "name": "Док",
+      "image": "Doc-faces.png",
+      "model": "Doc.glb",
+      "tile": [
+        128,
+        128
+      ],
+      "cell": [
+        132,
+        132
+      ]
+    },
+    "Sanko": {
+      "name": "Санко",
+      "image": "Sanko-faces.png",
+      "model": "Sanko.glb",
+      "tile": [
+        128,
+        128
+      ],
+      "cell": [
+        132,
+        132
+      ]
+    }
+  },
+  "emotions": [
+    "neutral",
+    "joy",
+    "angry",
+    "sad"
+  ],
+  "mouths": [
+    "rest",
+    "A",
+    "EI",
+    "O",
+    "U",
+    "MBP"
+  ],
+  "columns": 6,
+  "rows": 8,
+  "gutter": 2,
+  "rowOrder": "emotion * 2 + closed",
+  "origin": "top-left"
+}

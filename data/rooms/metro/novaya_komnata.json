@@ -1,0 +1,279 @@
+{
+ "v": 1,
+ "title": "Новая комната",
+ "w": 20,
+ "d": 12,
+ "indoor": true,
+ "H": 0,
+ "floor": "",
+ "wall": "",
+ "ceil": "",
+ "edge": "",
+ "edgeNone": [],
+ "doors": [
+  false,
+  true,
+  true,
+  true
+ ],
+ "types": [
+  "forge"
+ ],
+ "weight": 1,
+ "on": true,
+ "rotate": true,
+ "special": "auto",
+ "enemies": "manual",
+ "sign": "",
+ "noMargin": false,
+ "items": [
+  {
+   "k": "wall",
+   "len": 9,
+   "h": 0,
+   "t": 0.2,
+   "tex": "",
+   "col": "#ffffff",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 1.2,
+     "h": 2.1,
+     "y": 0
+    }
+   ],
+   "x": -5.5,
+   "z": 1.5,
+   "r": 0,
+   "seed": 467918530
+  },
+  {
+   "k": "wall",
+   "len": 5,
+   "h": 0,
+   "t": 0.2,
+   "tex": "",
+   "col": "#ffffff",
+   "gaps": [],
+   "x": -1,
+   "z": 4,
+   "r": 90,
+   "seed": 658828436
+  },
+  {
+   "k": "wall",
+   "len": 5,
+   "h": 0,
+   "t": 0.2,
+   "tex": "",
+   "col": "#ffffff",
+   "gaps": [],
+   "x": 1,
+   "z": 4,
+   "r": 90,
+   "seed": 606877172
+  },
+  {
+   "k": "wall",
+   "len": 10,
+   "h": 0,
+   "t": 0.2,
+   "tex": "",
+   "col": "#ffffff",
+   "gaps": [],
+   "x": 6,
+   "z": 1.5,
+   "r": 0,
+   "seed": 753974053
+  },
+  {
+   "k": "wall",
+   "len": 20.5,
+   "h": 0,
+   "t": 0.2,
+   "tex": "",
+   "col": "#ffffff",
+   "gaps": [],
+   "x": -0.25,
+   "z": -1.5,
+   "r": 0,
+   "seed": 157156737
+  },
+  {
+   "k": "prop",
+   "id": "dumpster",
+   "x": 3.6,
+   "z": 0.9,
+   "r": 0,
+   "seed": 125263327
+  },
+  {
+   "k": "prop",
+   "id": "trash_bag",
+   "x": 1.5,
+   "z": 1,
+   "r": 0,
+   "seed": 797355187
+  },
+  {
+   "k": "prop",
+   "id": "trash_bag",
+   "x": 2.3,
+   "z": 1.1,
+   "r": 0,
+   "seed": 596964816
+  },
+  {
+   "k": "prop",
+   "id": "trash_bag",
+   "x": 2.4,
+   "z": 0.5,
+   "r": 0,
+   "seed": 253706047
+  },
+  {
+   "k": "prop",
+   "id": "cpipe",
+   "x": -2.3,
+   "z": 0.8,
+   "r": 0,
+   "seed": 696352911,
+   "s": 0.7,
+   "y": 3.6
+  },
+  {
+   "k": "prop",
+   "id": "cpipe",
+   "x": -2.3,
+   "z": -0.7,
+   "r": 0,
+   "seed": 436627330,
+   "s": 0.7,
+   "y": 3.6
+  },
+  {
+   "k": "prop",
+   "id": "workbench",
+   "x": -5,
+   "z": 5.5,
+   "r": 180,
+   "seed": 267603556
+  },
+  {
+   "k": "prop",
+   "id": "ws_shop_bench",
+   "x": -7,
+   "z": 5.5,
+   "r": 180,
+   "seed": 347544428
+  },
+  {
+   "k": "prop",
+   "id": "ws_shop_bench",
+   "x": -3,
+   "z": 5.5,
+   "r": 180,
+   "seed": 940237090
+  },
+  {
+   "k": "prop",
+   "id": "ws_toolchest",
+   "x": -8.5,
+   "z": 5.5,
+   "r": 180,
+   "seed": 360928859
+  },
+  {
+   "k": "prop",
+   "id": "ws_toolbox",
+   "x": -4.4,
+   "z": 5.3,
+   "r": 195,
+   "seed": 660947533,
+   "y": 0.94
+  },
+  {
+   "k": "prop",
+   "id": "ws_vise",
+   "x": -5.36,
+   "z": 5.22,
+   "r": 90,
+   "seed": 219226,
+   "y": 0.94
+  },
+  {
+   "k": "prop",
+   "id": "ws_generator",
+   "x": -8.6,
+   "z": 4.2,
+   "r": 0,
+   "seed": 790022111
+  },
+  {
+   "k": "prop",
+   "id": "shelf_metal",
+   "x": -8.5,
+   "z": 1.86,
+   "r": 0,
+   "seed": 131311328
+  },
+  {
+   "k": "prop",
+   "id": "shelf_metal",
+   "x": -8.5,
+   "z": 2.5,
+   "r": 0,
+   "seed": 761940769
+  },
+  {
+   "k": "prop",
+   "id": "shelf_metal",
+   "x": -2,
+   "z": 1.86,
+   "r": 0,
+   "seed": 45426591
+  },
+  {
+   "k": "prop",
+   "id": "shelf_metal",
+   "x": -2,
+   "z": 2.5,
+   "r": 0,
+   "seed": 946488761
+  },
+  {
+   "k": "prop",
+   "id": "locker",
+   "x": -4,
+   "z": 1.86,
+   "r": 0,
+   "seed": 101371977
+  },
+  {
+   "k": "prop",
+   "id": "locker",
+   "x": -3.5,
+   "z": 1.86,
+   "r": 0,
+   "seed": 799340589
+  }
+ ],
+ "doorCfg": [
+  {
+   "closed": "shutter",
+   "off": 8.3
+  },
+  {
+   "closed": "bars",
+   "open": "frame"
+  },
+  {
+   "w": 1.8,
+   "open": "frame"
+  },
+  {
+   "closed": "bars",
+   "open": "frame"
+  }
+ ]
+}

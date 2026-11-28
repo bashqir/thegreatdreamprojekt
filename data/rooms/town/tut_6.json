@@ -1,0 +1,289 @@
+{
+ "v": 1,
+ "title": "Обучение 6 — непобедимый босс",
+ "w": 50,
+ "d": 50,
+ "indoor": false,
+ "H": 0,
+ "floor": "",
+ "wall": "",
+ "ceil": "",
+ "edge": "",
+ "edgeNone": [],
+ "doors": [
+  true,
+  false,
+  true,
+  false
+ ],
+ "types": [
+  "boss"
+ ],
+ "weight": 1,
+ "on": false,
+ "rotate": false,
+ "special": "manual",
+ "enemies": "manual",
+ "sign": "",
+ "noMargin": false,
+ "items": [
+  {
+   "k": "boss",
+   "id": "",
+   "x": 0,
+   "z": -6,
+   "r": 0,
+   "seed": 698881175
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": 0,
+   "z": -55.5,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     35.5
+    ],
+    [
+     -18.5,
+     35.5
+    ],
+    [
+     -18.5,
+     74
+    ],
+    [
+     18.5,
+     74
+    ],
+    [
+     18.5,
+     36.5
+    ],
+    [
+     18.5,
+     36
+    ],
+    [
+     18.5,
+     35.5
+    ],
+    [
+     0,
+     35.5
+    ],
+    [
+     -18.5,
+     35.5
+    ],
+    [
+     -18.5,
+     74
+    ],
+    [
+     0,
+     74
+    ],
+    [
+     0,
+     111
+    ]
+   ],
+   "seed": 141007173
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": -32.5,
+   "z": 38,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     66.5,
+     0
+    ]
+   ],
+   "seed": 218305698
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": -33.5,
+   "z": -46,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     78.5,
+     0
+    ]
+   ],
+   "seed": 670310659
+  },
+  {
+   "k": "prefab",
+   "id": "jp_apato",
+   "o": {
+    "units": 4,
+    "wall": ""
+   },
+   "x": -1,
+   "z": -53,
+   "r": 180,
+   "seed": 337752033
+  },
+  {
+   "k": "prefab",
+   "id": "jp_apato",
+   "o": {
+    "units": 4,
+    "wall": ""
+   },
+   "x": -23,
+   "z": -56,
+   "r": 0,
+   "seed": 290099595
+  },
+  {
+   "k": "prefab",
+   "id": "jp_apato",
+   "o": {
+    "units": 4,
+    "wall": ""
+   },
+   "x": 19,
+   "z": -56,
+   "r": 0,
+   "seed": 527184722
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": 0.5,
+   "z": 47,
+   "r": 180,
+   "seed": 678176713
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -29.5,
+   "z": 58,
+   "r": 180,
+   "seed": 592231475
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": 29,
+   "z": 56.5,
+   "r": 180,
+   "seed": 162270151
+  },
+  {
+   "k": "prefab",
+   "id": "jp_apato",
+   "o": {
+    "units": 4,
+    "wall": ""
+   },
+   "x": 14.5,
+   "z": -31,
+   "r": 0,
+   "seed": 337173427
+  },
+  {
+   "k": "prefab",
+   "id": "jp_apato",
+   "o": {
+    "units": 4,
+    "wall": ""
+   },
+   "x": -14.5,
+   "z": -29.5,
+   "r": 0,
+   "seed": 420451964
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": -19,
+   "z": -72,
+   "r": 270,
+   "seed": 129664459
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": 3,
+   "z": -72.5,
+   "r": 270,
+   "seed": 698055159
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": 24.5,
+   "z": -75,
+   "r": 270,
+   "seed": 327071870
+  }
+ ],
+ "doorCfg": [
+  null,
+  null,
+  {
+   "closed": "laser",
+   "open": "arch",
+   "w": 9.7,
+   "h": 8
+  },
+  null
+ ]
+}

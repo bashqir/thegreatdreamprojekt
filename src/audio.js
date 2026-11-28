@@ -1,0 +1,420 @@
+// Звук: сэмплы из старой игры + синтез. HRTF-позиционирование, реверб по
+// акустике комнаты, окклюзия фильтром, процедурный эмбиент и музыка.
+import { rand, pick } from './util.js';
+
+// мужские голоса убраны (2026-11-25): реплики роботов rb_*, вскрики и смерть Санко sp/mp/lp/dth — файлы лежат в assets/sfx, не грузятся
+const SFX_FILES = `shot.wav fire rayshot rayout rayin rifleshot rifleout riflein rocketshot rocketout rocketin explode take jewel empty chickhit chick0 chick1 chick2 bulletin bulletout buy step0 step1 step2 step3 step4 step5 step6 step7 step8 btn0 btn1 swap0 swap1 osa_f1 osa_f2 osa_f3 osa_ro osa_ri sg_f1 sg_f2 sg_f3 sg_ro sg_ri db_f1 db_f2 db_f3 db_ro rg_f1 rg_f2 rg_ro rg_ri eg_ro eg_ri repair hook_throw hook_pull slide dodge parry hit1 hit2 fs1 fs2 fs3 fs4 fs5 fs6 gun_draw kat_draw kat_sw1 kat_sw2 kat_sw3 foot_sw1 foot_sw2 foot_sw3 foot_h1 foot_h2 foot_h3 e_rev1 e_rev2 e_rev3 e_rifle e_gatling e_laser1 e_laser2 e_alien1 e_alien2 e_alien3 e_incin e_lpist1 e_lpist2 e_lpist3 e_lpist4 mine_arm pist_f1 pist_f2 pist_f3 pist_f4 dw_carbine dw_eshotgun dw_epistol dw_smg dw_railgun dw_rocket dw_shotgun heartbeat flame_f`.split(/\s+/);
+
+class AudioSys {
+  constructor() { this.ready = false; this.buffers = {}; this.voices = 0; this.listenerPos = { x: 0, y: 0, z: 0 }; this.occluder = null; this.emitters = []; }
+  init() {
+    if (this.ctx) return;
+    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    this.master = ctx.createGain(); this.master.gain.value = 0.9;
+    // мастер-компрессор: взрывы не рвут динамики, тихое слышно
+    this.comp = ctx.createDynamicsCompressor();
+    this.comp.threshold.value = -16; this.comp.knee.value = 10; this.comp.ratio.value = 4; this.comp.attack.value = 0.004; this.comp.release.value = 0.25;
+    this.master.connect(this.comp).connect(ctx.destination);
+    this.sfx = ctx.createGain(); this.sfx.gain.value = 1; this.sfx.connect(this.master);
+    this.music = ctx.createGain(); this.music.gain.value = 0.42; this.music.connect(this.master);
+    this.amb = ctx.createGain(); this.amb.gain.value = 0.55; this.amb.connect(this.master);
+    // «уши» под водой/оглушение — общий фильтр на эффекты
+    this.deaf = ctx.createBiquadFilter(); this.deaf.type = 'lowpass'; this.deaf.frequency.value = 20000;
+    this.deaf.connect(this.sfx);
+    this.reverb = ctx.createConvolver(); this.revGain = ctx.createGain(); this.revGain.gain.value = 0.3;
+    this.reverb.connect(this.revGain).connect(this.master);
+    this.revSend = ctx.createGain(); this.revSend.gain.value = 1; this.revSend.connect(this.reverb);
+    this.setAcoustics({ size: 0.5, decay: 1.2, wet: 0.25, damp: 6000 });
+    this.noiseBuf = this.makeNoise(2);
+    this.ready = true;
+    this.loadAll();
+  }
+  resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); }
+  async loadAll() {
+    await Promise.all(SFX_FILES.map(async (f) => {
+      const name = f.includes('.') ? f.split('.')[0] : f;
+      const file = f.includes('.') ? f : f + '.mp3';
+      try {
+        const r = await fetch('assets/sfx/' + file);
+        const ab = await r.arrayBuffer();
+        this.buffers[name] = await this.ctx.decodeAudioData(ab);
+      } catch (e) { /* нет — значит синтез */ }
+    }));
+  }
+  makeNoise(sec) {
+    const b = this.ctx.createBuffer(1, this.ctx.sampleRate * sec, this.ctx.sampleRate);
+    const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  }
+  // импульсный отклик: экспоненциально затухающий шум с фильтрацией высоких
+  setAcoustics({ size = 0.5, decay = 1.2, wet = 0.25, damp = 6000 }) {
+    if (!this.ctx) return;
+    const sr = this.ctx.sampleRate, len = Math.floor(sr * Math.max(0.2, decay));
+    const b = this.ctx.createBuffer(2, len, sr);
+    const pre = Math.floor(sr * 0.008 * (1 + size * 3));
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch); let lp = 0; const a = Math.exp(-2 * Math.PI * damp / sr);
+      for (let i = 0; i < len; i++) {
+        if (i < pre) { d[i] = 0; continue; }
+        const t = (i - pre) / sr;
+        const env = Math.pow(1 - (i - pre) / (len - pre), 2.2) * Math.exp(-t * (3.5 / decay));
+        // ранние отражения — редкие щелчки
+        const early = (i - pre) < sr * 0.06 * (1 + size) && Math.random() < 0.004 ? (Math.random() * 2 - 1) * 2.5 : 0;
+        const n = (Math.random() * 2 - 1) + early;
+        lp = lp * a + n * (1 - a);
+        d[i] = lp * env;
+      }
+    }
+    this.reverb.buffer = b;
+    this.revGain.gain.setTargetAtTime(wet, this.ctx.currentTime, 0.3);
+  }
+  setListener(pos, fwd, up = { x: 0, y: 1, z: 0 }) {
+    if (!this.ctx) return;
+    const L = this.ctx.listener, t = this.ctx.currentTime;
+    this.listenerPos = pos;
+    if (L.positionX) {
+      L.positionX.setTargetAtTime(pos.x, t, 0.02); L.positionY.setTargetAtTime(pos.y, t, 0.02); L.positionZ.setTargetAtTime(pos.z, t, 0.02);
+      L.forwardX.setTargetAtTime(fwd.x, t, 0.02); L.forwardY.setTargetAtTime(fwd.y, t, 0.02); L.forwardZ.setTargetAtTime(fwd.z, t, 0.02);
+      L.upX.value = up.x; L.upY.value = up.y; L.upZ.value = up.z;
+    } else { L.setPosition(pos.x, pos.y, pos.z); L.setOrientation(fwd.x, fwd.y, fwd.z, up.x, up.y, up.z); }
+  }
+  // выход голоса: позиционирование + окклюзия + реверб
+  route(node, o) {
+    const ctx = this.ctx;
+    let out = node;
+    if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; out.connect(f); out = f; }
+    if (o.pos) {
+      const p = ctx.createPanner();
+      p.panningModel = o.hrtf === false ? 'equalpower' : 'HRTF'; p.distanceModel = 'inverse';
+      p.refDistance = o.ref ?? 2.2; p.rolloffFactor = o.roll ?? 1.1; p.maxDistance = 80;
+      p.positionX.value = o.pos.x; p.positionY.value = o.pos.y; p.positionZ.value = o.pos.z;
+      // окклюзия: стена между нами — глухо
+      if (this.occluder && !o.noOcc && this.occluder(o.pos)) {
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; out.connect(f); out = f;
+      }
+      out.connect(p); out = p;
+    }
+    const g = ctx.createGain(); g.gain.value = o.vol ?? 1; out.connect(g);
+    g.connect(o.bus || this.deaf);
+    const send = ctx.createGain(); send.gain.value = o.rev ?? 0.6; g.connect(send); send.connect(this.revSend);
+    return g;
+  }
+  play(name, o = {}) {
+    if (!this.ready) return null;
+    if (Array.isArray(name)) name = pick(name);
+    const buf = this.buffers[name];
+    if (!buf) { if (SYN[name]) return this.syn(name, o); return null; }
+    if (this.voices > 48 && !o.important) return null;
+    const ctx = this.ctx, s = ctx.createBufferSource();
+    s.buffer = buf;
+    s.playbackRate.value = (o.rate ?? 1) * (1 + (o.jit ?? 0.06) * (Math.random() * 2 - 1));
+    if (o.loop) s.loop = true;
+    const g = this.route(s, o);
+    this.voices++; s.onended = () => { this.voices--; };
+    s.start(ctx.currentTime + (o.delay || 0), o.offset || 0);
+    return { src: s, gain: g, stop: (t = 0.05) => { try { g.gain.setTargetAtTime(0, ctx.currentTime, t); s.stop(ctx.currentTime + t * 6); } catch (e) { } } };
+  }
+  syn(name, o = {}) { if (!this.ready) return null; try { return SYN[name] ? SYN[name](this, o) : null; } catch (e) { return null; } }
+  // ---------- синтезаторные помощники
+  osc(type, f, t0, dur, o = {}) {
+    const ctx = this.ctx, os = ctx.createOscillator(); os.type = type; os.frequency.setValueAtTime(f, t0);
+    if (o.f1) os.frequency.exponentialRampToValueAtTime(Math.max(1, o.f1), t0 + (o.ft ?? dur));
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(o.v ?? 0.5, t0 + (o.a ?? 0.005));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    os.connect(g); os.start(t0); os.stop(t0 + dur + 0.05);
+    return g;
+  }
+  noise(t0, dur, o = {}) {
+    const ctx = this.ctx, s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = o.type || 'lowpass'; f.frequency.setValueAtTime(o.f ?? 2000, t0); f.Q.value = o.q ?? 0.7;
+    if (o.f1) f.frequency.exponentialRampToValueAtTime(Math.max(20, o.f1), t0 + (o.ft ?? dur));
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(o.v ?? 0.5, t0 + (o.a ?? 0.004));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    s.connect(f).connect(g); s.start(t0, Math.random() * 1.5); s.stop(t0 + dur + 0.05);
+    return g;
+  }
+  bundle(nodes, o) {
+    const ctx = this.ctx, m = ctx.createGain(); for (const n of nodes) n.connect(m);
+    this.route(m, o); return m;
+  }
+  // ---------- эмбиент
+  startAmbience(def) {
+    this.stopAmbience();
+    if (!this.ctx || !def) return;
+    const ctx = this.ctx, t = ctx.currentTime, nodes = [];
+    const bed = ctx.createGain(); bed.gain.value = 0; bed.gain.setTargetAtTime(1, t, 1.5); bed.connect(this.amb);
+    for (const L of def.layers || []) {
+      if (L.kind === 'noise') {
+        const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
+        const f = ctx.createBiquadFilter(); f.type = L.ft || 'lowpass'; f.frequency.value = L.f; f.Q.value = L.q || 0.7;
+        const g = ctx.createGain(); g.gain.value = L.v;
+        if (L.lfo) { const lo = ctx.createOscillator(); lo.frequency.value = L.lfo; const lg = ctx.createGain(); lg.gain.value = L.lfoAmt ?? L.f * 0.5; lo.connect(lg).connect(f.frequency); lo.start(); nodes.push(lo); const lo2 = ctx.createOscillator(); lo2.frequency.value = L.lfo * 0.37; const lg2 = ctx.createGain(); lg2.gain.value = L.v * 0.6; lo2.connect(lg2).connect(g.gain); lo2.start(); nodes.push(lo2); }
+        s.connect(f).connect(g).connect(bed); s.start(); nodes.push(s);
+      } else if (L.kind === 'pad') {
+        // эмбиент-пэд: аккорд из расстроенных пар, фильтр и громкость медленно «дышат» (Лес — вместо музыки)
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = L.f || 700; f.Q.value = 0.6;
+        const g = ctx.createGain(); g.gain.value = L.v;
+        const lo = ctx.createOscillator(); lo.frequency.value = L.lfo || 0.05; const lg = ctx.createGain(); lg.gain.value = (L.f || 700) * 0.5; lo.connect(lg).connect(f.frequency); lo.start(); nodes.push(lo);
+        const lo2 = ctx.createOscillator(); lo2.frequency.value = (L.lfo || 0.05) * 0.61; const lg2 = ctx.createGain(); lg2.gain.value = L.v * 0.6; lo2.connect(lg2).connect(g.gain); lo2.start(); nodes.push(lo2);
+        const dt = L.detune || 5;
+        for (const fr of L.notes || []) for (const d of [-dt, dt]) { const o = ctx.createOscillator(); o.type = L.wave || 'triangle'; o.frequency.value = fr; o.detune.value = d; const og = ctx.createGain(); og.gain.value = 1 / ((L.notes.length || 1) * 2); o.connect(og).connect(f); o.start(); nodes.push(o); }
+        f.connect(g).connect(bed);
+      } else if (L.kind === 'hum') {
+        for (const [fr, v] of L.partials) { const o = ctx.createOscillator(); o.type = L.wave || 'sine'; o.frequency.value = fr; const g = ctx.createGain(); g.gain.value = v * L.v; o.connect(g).connect(bed); o.start(); nodes.push(o); }
+      }
+    }
+    // случайные события: птицы, капли, собаки вдали, скрипы, поезда
+    const ev = () => {
+      if (!this.ambOn) return;
+      const e = pick(def.events || []);
+      if (e && SYN[e]) {
+        const a = Math.random() * Math.PI * 2, r = rand(6, 30);
+        SYN[e](this, { pos: { x: this.listenerPos.x + Math.cos(a) * r, y: this.listenerPos.y + rand(-1, 6), z: this.listenerPos.z + Math.sin(a) * r }, vol: rand(0.25, 0.6), bus: this.amb, noOcc: true });
+      }
+      this.ambTimer = setTimeout(ev, rand(def.gap?.[0] ?? 2, def.gap?.[1] ?? 7) * 1000);
+    };
+    this.ambOn = true; this.ambNodes = nodes; this.ambBed = bed;
+    this.ambTimer = setTimeout(ev, 1500);
+  }
+  stopAmbience() {
+    this.ambOn = false; clearTimeout(this.ambTimer);
+    if (this.ambBed) { const b = this.ambBed, ns = this.ambNodes; b.gain.setTargetAtTime(0, this.ctx.currentTime, 0.4); setTimeout(() => { ns.forEach((n) => { try { n.stop(); } catch (e) { } }); b.disconnect(); }, 2500); }
+    this.ambBed = null; this.ambNodes = [];
+    for (const e of this.emitters) e.stop(0.2);
+    this.emitters = [];
+  }
+  // позиционный луп в комнате (холодильник, лампа, костёр, сервер, радио)
+  setHum(v) { this.humVol = v; if (this.humBus) this.humBus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.1); }
+  emitter(kind, pos) {
+    if (!this.ctx) return { stop() { } };
+    const ctx = this.ctx, nodes = [], m = ctx.createGain(); m.gain.value = 0;
+    const add = (n) => { n.connect(m); nodes.push(n); };
+    if (kind === 'fridge' || kind === 'server' || kind === 'generator' || kind === 'neon') {
+      const base = { fridge: 50, server: 120, generator: 33, neon: 100 }[kind];
+      for (const [k, v] of [[1, 0.5], [2, 0.25], [3, 0.12], [5.02, 0.05]]) { const o = ctx.createOscillator(); o.type = kind === 'neon' ? 'sawtooth' : 'sine'; o.frequency.value = base * k; const g = ctx.createGain(); g.gain.value = v * (kind === 'neon' ? 0.05 : kind === 'server' ? 0.07 : 0.18); o.connect(g); add(g); o.start(); nodes.push(o); }
+      if (kind === 'server' || kind === 'generator') { const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = kind === 'server' ? 3000 : 400; const g = ctx.createGain(); g.gain.value = kind === 'server' ? 0.02 : 0.05; s.connect(f).connect(g); add(g); s.start(); nodes.push(s); }
+    } else if (kind === 'fire') {
+      const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const g = ctx.createGain(); g.gain.value = 0.25;
+      const lo = ctx.createOscillator(); lo.frequency.value = 7; const lg = ctx.createGain(); lg.gain.value = 0.15; lo.connect(lg).connect(g.gain); lo.start(); nodes.push(lo);
+      s.connect(f).connect(g); add(g); s.start(); nodes.push(s);
+      const crackle = () => { if (!m._alive) return; SYN.crackle(this, { pos, vol: 0.25 }); m._t = setTimeout(crackle, rand(80, 600)); }; m._alive = true; crackle();
+    } else if (kind === 'water') {
+      const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.6; const g = ctx.createGain(); g.gain.value = 0.18;
+      const lo = ctx.createOscillator(); lo.frequency.value = 0.3; const lg = ctx.createGain(); lg.gain.value = 600; lo.connect(lg).connect(f.frequency); lo.start(); nodes.push(lo);
+      s.connect(f).connect(g); add(g); s.start(); nodes.push(s);
+    } else if (kind === 'radio') {
+      // радиоприёмник: шипение + обрывки мелодии
+      const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2500; f.Q.value = 1.5; const g = ctx.createGain(); g.gain.value = 0.05; s.connect(f).connect(g); add(g); s.start(); nodes.push(s);
+      const notes = [0, 3, 7, 10, 12, 7, 5, 3]; let i = 0;
+      const tick = () => { if (!m._alive) return; const t0 = ctx.currentTime; const fr = 330 * Math.pow(2, notes[i++ % notes.length] / 12); const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = fr; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200; const gg = ctx.createGain(); gg.gain.setValueAtTime(0.0001, t0); gg.gain.exponentialRampToValueAtTime(0.04, t0 + 0.02); gg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3); o.connect(bp).connect(gg).connect(m); o.start(t0); o.stop(t0 + 0.35); m._t = setTimeout(tick, 320); };
+      m._alive = true; tick();
+    } else if (kind === 'drip') {
+      const tick = () => { if (!m._alive) return; SYN.drip(this, { pos, vol: 0.35 }); m._t = setTimeout(tick, rand(600, 2600)); }; m._alive = true; tick();
+    }
+    // гул (холодильник, сервер, генератор, неон) — через свою шину: её громкость — «Гул техники» в настройках
+    const hum = kind === 'fridge' || kind === 'server' || kind === 'generator' || kind === 'neon';
+    if (hum && !this.humBus) { this.humBus = ctx.createGain(); this.humBus.gain.value = this.humVol ?? 1; this.humBus.connect(this.amb); }
+    const out = this.route(m, { pos, vol: 1, rev: 0.4, bus: hum ? this.humBus : this.amb, ref: 1.5, roll: 1.4, noOcc: true });
+    m.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
+    const e = { stop: (tc = 0.2) => { m._alive = false; clearTimeout(m._t); m.gain.setTargetAtTime(0, ctx.currentTime, tc); setTimeout(() => { nodes.forEach((n) => { try { n.stop && n.stop(); } catch (er) { } }); out.disconnect(); }, 1500); } };
+    this.emitters.push(e);
+    return e;
+  }
+  // ---------- музыка: процедурный секвенсор, слои по интенсивности
+  startMusic(def) {
+    this.stopMusic();
+    if (!this.ctx || !def) return;
+    this.mdef = def; this.mstep = 0; this.mOn = true; this.intensity = this.intensity ?? 0.2;
+    this.mNext = this.ctx.currentTime + 0.1;
+    this.mBus = this.ctx.createGain(); this.mBus.gain.value = 0; this.mBus.gain.setTargetAtTime(1, this.ctx.currentTime, 2); this.mBus.connect(this.music);
+    // гул-подложка
+    const pad = this.ctx.createGain(); pad.gain.value = 0.05; pad.connect(this.mBus); this.mPad = pad; this.mPadOsc = [];
+    for (const k of [1, 1.5, 2.01]) { const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = def.root * k / 2; const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300; const lo = this.ctx.createOscillator(); lo.frequency.value = 0.07 * k; const lg = this.ctx.createGain(); lg.gain.value = 180; lo.connect(lg).connect(f.frequency); lo.start(); o.connect(f).connect(pad); o.start(); this.mPadOsc.push(o, lo); }
+    this.mTimer = setInterval(() => this.schedule(), 50);
+  }
+  stopMusic() {
+    this.mOn = false; clearInterval(this.mTimer);
+    if (this.mBus) { const b = this.mBus, os = this.mPadOsc; b.gain.setTargetAtTime(0, this.ctx.currentTime, 0.8); setTimeout(() => { os.forEach((o) => { try { o.stop(); } catch (e) { } }); b.disconnect(); }, 4000); }
+    this.mBus = null;
+  }
+  setIntensity(v) { this.intensity = v; }
+  schedule() {
+    if (!this.mOn) return;
+    const d = this.mdef, ctx = this.ctx, spb = 60 / d.bpm / 4;
+    while (this.mNext < ctx.currentTime + 0.2) {
+      const s = this.mstep % 64, t = this.mNext, I = this.intensity, bar = Math.floor(this.mstep / 16) % 4;
+      const scale = d.scale; const deg = (n) => d.root * Math.pow(2, (scale[((n % scale.length) + scale.length) % scale.length] + 12 * Math.floor(n / scale.length)) / 12);
+      const out = this.mBus;
+      const g = (n, v) => { const x = ctx.createGain(); x.gain.value = v; n.connect(x); x.connect(out); };
+      // бас-остинато
+      if (d.bass[s % d.bass.length] !== null && I > 0.05) {
+        const n = d.bass[s % d.bass.length] + d.prog[bar]; g(this.oscN('sawtooth', deg(n) / 2, t, spb * 1.8, 0.0, 380 + I * 900), 0.22);
+      }
+      // ударные — только когда бой
+      if (I > 0.45) {
+        if (d.kick[s % 16]) { g(this.osc('sine', 140, t, 0.28, { f1: 38, ft: 0.12, v: 0.9 }), 0.7); }
+        if (d.snare[s % 16]) { g(this.noise(t, 0.18, { type: 'bandpass', f: 1800, q: 0.6, v: 0.6 }), 0.45); g(this.osc('triangle', 190, t, 0.1, { f1: 120, v: 0.4 }), 0.3); }
+        if (I > 0.65 && s % 2 === 0) g(this.noise(t, 0.04, { type: 'highpass', f: 7000, v: 0.3 }), 0.25);
+        if (I > 0.85 && d.kick[(s + 8) % 16] && s % 4 === 2) g(this.noise(t, 0.08, { type: 'lowpass', f: 400, v: 0.6 }), 0.3);
+      } else if (s % 16 === 0 && I > 0.1) {
+        g(this.osc('sine', 60, t, 1.2, { f1: 40, v: 0.5 }), 0.35);  // далёкий удар-«сердце»
+      }
+      // мелодия-обрывки
+      if (d.lead[s % d.lead.length] !== null && (I > 0.3 || (bar === 3 && Math.random() < 0.5))) {
+        g(this.oscN(d.leadWave || 'square', deg(d.lead[s % d.lead.length] + d.prog[bar] + 7), t, spb * 2.5, 0.0, 1800), 0.05 + I * 0.04);
+      }
+      this.mPad.gain.setTargetAtTime(0.04 + (1 - I) * 0.05, t, 0.5);
+      this.mNext += spb; this.mstep++;
+    }
+  }
+  oscN(type, f, t, dur, a, lp) {
+    const ctx = this.ctx, o = ctx.createOscillator(); o.type = type; o.frequency.value = f;
+    const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(lp, t); fl.frequency.exponentialRampToValueAtTime(lp * 0.3, t + dur);
+    const gg = ctx.createGain(); gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(0.5, t + 0.008); gg.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(fl).connect(gg); o.start(t); o.stop(t + dur + 0.05); return gg;
+  }
+}
+
+// ---------------------------------------------------------------- синтез
+const SYN = {
+  boom(A, o) { // взрыв: щелчок, рёв шума вниз, саб
+    const t = A.ctx.currentTime, k = o.big ? 1.4 : 1;
+    const n = [A.noise(t, 1.6 * k, { f: 5000, f1: 120, ft: 0.9 * k, v: 1.0 }), A.osc('sine', 90, t, 1.1 * k, { f1: 28, ft: 0.8, v: 1.0 }), A.noise(t, 0.05, { type: 'highpass', f: 2500, v: 0.9 })];
+    A.bundle(n, { ...o, ref: 5, roll: 0.7, rev: 1.2, vol: (o.vol ?? 1) * 1.1, important: true });
+    // отзвук-гроза по комнате
+    const n2 = [A.noise(t + 0.15, 2.2 * k, { f: 600, f1: 80, v: 0.35, a: 0.2 })]; A.bundle(n2, { vol: 0.4 * (o.vol ?? 1), rev: 1.5 });
+  },
+  glass(A, o) {
+    const t = A.ctx.currentTime, n = [A.noise(t, 0.35, { type: 'highpass', f: 3500, v: 0.7 })];
+    for (let i = 0; i < 7; i++) n.push(A.osc('sine', rand(2500, 7000), t + rand(0, 0.25), rand(0.05, 0.25), { v: 0.15 }));
+    A.bundle(n, { ...o, rev: 0.9 });
+  },
+  wood(A, o) {
+    const t = A.ctx.currentTime;
+    A.bundle([A.noise(t, 0.22, { type: 'bandpass', f: rand(500, 900), q: 1.5, v: 0.9 }), A.osc('triangle', rand(120, 200), t, 0.12, { f1: 60, v: 0.6 }), A.noise(t + 0.05, 0.3, { type: 'bandpass', f: 1800, q: 2, v: 0.3 })], { ...o, rev: 0.7 });
+  },
+  metal(A, o) {
+    const t = A.ctx.currentTime, f = rand(300, 700) * (o.pitch || 1);
+    A.bundle([A.osc('sine', f, t, 0.9, { v: 0.4 }), A.osc('sine', f * 2.76, t, 0.6, { v: 0.25 }), A.osc('sine', f * 5.4, t, 0.3, { v: 0.15 }), A.noise(t, 0.04, { type: 'highpass', f: 3000, v: 0.6 })], { ...o, rev: 0.9 });
+  },
+  thud(A, o) {
+    const t = A.ctx.currentTime;
+    A.bundle([A.osc('sine', rand(70, 110) * (o.pitch || 1), t, 0.18, { f1: 40, v: 0.8 }), A.noise(t, 0.08, { f: 700, v: 0.5 })], { ...o, rev: 0.5 });
+  },
+  ceramic(A, o) {
+    const t = A.ctx.currentTime, n = [A.noise(t, 0.2, { type: 'bandpass', f: 2600, q: 1, v: 0.7 })];
+    for (let i = 0; i < 4; i++) n.push(A.osc('sine', rand(1800, 3800), t + rand(0, 0.12), 0.18, { v: 0.15 }));
+    A.bundle(n, { ...o, rev: 0.8 });
+  },
+  concrete(A, o) {
+    const t = A.ctx.currentTime;
+    A.bundle([A.noise(t, 0.6, { f: 1500, f1: 200, v: 0.9 }), A.osc('sine', 60, t, 0.4, { f1: 30, v: 0.7 }), A.noise(t + 0.1, 0.9, { type: 'bandpass', f: 3000, q: 0.5, v: 0.15, a: 0.1 })], { ...o, rev: 1 });
+  },
+  plastic(A, o) {
+    const t = A.ctx.currentTime;
+    A.bundle([A.noise(t, 0.12, { type: 'bandpass', f: rand(1200, 2200), q: 3, v: 0.7 }), A.osc('square', rand(300, 500), t, 0.05, { v: 0.15 })], { ...o, rev: 0.5 });
+  },
+  paper(A, o) {
+    const t = A.ctx.currentTime; A.bundle([A.noise(t, 0.3, { type: 'highpass', f: 2500, v: 0.4, a: 0.05 })], { ...o, rev: 0.4 });
+  },
+  tink(A, o) { // гильза/осколок
+    const t = A.ctx.currentTime, f = rand(3000, 5500);
+    A.bundle([A.osc('sine', f, t, 0.12, { v: 0.25 }), A.osc('sine', f * 1.5, t + 0.05, 0.08, { v: 0.12 })], { ...o, rev: 0.4, vol: (o.vol ?? 1) * 0.5 });
+  },
+  impact(A, o) { // пуля в поверхность
+    const t = A.ctx.currentTime, m = o.mat || 'concrete';
+    const F = { concrete: 2200, wood: 900, metal: 3800, glass: 5000, flesh: 500, dirt: 700, fabric: 600, ceramic: 3000, plastic: 1600, paper: 2500 }[m] || 2000;
+    const n = [A.noise(t, m === 'flesh' ? 0.12 : 0.07, { type: 'bandpass', f: F, q: 1.2, v: 0.8 })];
+    if (m === 'metal') n.push(A.osc('sine', rand(1500, 3000), t, 0.25, { v: 0.2 }));
+    if (m === 'flesh') n.push(A.osc('sine', 110, t, 0.1, { f1: 60, v: 0.6 }));
+    A.bundle(n, { ...o, rev: 0.6 });
+    if (m !== 'flesh' && Math.random() < 0.18) SYN.rico(A, o);
+  },
+  rico(A, o) {
+    const t = A.ctx.currentTime + 0.02, f = rand(1800, 3200);
+    A.bundle([A.osc('sine', f, t, 0.35, { f1: f * 0.55, ft: 0.35, v: 0.18 })], { ...o, rev: 0.8 });
+  },
+  whiz(A, o) { // пролёт пули мимо уха
+    const t = A.ctx.currentTime;
+    A.bundle([A.noise(t, 0.12, { type: 'bandpass', f: 3500, f1: 1500, q: 4, v: 0.5, a: 0.03 })], { ...o, rev: 0.2 });
+  },
+  zap(A, o) {
+    const t = A.ctx.currentTime;
+    A.bundle([A.osc('sawtooth', rand(800, 1200), t, 0.18, { f1: 200, v: 0.3 }), A.noise(t, 0.12, { type: 'highpass', f: 4000, v: 0.4 })], { ...o, rev: 0.6 });
+  },
+  laser(A, o) {
+    const t = A.ctx.currentTime;
+    A.bundle([A.osc('square', 1600, t, 0.25, { f1: 180, v: 0.25 }), A.osc('sine', 800, t, 0.3, { f1: 100, v: 0.3 })], { ...o, rev: 0.8 });
+  },
+  enemyShot(A, o) {
+    const t = A.ctx.currentTime;
+    A.bundle([A.noise(t, 0.25, { f: 3500, f1: 300, v: 0.8 }), A.osc('sine', 160, t, 0.12, { f1: 50, v: 0.6 })], { ...o, rev: 1.0 });
+  },
+  shutter(A, o) { // рольставня
+    const t = A.ctx.currentTime, n = [];
+    for (let i = 0; i < 9; i++) n.push(A.noise(t + i * 0.07, 0.06, { type: 'bandpass', f: 900 + i * 40, q: 2, v: 0.5 }));
+    n.push(A.osc('sine', 70, t + 0.6, 0.3, { f1: 40, v: 0.8 }));
+    A.bundle(n, { ...o, rev: 1 });
+  },
+  veil(A, o) {
+    const t = A.ctx.currentTime;
+    A.bundle([A.osc('sawtooth', 55, t, 1.0, { f1: 110, v: 0.3, a: 0.2 }), A.osc('sine', 880, t, 0.8, { f1: 220, v: 0.1 }), A.noise(t, 0.8, { type: 'bandpass', f: 600, f1: 3000, q: 3, v: 0.3, a: 0.2 })], { ...o, rev: 1.2 });
+  },
+  pickup(A, o) {
+    const t = A.ctx.currentTime;
+    A.bundle([A.osc('square', 660, t, 0.08, { v: 0.12 }), A.osc('square', 990, t + 0.06, 0.1, { v: 0.12 })], { ...o, rev: 0.3 });
+  },
+  coin(A, o) {
+    const t = A.ctx.currentTime;
+    A.bundle([A.osc('sine', 1900, t, 0.12, { v: 0.2 }), A.osc('sine', 2850, t + 0.04, 0.2, { v: 0.15 })], { ...o, rev: 0.3 });
+  },
+  ui(A, o) {
+    const t = A.ctx.currentTime;
+    A.bundle([A.osc('square', o.f || 520, t, 0.06, { v: 0.08 })], { ...o, rev: 0.05, bus: A.master });
+  },
+  card(A, o) {
+    const t = A.ctx.currentTime, f = o.f || 440;
+    A.bundle([A.osc('triangle', f, t, 0.5, { v: 0.2 }), A.osc('triangle', f * 1.5, t + 0.08, 0.5, { v: 0.15 }), A.osc('triangle', f * 2, t + 0.16, 0.7, { v: 0.12 })], { ...o, rev: 1, bus: A.master });
+  },
+  growl(A, o) { // голос мутанта
+    const t = A.ctx.currentTime, f = rand(70, 130) * (o.pitch || 1);
+    const os = A.osc('sawtooth', f, t, 0.7, { f1: f * 0.7, v: 0.4, a: 0.05 });
+    const n = A.noise(t, 0.6, { type: 'bandpass', f: 600, q: 2, v: 0.3, a: 0.05 });
+    A.bundle([os, n], { ...o, rev: 0.8 });
+  },
+  bark(A, o) { // собака вдали
+    const t = A.ctx.currentTime;
+    for (let i = 0; i < (o.n || 2); i++) A.bundle([A.osc('sawtooth', rand(380, 450), t + i * 0.32, 0.12, { f1: 250, v: 0.3 }), A.noise(t + i * 0.32, 0.1, { type: 'bandpass', f: 1200, q: 2, v: 0.3 })], { ...o, rev: 1.2 });
+  },
+  bird(A, o) {
+    const t = A.ctx.currentTime, f = rand(2500, 4200), n = [];
+    const k = Math.floor(rand(2, 6));
+    for (let i = 0; i < k; i++) n.push(A.osc('sine', f * rand(0.9, 1.15), t + i * rand(0.08, 0.14), 0.07, { f1: f * rand(0.7, 1.3), v: 0.15 }));
+    A.bundle(n, { ...o, rev: 0.9 });
+  },
+  crow(A, o) { const t = A.ctx.currentTime; A.bundle([A.osc('sawtooth', 600, t, 0.3, { f1: 400, v: 0.3 }), A.noise(t, 0.3, { type: 'bandpass', f: 1400, q: 3, v: 0.3 })], { ...o, rev: 1.2 }); },
+  gull(A, o) { const t = A.ctx.currentTime; A.bundle([A.osc('triangle', 1500, t, 0.4, { f1: 900, v: 0.25 }), A.osc('triangle', 1700, t + 0.45, 0.3, { f1: 1000, v: 0.2 })], { ...o, rev: 1 }); },
+  foghorn(A, o) { const t = A.ctx.currentTime; A.bundle([A.osc('sawtooth', 82, t, 3, { v: 0.3, a: 0.4 }), A.osc('sawtooth', 123, t, 3, { v: 0.2, a: 0.4 })], { ...o, rev: 1.5, vol: (o.vol ?? 1) * 0.5 }); },
+  wave(A, o) { const t = A.ctx.currentTime; A.bundle([A.noise(t, 3, { f: 400, f1: 2500, ft: 1.2, v: 0.4, a: 1.0 })], { ...o, rev: 0.3 }); },
+  creak(A, o) { const t = A.ctx.currentTime; A.bundle([A.osc('sawtooth', rand(90, 160), t, 0.9, { f1: rand(60, 200), v: 0.15, a: 0.2 })], { ...o, rev: 1.2 }); },
+  drip(A, o) { const t = A.ctx.currentTime, f = rand(1200, 2400); A.bundle([A.osc('sine', f, t, 0.08, { f1: f * 2, ft: 0.05, v: 0.3 })], { ...o, rev: 1.8 }); },
+  clank(A, o) { SYN.metal(A, { ...o, pitch: 0.5, vol: (o.vol ?? 1) * 0.5 }); },
+  train(A, o) { const t = A.ctx.currentTime; A.bundle([A.noise(t, 6, { f: 200, f1: 900, ft: 3, v: 0.5, a: 2.5 }), A.osc('sawtooth', 45, t, 6, { v: 0.15, a: 2.5 })], { ...o, rev: 1.5, vol: (o.vol ?? 1) * 0.7 }); },
+  car(A, o) { const t = A.ctx.currentTime; A.bundle([A.noise(t, 3, { f: 300, f1: 1200, ft: 1.5, v: 0.3, a: 1.2 }), A.osc('sawtooth', 70, t, 3, { f1: 110, v: 0.08, a: 1.2 })], { ...o, rev: 0.6 }); },
+  thunder(A, o) { const t = A.ctx.currentTime; A.bundle([A.noise(t, 4, { f: 300, f1: 60, ft: 3, v: 0.7, a: 0.05 })], { ...o, rev: 2, vol: (o.vol ?? 1) * 0.7 }); },
+  muzak(A, o) { const t = A.ctx.currentTime, fs = [523, 659, 784, 659]; A.bundle(fs.map((f, i) => A.osc('triangle', f * 0.98, t + i * 0.3, 0.5, { v: 0.06 })), { ...o, rev: 2 }); },
+  wind(A, o) { const t = A.ctx.currentTime; A.bundle([A.noise(t, 4, { type: 'bandpass', f: 400, f1: 900, ft: 2, q: 3, v: 0.4, a: 1.5 })], { ...o, rev: 0.3 }); },
+  crackle(A, o) { const t = A.ctx.currentTime; A.bundle([A.noise(t, 0.02, { type: 'highpass', f: 2000, v: rand(0.2, 0.6) })], { ...o, rev: 0.3 }); },
+  hammer(A, o) { const t = A.ctx.currentTime; for (let i = 0; i < 3; i++) A.bundle([A.osc('sine', 900, t + i * 0.45, 0.1, { v: 0.2 }), A.noise(t + i * 0.45, 0.05, { type: 'bandpass', f: 2500, v: 0.3 })], { ...o, rev: 1.5 }); },
+  heart(A, o) { const t = A.ctx.currentTime; A.bundle([A.osc('sine', 55, t, 0.15, { f1: 35, v: 0.8 }), A.osc('sine', 50, t + 0.18, 0.15, { f1: 32, v: 0.6 })], { ...o, rev: 0.1, bus: A.master }); },
+  swoosh(A, o) { const t = A.ctx.currentTime; A.bundle([A.noise(t, 0.25, { type: 'bandpass', f: 700, f1: 2500, q: 2, v: 0.5, a: 0.06 })], { ...o, rev: 0.3 }); },
+  step(A, o) { // шаг по поверхности
+    const t = A.ctx.currentTime, s = o.surf || 'concrete';
+    const P = { grass: [900, 0.12, 'lowpass'], dirt: [700, 0.1, 'lowpass'], wood: [500, 0.08, 'bandpass'], metal: [2500, 0.06, 'bandpass'], tile: [3000, 0.04, 'bandpass'], carpet: [400, 0.06, 'lowpass'], water: [1200, 0.2, 'bandpass'], concrete: [1600, 0.05, 'bandpass'], gravel: [2200, 0.12, 'bandpass'], sand: [1500, 0.14, 'lowpass'] }[s] || [1500, 0.06, 'bandpass'];
+    const n = [A.noise(t, P[1], { type: P[2], f: P[0], q: 1, v: 0.35 })];
+    if (s === 'wood') n.push(A.osc('triangle', rand(90, 130), t, 0.06, { v: 0.2 }));
+    if (s === 'metal') n.push(A.osc('sine', rand(400, 600), t, 0.15, { v: 0.05 }));
+    A.bundle(n, { ...o, rev: 0.4 });
+  },
+};
+export const audio = new AudioSys();

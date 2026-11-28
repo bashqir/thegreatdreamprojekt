@@ -1,0 +1,1893 @@
+{
+ "v": 1,
+ "title": "Обучение 1 — задворки, дорога",
+ "w": 100,
+ "d": 150,
+ "indoor": false,
+ "H": 0,
+ "floor": "grass",
+ "wall": "",
+ "ceil": "",
+ "edge": "treeline",
+ "edgeNone": [],
+ "doors": [
+  true,
+  false,
+  false,
+  false
+ ],
+ "types": [
+  "start"
+ ],
+ "weight": 1,
+ "on": false,
+ "rotate": false,
+ "special": "manual",
+ "enemies": "manual",
+ "sign": "",
+ "noMargin": false,
+ "items": [
+  {
+   "k": "player",
+   "x": 1,
+   "z": 66,
+   "r": 180,
+   "seed": 635670904
+  },
+  {
+   "k": "road",
+   "profile": "highway",
+   "x": -0.5,
+   "z": 67,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     53
+    ],
+    [
+     0,
+     -193
+    ]
+   ],
+   "seed": 43581865,
+   "bins": true,
+   "lamps": true,
+   "block": true,
+   "park": 0.8
+  },
+  {
+   "k": "prop",
+   "id": "car_sedan",
+   "x": 0.5,
+   "z": 88,
+   "r": 180,
+   "seed": 889435721
+  },
+  {
+   "k": "prop",
+   "id": "car_sedan",
+   "x": 3.5,
+   "z": 79,
+   "r": 180,
+   "seed": 355383365
+  },
+  {
+   "k": "prop",
+   "id": "car_sedan",
+   "x": 4,
+   "z": 104,
+   "r": 180,
+   "seed": 434175735
+  },
+  {
+   "k": "prop",
+   "id": "car",
+   "x": 1,
+   "z": 110.5,
+   "r": 210,
+   "seed": 790775395
+  },
+  {
+   "k": "prop",
+   "id": "car_sport",
+   "x": 3,
+   "z": 95.5,
+   "r": 210,
+   "seed": 343823371
+  },
+  {
+   "k": "prop",
+   "id": "car_hatch",
+   "x": 3,
+   "z": 76,
+   "r": 135,
+   "seed": 30748346
+  },
+  {
+   "k": "prop",
+   "id": "car_police",
+   "x": 5.5,
+   "z": 73,
+   "r": 105,
+   "seed": 454704577
+  },
+  {
+   "k": "prop",
+   "id": "truck",
+   "x": -4,
+   "z": 75,
+   "r": 270,
+   "seed": 874477914
+  },
+  {
+   "k": "prop",
+   "id": "car_hatch",
+   "x": 1,
+   "z": 76,
+   "r": 150,
+   "seed": 101182823
+  },
+  {
+   "k": "prop",
+   "id": "car_hatch",
+   "x": 1,
+   "z": 80.5,
+   "r": 180,
+   "seed": 232381780
+  },
+  {
+   "k": "prop",
+   "id": "car_hatch",
+   "x": 4,
+   "z": 85.5,
+   "r": 180,
+   "seed": 542005246
+  },
+  {
+   "k": "prop",
+   "id": "car_hatch",
+   "x": 5,
+   "z": 93,
+   "r": 180,
+   "seed": 142059833
+  },
+  {
+   "k": "prop",
+   "id": "car_hatch",
+   "x": 4,
+   "z": 117,
+   "r": 180,
+   "seed": 444359653
+  },
+  {
+   "k": "prop",
+   "id": "car_taxi",
+   "x": -6,
+   "z": 69.5,
+   "r": 330,
+   "seed": 752923476
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -29.5,
+   "z": -88,
+   "r": 0,
+   "seed": 349521169
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -55.5,
+   "z": -98,
+   "r": 90,
+   "seed": 873336252
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -37,
+   "z": -127,
+   "r": 180,
+   "seed": 707199145
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": 1,
+   "z": -143,
+   "r": 180,
+   "seed": 929548447
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -64.5,
+   "z": -55,
+   "r": 270,
+   "seed": 138842447
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -76,
+   "z": -19,
+   "r": 0,
+   "seed": 658398772
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 8,
+    "rail": "",
+    "num": 0
+   },
+   "x": 15,
+   "z": -100,
+   "r": 90,
+   "seed": 430764701
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": 39.5,
+   "z": -123,
+   "r": 180,
+   "seed": 273343202
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": 41.5,
+   "z": -88,
+   "r": 180,
+   "seed": 579044900
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": -18,
+   "z": -126,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     26,
+     0
+    ],
+    [
+     79.5,
+     0
+    ],
+    [
+     79.5,
+     13.5
+    ],
+    [
+     41,
+     13.5
+    ],
+    [
+     41,
+     44
+    ],
+    [
+     80.5,
+     44
+    ],
+    [
+     80.5,
+     14
+    ]
+   ],
+   "seed": 888987806
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": -44.5,
+   "z": -95,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     44,
+     0
+    ]
+   ],
+   "seed": 194578287
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": -52.5,
+   "z": -119.5,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     52,
+     0
+    ]
+   ],
+   "seed": 521772281
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": -15.5,
+   "z": -135.5,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     77,
+     0
+    ],
+    [
+     77,
+     9.5
+    ]
+   ],
+   "seed": 535424025
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": -76.5,
+   "z": -85.5,
+   "r": 0,
+   "seed": 726030427
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": -27.5,
+   "z": -109.5,
+   "r": 180,
+   "seed": 957261670
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 15,
+    "tile": ""
+   },
+   "x": 42,
+   "z": -102.5,
+   "r": 180,
+   "seed": 46272698
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": 75,
+   "z": -91,
+   "r": 270,
+   "seed": 255511399
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": 74.5,
+   "z": -123,
+   "r": 270,
+   "seed": 872278722
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": 45.5,
+   "z": -148.5,
+   "r": 0,
+   "seed": 660521761
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 27,
+    "floors": 13,
+    "tile": ""
+   },
+   "x": -66,
+   "z": -131.5,
+   "r": 90,
+   "seed": 790201976
+  },
+  {
+   "k": "model",
+   "id": "neon_maid_cafe",
+   "solid": false,
+   "x": 14.9,
+   "z": -81.81,
+   "r": 0,
+   "seed": 745168891,
+   "y": 12.8,
+   "s": 5.95
+  },
+  {
+   "k": "model",
+   "id": "neon_ramen",
+   "solid": false,
+   "x": 13.3,
+   "z": -81.96,
+   "r": 0,
+   "seed": 279964587,
+   "y": 7.9,
+   "s": 3.05
+  },
+  {
+   "k": "model",
+   "id": "neon_pink_cloud",
+   "solid": false,
+   "x": -17.3,
+   "z": -82.86,
+   "r": 0,
+   "seed": 734913468,
+   "y": 8.5,
+   "s": 10
+  },
+  {
+   "k": "model",
+   "id": "neon_virtual_travel",
+   "solid": false,
+   "x": -37.9,
+   "z": -100.69,
+   "r": 0,
+   "seed": 214926398,
+   "y": 16.7,
+   "s": 10
+  },
+  {
+   "k": "model",
+   "id": "neon_test_subjects",
+   "solid": false,
+   "x": 28.9,
+   "z": -83.36,
+   "r": 0,
+   "seed": 552473421,
+   "y": 11.8,
+   "s": 5.85
+  },
+  {
+   "k": "model",
+   "id": "neon_wash_reset",
+   "solid": false,
+   "x": -54.9,
+   "z": -79.69,
+   "r": 0,
+   "seed": 471296319,
+   "y": 3.3,
+   "s": 10
+  },
+  {
+   "k": "model",
+   "id": "neon_kit_sale",
+   "solid": false,
+   "x": 31.3,
+   "z": -93.67,
+   "r": 0,
+   "seed": 677012711,
+   "y": 35.1,
+   "s": 10
+  },
+  {
+   "k": "model",
+   "id": "neon_eve_industries",
+   "solid": false,
+   "x": 75.9,
+   "z": -77.54,
+   "r": 0,
+   "seed": 304963070,
+   "y": 8.4,
+   "s": 15
+  },
+  {
+   "k": "model",
+   "id": "neon_hotel",
+   "solid": false,
+   "x": 11.8,
+   "z": -81.96,
+   "r": 0,
+   "seed": 534875369,
+   "y": 5.6
+  },
+  {
+   "k": "model",
+   "id": "neon_hotel",
+   "solid": false,
+   "x": 11.8,
+   "z": -81.96,
+   "r": 0,
+   "seed": 415996109,
+   "y": 7.2
+  },
+  {
+   "k": "model",
+   "id": "neon_hotel",
+   "solid": false,
+   "x": 11.8,
+   "z": -81.96,
+   "r": 0,
+   "seed": 373878756,
+   "y": 8.8
+  },
+  {
+   "k": "model",
+   "id": "neon_human_or_android",
+   "solid": false,
+   "x": -4.5,
+   "z": -138.96,
+   "r": 0,
+   "seed": 243040404,
+   "y": 9.7,
+   "s": 10
+  },
+  {
+   "k": "model",
+   "id": "neon_drinks",
+   "solid": false,
+   "x": -11.46,
+   "z": -90.8,
+   "r": 90,
+   "seed": 864504152,
+   "y": 1.4
+  },
+  {
+   "k": "model",
+   "id": "neon_drinks",
+   "solid": false,
+   "x": -11.46,
+   "z": -90.7,
+   "r": 90,
+   "seed": 114178860,
+   "y": 3.2
+  },
+  {
+   "k": "prop",
+   "id": "neon_frame",
+   "x": -4.5,
+   "z": -61,
+   "r": 180,
+   "seed": 216910726,
+   "s": 3
+  },
+  {
+   "k": "prop",
+   "id": "neon_frame",
+   "x": 40.5,
+   "z": -487.5,
+   "r": 0,
+   "seed": 313442337
+  },
+  {
+   "k": "prop",
+   "id": "neon_frame",
+   "x": 20,
+   "z": -417,
+   "r": 0,
+   "seed": 92171817
+  },
+  {
+   "k": "prop",
+   "id": "neon_frame",
+   "x": 3.5,
+   "z": -61,
+   "r": 180,
+   "seed": 364387577,
+   "s": 3
+  },
+  {
+   "k": "prop",
+   "id": "neon_kanji",
+   "x": 16.2,
+   "z": -81.99,
+   "r": 0,
+   "seed": 915654315,
+   "y": 8.3
+  },
+  {
+   "k": "prop",
+   "id": "neon_kanji",
+   "x": 16.2,
+   "z": -81.99,
+   "r": 0,
+   "seed": 138373540,
+   "y": 10.4
+  },
+  {
+   "k": "prop",
+   "id": "neon_kanji",
+   "x": -11.49,
+   "z": -85.9,
+   "r": 90,
+   "seed": 25395059,
+   "y": 6.7
+  },
+  {
+   "k": "prop",
+   "id": "neon_kanji",
+   "x": -18.7,
+   "z": -102.59,
+   "r": 0,
+   "seed": 777327506,
+   "y": 5.9,
+   "s": 3
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": 74.5,
+   "r": 0,
+   "seed": 125263291
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -9,
+   "z": 74.5,
+   "r": 0,
+   "seed": 82540886
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": 65,
+   "r": 0,
+   "seed": 7233474
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": 65,
+   "r": 0,
+   "seed": 173074854
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": 55,
+   "r": 0,
+   "seed": 449106507
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": 55,
+   "r": 0,
+   "seed": 532459115
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": 45,
+   "r": 0,
+   "seed": 918994156
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": 45,
+   "r": 0,
+   "seed": 460227270
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": 35,
+   "r": 0,
+   "seed": 216187397
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": 35,
+   "r": 0,
+   "seed": 632190025
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": 25,
+   "r": 0,
+   "seed": 604184740
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": 25,
+   "r": 0,
+   "seed": 941696208
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": 15,
+   "r": 0,
+   "seed": 178112272
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": 15,
+   "r": 0,
+   "seed": 773904970
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": 5,
+   "r": 0,
+   "seed": 430279868
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": 5,
+   "r": 0,
+   "seed": 854951555
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": -5,
+   "r": 0,
+   "seed": 506390710
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": -5,
+   "r": 0,
+   "seed": 146642473
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": -15,
+   "r": 0,
+   "seed": 470240129
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": -15,
+   "r": 0,
+   "seed": 412938027
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": -25,
+   "r": 0,
+   "seed": 633913046
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": -25,
+   "r": 0,
+   "seed": 102182078
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": -35,
+   "r": 0,
+   "seed": 606523632
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": -35,
+   "r": 0,
+   "seed": 801452837
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": -45,
+   "r": 0,
+   "seed": 525474131
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": -45,
+   "r": 0,
+   "seed": 385539984
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": -55,
+   "r": 0,
+   "seed": 541892525
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": -55,
+   "r": 0,
+   "seed": 270294077
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": -65,
+   "r": 0,
+   "seed": 127870636
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -8.5,
+   "z": -65,
+   "r": 0,
+   "seed": 573007717
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -9,
+   "z": -75,
+   "r": 0,
+   "seed": 283877611
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": 7.5,
+   "z": -75,
+   "r": 0,
+   "seed": 830805512
+  },
+  {
+   "k": "prop",
+   "id": "ad_screen",
+   "x": -12.5,
+   "z": -40.5,
+   "r": 0,
+   "seed": 884503621,
+   "y": 0,
+   "s": 3
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": -17.5,
+   "z": -81,
+   "r": 0,
+   "seed": 593446778,
+   "y": 10
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": 15,
+   "z": -80,
+   "r": 0,
+   "seed": 77329468,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#ff0019",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": 28.5,
+   "z": -80,
+   "r": 0,
+   "seed": 654574832,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#0fcfff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": 76,
+   "z": -73,
+   "r": 0,
+   "seed": 749413871,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": -30.5,
+   "z": -98,
+   "r": 0,
+   "seed": 815275925,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": -18.5,
+   "z": -99,
+   "r": 0,
+   "seed": 723642023,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": -25.5,
+   "z": -98,
+   "r": 0,
+   "seed": 840977929,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": -37,
+   "z": -98,
+   "r": 0,
+   "seed": 114288123,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": -47,
+   "z": -119,
+   "r": 0,
+   "seed": 350309601,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": -26,
+   "z": -118.5,
+   "r": 0,
+   "seed": 80912919,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": -8,
+   "z": -134,
+   "r": 0,
+   "seed": 212231592,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": 13.5,
+   "z": -135.5,
+   "r": 0,
+   "seed": 998949660,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": 39.5,
+   "z": -142,
+   "r": 0,
+   "seed": 211337937,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": 57.5,
+   "z": -133,
+   "r": 0,
+   "seed": 448758135,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": 59.5,
+   "z": -109.5,
+   "r": 0,
+   "seed": 682122914,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": 39,
+   "z": -113,
+   "r": 0,
+   "seed": 337559946,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#20d9fe",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": -56,
+   "z": -77.5,
+   "r": 0,
+   "seed": 708132024,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": -67,
+   "z": -102.5,
+   "r": 0,
+   "seed": 760426518,
+   "y": 11.6
+  },
+  {
+   "k": "light",
+   "col": "#fc52ff",
+   "i": 5,
+   "d": 30,
+   "flicker": false,
+   "fixture": "",
+   "x": -66.5,
+   "z": -112.5,
+   "r": 0,
+   "seed": 483130972,
+   "y": 11.6
+  },
+  {
+   "k": "prop",
+   "id": "bus",
+   "x": 4.5,
+   "z": 56,
+   "r": 0,
+   "seed": 757706290
+  },
+  {
+   "k": "prop",
+   "id": "car_sport2",
+   "x": 2.5,
+   "z": 32.5,
+   "r": 195,
+   "seed": 220019358
+  },
+  {
+   "k": "prop",
+   "id": "car_sport",
+   "x": 4.5,
+   "z": 24.5,
+   "r": 180,
+   "seed": 53189569
+  },
+  {
+   "k": "prop",
+   "id": "car_sport",
+   "x": 1.5,
+   "z": 5.5,
+   "r": 180,
+   "seed": 807712857
+  },
+  {
+   "k": "prop",
+   "id": "car_taxi",
+   "x": 2.5,
+   "z": 3,
+   "r": 225,
+   "seed": 228122281
+  },
+  {
+   "k": "prop",
+   "id": "car_suv",
+   "x": 1,
+   "z": -8,
+   "r": 180,
+   "seed": 485877205
+  },
+  {
+   "k": "prop",
+   "id": "car_suv",
+   "x": 4,
+   "z": -11.5,
+   "r": 180,
+   "seed": 590207068
+  },
+  {
+   "k": "prop",
+   "id": "car_suv",
+   "x": 6.5,
+   "z": -38.5,
+   "r": 180,
+   "seed": 855394357,
+   "y": 0
+  },
+  {
+   "k": "prop",
+   "id": "car_suv",
+   "x": 2.5,
+   "z": -42.5,
+   "r": 180,
+   "seed": 448075854
+  },
+  {
+   "k": "prop",
+   "id": "car_sport",
+   "x": 2.5,
+   "z": -53,
+   "r": 180,
+   "seed": 856829549
+  },
+  {
+   "k": "prop",
+   "id": "car_sport",
+   "x": 4.5,
+   "z": -58,
+   "r": 180,
+   "seed": 855173657
+  },
+  {
+   "k": "prop",
+   "id": "car_sport",
+   "x": 1.5,
+   "z": -70.5,
+   "r": 180,
+   "seed": 593654754
+  },
+  {
+   "k": "prop",
+   "id": "car_sport",
+   "x": 4,
+   "z": -79.5,
+   "r": 180,
+   "seed": 175600559
+  },
+  {
+   "k": "prop",
+   "id": "car_taxi",
+   "x": 6.5,
+   "z": -96.5,
+   "r": 180,
+   "seed": 666235530
+  },
+  {
+   "k": "prop",
+   "id": "car_taxi",
+   "x": 6.5,
+   "z": -91.5,
+   "r": 180,
+   "seed": 60963578
+  },
+  {
+   "k": "prop",
+   "id": "truck",
+   "x": -4.5,
+   "z": -87.5,
+   "r": 315,
+   "seed": 740661056
+  },
+  {
+   "k": "prop",
+   "id": "car_taxi",
+   "x": -2.5,
+   "z": -46,
+   "r": 0,
+   "seed": 217489195
+  },
+  {
+   "k": "prop",
+   "id": "car_sport2",
+   "x": -6,
+   "z": -29.5,
+   "r": 0,
+   "seed": 803343031
+  },
+  {
+   "k": "prop",
+   "id": "car_sport2",
+   "x": -5,
+   "z": -19.5,
+   "r": 0,
+   "seed": 361948045
+  },
+  {
+   "k": "prop",
+   "id": "car_sport",
+   "x": -3,
+   "z": 7.5,
+   "r": 0,
+   "seed": 524194717
+  },
+  {
+   "k": "prop",
+   "id": "car_sport",
+   "x": -2.5,
+   "z": 12.5,
+   "r": 0,
+   "seed": 782116032
+  },
+  {
+   "k": "prop",
+   "id": "trailer",
+   "x": -12.5,
+   "z": 2,
+   "r": 270,
+   "seed": 384647556
+  },
+  {
+   "k": "prop",
+   "id": "portapotty",
+   "x": -17.5,
+   "z": 3.5,
+   "r": 0,
+   "seed": 636581797
+  },
+  {
+   "k": "prop",
+   "id": "portapotty",
+   "x": -19.5,
+   "z": 3.5,
+   "r": 0,
+   "seed": 778450458
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": 40,
+   "r": 0,
+   "seed": 45909694
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": 58,
+   "r": 0,
+   "seed": 13129644
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": 68.5,
+   "r": 0,
+   "seed": 531510699
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": 30,
+   "r": 0,
+   "seed": 563445457
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": 19.5,
+   "r": 0,
+   "seed": 424011543
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": 9.5,
+   "r": 0,
+   "seed": 660818455
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": -6.5,
+   "r": 0,
+   "seed": 572602549
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": -15.5,
+   "r": 0,
+   "seed": 52537447
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": -24.5,
+   "r": 0,
+   "seed": 550483728
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": -34.5,
+   "r": 0,
+   "seed": 846590988
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": -48.5,
+   "r": 0,
+   "seed": 372640543
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": -59.5,
+   "r": 0,
+   "seed": 746537035
+  },
+  {
+   "k": "prop",
+   "id": "antenna",
+   "x": -10,
+   "z": -70,
+   "r": 0,
+   "seed": 418446276
+  },
+  {
+   "k": "prop",
+   "id": "cone",
+   "x": 6,
+   "z": -35,
+   "r": 0,
+   "seed": 799585755,
+   "y": 0.2
+  },
+  {
+   "k": "prop",
+   "id": "cone",
+   "x": 6,
+   "z": -42,
+   "r": 0,
+   "seed": 764435720
+  },
+  {
+   "k": "prop",
+   "id": "cone",
+   "x": 6.5,
+   "z": -42,
+   "r": 0,
+   "seed": 651909660
+  },
+  {
+   "k": "prop",
+   "id": "cone",
+   "x": 7,
+   "z": -42,
+   "r": 0,
+   "seed": 299972256
+  },
+  {
+   "k": "prop",
+   "id": "cone",
+   "x": 6.5,
+   "z": -35,
+   "r": 0,
+   "seed": 257665707
+  },
+  {
+   "k": "prop",
+   "id": "cone",
+   "x": 5.5,
+   "z": -35,
+   "r": 0,
+   "seed": 731325597
+  },
+  {
+   "k": "uprefab",
+   "id": "moy_prefab2",
+   "x": -2,
+   "z": -4,
+   "r": 180,
+   "seed": 990482403,
+   "y": 8
+  },
+  {
+   "k": "uprefab",
+   "id": "moy_prefab2",
+   "x": 2,
+   "z": 100.5,
+   "r": 0,
+   "seed": 544815902,
+   "y": 8
+  },
+  {
+   "k": "model",
+   "id": "neon_amagi_tech",
+   "solid": false,
+   "x": -8.1,
+   "z": 1.09,
+   "r": 0,
+   "seed": 620044578,
+   "y": 6.5,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_ai_girlfriend",
+   "solid": false,
+   "x": -6.24,
+   "z": 1.02,
+   "r": 0,
+   "seed": 338754566,
+   "y": 6.26,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_android_only",
+   "solid": false,
+   "x": -4.3,
+   "z": 1.02,
+   "r": 0,
+   "seed": 990565949,
+   "y": 6.2,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_beauty_clinic",
+   "solid": false,
+   "x": -2.2,
+   "z": 1.02,
+   "r": 0,
+   "seed": 532679740,
+   "y": 6.5,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_brain_ads",
+   "solid": false,
+   "x": -0.1,
+   "z": 1.02,
+   "r": 0,
+   "seed": 106569274,
+   "y": 6.8,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_cctv",
+   "solid": false,
+   "x": 7.4,
+   "z": -3.16,
+   "r": 0,
+   "seed": 119033342,
+   "y": 2.4
+  },
+  {
+   "k": "model",
+   "id": "neon_cctv",
+   "solid": false,
+   "x": -8.5,
+   "z": -3.16,
+   "r": 0,
+   "seed": 231652263,
+   "y": 2.3
+  },
+  {
+   "k": "model",
+   "id": "neon_chill_drink",
+   "solid": false,
+   "x": 1.5,
+   "z": 1.09,
+   "r": 0,
+   "seed": 388079323,
+   "y": 6.7,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_couriers",
+   "solid": false,
+   "x": 3.4,
+   "z": 1.09,
+   "r": 0,
+   "seed": 779939681,
+   "y": 6.9,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_eve_industries",
+   "solid": false,
+   "x": 5.3,
+   "z": 1.09,
+   "r": 0,
+   "seed": 110684323,
+   "y": 6.8,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_ferry",
+   "solid": false,
+   "x": 7.2,
+   "z": 1.09,
+   "r": 0,
+   "seed": 417913446,
+   "y": 6.9,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_amagi_tech",
+   "solid": false,
+   "x": 6.1,
+   "z": -9.17,
+   "r": 180,
+   "seed": 495626680,
+   "y": 6.5,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_ai_girlfriend",
+   "solid": false,
+   "x": 4.24,
+   "z": -9.1,
+   "r": 180,
+   "seed": 740746857,
+   "y": 6.26,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_android_only",
+   "solid": false,
+   "x": 2.3,
+   "z": -9.1,
+   "r": 180,
+   "seed": 308265883,
+   "y": 6.2,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_beauty_clinic",
+   "solid": false,
+   "x": 0.2,
+   "z": -9.1,
+   "r": 180,
+   "seed": 524841892,
+   "y": 6.5,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_brain_ads",
+   "solid": false,
+   "x": -1.9,
+   "z": -9.1,
+   "r": 180,
+   "seed": 619288318,
+   "y": 6.8,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_chill_drink",
+   "solid": false,
+   "x": -3.5,
+   "z": -9.17,
+   "r": 180,
+   "seed": 946321947,
+   "y": 6.7,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_couriers",
+   "solid": false,
+   "x": -5.4,
+   "z": -9.17,
+   "r": 180,
+   "seed": 474974422,
+   "y": 6.9,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_eve_industries",
+   "solid": false,
+   "x": -7.3,
+   "z": -9.17,
+   "r": 180,
+   "seed": 662540789,
+   "y": 6.8,
+   "s": 2
+  },
+  {
+   "k": "model",
+   "id": "neon_ferry",
+   "solid": false,
+   "x": -9.2,
+   "z": -9.17,
+   "r": 180,
+   "seed": 458444167,
+   "y": 6.9,
+   "s": 2
+  },
+  {
+   "k": "prefab",
+   "id": "sign_gantry",
+   "o": {
+    "span": 18,
+    "s1": " ",
+    "s2": "",
+    "s3": "",
+    "color": ""
+   },
+   "x": -0.5,
+   "z": 46.5,
+   "r": 0,
+   "seed": 560253566
+  },
+  {
+   "k": "prefab",
+   "id": "jp_tower",
+   "o": {
+    "len": 24,
+    "depth": 24,
+    "floors": 22
+   },
+   "x": -25,
+   "z": -161,
+   "r": 0,
+   "seed": 767711126
+  },
+  {
+   "k": "prefab",
+   "id": "jp_tower",
+   "o": {
+    "len": 24,
+    "depth": 24,
+    "floors": 35
+   },
+   "x": 8.5,
+   "z": -161.5,
+   "r": 0,
+   "seed": 745933398
+  },
+  {
+   "k": "prefab",
+   "id": "jp_tower",
+   "o": {
+    "len": 24,
+    "depth": 24,
+    "floors": 28
+   },
+   "x": -7,
+   "z": -189,
+   "r": 0,
+   "seed": 47378081
+  },
+  {
+   "k": "prefab",
+   "id": "jp_tower",
+   "o": {
+    "len": 24,
+    "depth": 24,
+    "floors": 19
+   },
+   "x": 73.5,
+   "z": -154,
+   "r": 0,
+   "seed": 741492068
+  },
+  {
+   "k": "prefab",
+   "id": "jp_tower",
+   "o": {
+    "len": 24,
+    "depth": 24,
+    "floors": 38
+   },
+   "x": 41.5,
+   "z": -173.5,
+   "r": 0,
+   "seed": 683073384
+  }
+ ],
+ "doorCfg": [
+  {
+   "h": 8,
+   "w": 16
+  },
+  null,
+  null,
+  null
+ ]
+}

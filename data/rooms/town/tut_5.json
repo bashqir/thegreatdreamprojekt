@@ -1,0 +1,460 @@
+{
+ "v": 1,
+ "title": "Обучение 5 — бой",
+ "w": 20,
+ "d": 22,
+ "indoor": false,
+ "H": 0,
+ "floor": "",
+ "wall": "",
+ "ceil": "",
+ "edge": "",
+ "edgeNone": [],
+ "doors": [
+  true,
+  false,
+  true,
+  false
+ ],
+ "types": [
+  "normal"
+ ],
+ "weight": 1,
+ "on": false,
+ "rotate": false,
+ "special": "manual",
+ "enemies": "manual",
+ "sign": "",
+ "noMargin": false,
+ "items": [
+  {
+   "k": "enemy",
+   "type": "Relay",
+   "pose": "Idle",
+   "elite": false,
+   "wave": 0,
+   "x": -3,
+   "z": -5,
+   "r": 0,
+   "seed": 840276500
+  },
+  {
+   "k": "enemy",
+   "type": "Relay",
+   "pose": "Idle",
+   "elite": false,
+   "wave": 0,
+   "x": 3,
+   "z": -5,
+   "r": 0,
+   "seed": 791976150
+  },
+  {
+   "k": "enemy",
+   "type": "Splice",
+   "pose": "Idle",
+   "elite": false,
+   "wave": 0,
+   "x": -1,
+   "z": -8,
+   "r": 0,
+   "seed": 716698189
+  },
+  {
+   "k": "enemy",
+   "type": "Splice",
+   "pose": "Idle",
+   "elite": false,
+   "wave": 0,
+   "x": 1.5,
+   "z": -8,
+   "r": 0,
+   "seed": 690206694
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -30.7,
+   "z": 6.8,
+   "r": 0,
+   "seed": 234377307
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": -30,
+   "z": -7.5,
+   "r": 0,
+   "seed": 283745418
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": 30,
+   "z": -9.5,
+   "r": 0,
+   "seed": 777401124
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": 30,
+   "z": 8,
+   "r": 0,
+   "seed": 475070664
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": 2.5,
+   "z": 26.5,
+   "r": 90,
+   "seed": 920475917
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": -16,
+   "z": 26.5,
+   "r": 90,
+   "seed": 567063507
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -4.5,
+   "z": 45.5,
+   "r": 0,
+   "seed": 243462775
+  },
+  {
+   "k": "prop",
+   "id": "scaffold",
+   "x": -9,
+   "z": 3.5,
+   "r": 90,
+   "seed": 4614720
+  },
+  {
+   "k": "prop",
+   "id": "scaffold",
+   "x": -9,
+   "z": 1,
+   "r": 90,
+   "seed": 51921011
+  },
+  {
+   "k": "prop",
+   "id": "scaffold",
+   "x": -9,
+   "z": -1.5,
+   "r": 90,
+   "seed": 835078430
+  },
+  {
+   "k": "prop",
+   "id": "scaffold",
+   "x": -9.1,
+   "z": 1,
+   "r": 90,
+   "seed": 224837468,
+   "y": 3.8
+  },
+  {
+   "k": "prop",
+   "id": "scaffold",
+   "x": -9.1,
+   "z": -1.5,
+   "r": 90,
+   "seed": 865258297,
+   "y": 3.8
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": 7.5,
+   "z": -8.5,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     -14.5,
+     0
+    ],
+    [
+     -14.5,
+     38.5
+    ]
+   ],
+   "seed": 203739641,
+   "block": true
+  },
+  {
+   "k": "prefab",
+   "id": "trash",
+   "o": {},
+   "x": 4.5,
+   "z": 10,
+   "r": 180,
+   "seed": 644336240
+  },
+  {
+   "k": "prefab",
+   "id": "wreck",
+   "o": {},
+   "x": -0.5,
+   "z": 5.5,
+   "r": 0,
+   "seed": 253646612
+  },
+  {
+   "k": "prop",
+   "id": "car",
+   "x": 8.5,
+   "z": -8,
+   "r": 0,
+   "seed": 483494380
+  },
+  {
+   "k": "prop",
+   "id": "laser_fence",
+   "x": -13.5,
+   "z": 12.7,
+   "r": 90,
+   "seed": 762825654,
+   "s": 0.75
+  },
+  {
+   "k": "prop",
+   "id": "laser_fence",
+   "x": -13.5,
+   "z": 12.7,
+   "r": 90,
+   "seed": 711251675,
+   "s": 0.75,
+   "y": 0.85
+  },
+  {
+   "k": "prefab",
+   "id": "jp_apato",
+   "o": {
+    "units": 4,
+    "wall": ""
+   },
+   "x": -27.9,
+   "z": 17.8,
+   "r": 90,
+   "seed": 287944269
+  },
+  {
+   "k": "prop",
+   "id": "keypad",
+   "x": -13.2,
+   "z": 11.91,
+   "r": 0,
+   "seed": 130965413,
+   "y": 1
+  },
+  {
+   "k": "prop",
+   "id": "keypad",
+   "x": -13.7,
+   "z": 11.91,
+   "r": 0,
+   "seed": 647314530,
+   "y": 1
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 13,
+    "tile": "white"
+   },
+   "x": -7,
+   "z": -33,
+   "r": 180,
+   "seed": 226790806
+  },
+  {
+   "k": "prefab",
+   "id": "jp_zakkyo",
+   "o": {
+    "len": 7,
+    "depth": 14,
+    "floors": 7
+   },
+   "x": 7,
+   "z": -22.8,
+   "r": 180,
+   "seed": 61916839
+  },
+  {
+   "k": "prefab",
+   "id": "jp_office",
+   "o": {
+    "len": 24,
+    "depth": 16,
+    "floors": 9,
+    "style": "",
+    "skin": ""
+   },
+   "x": 24.5,
+   "z": 23.5,
+   "r": 270,
+   "seed": 821367326
+  },
+  {
+   "k": "prefab",
+   "id": "cargo",
+   "o": {},
+   "x": 8,
+   "z": 7.5,
+   "r": 90,
+   "seed": 325602488
+  },
+  {
+   "k": "prefab",
+   "id": "cargo",
+   "o": {},
+   "x": 9.5,
+   "z": 7.5,
+   "r": 90,
+   "seed": 367078148
+  },
+  {
+   "k": "prefab",
+   "id": "neon_tube",
+   "o": {
+    "len": 12,
+    "col": "",
+    "h": 3.2
+   },
+   "x": 4.9,
+   "z": -11.1,
+   "r": 0,
+   "seed": 911463732
+  },
+  {
+   "k": "prop",
+   "id": "scaffold",
+   "x": 9.8,
+   "z": -2,
+   "r": 270,
+   "seed": 936705601
+  },
+  {
+   "k": "prop",
+   "id": "scaffold",
+   "x": 9.8,
+   "z": 0.5,
+   "r": 270,
+   "seed": 9375210
+  },
+  {
+   "k": "prop",
+   "id": "scaffold",
+   "x": 9.8,
+   "z": 3,
+   "r": 270,
+   "seed": 694226254
+  },
+  {
+   "k": "prop",
+   "id": "scaffold",
+   "x": 9.9,
+   "z": 0.5,
+   "r": 270,
+   "seed": 577712315,
+   "y": 3.8
+  },
+  {
+   "k": "prop",
+   "id": "scaffold",
+   "x": 9.9,
+   "z": 3,
+   "r": 270,
+   "seed": 723393610,
+   "y": 3.8
+  },
+  {
+   "k": "prop",
+   "id": "lamp_post",
+   "x": -1,
+   "z": -2,
+   "r": 270,
+   "seed": 697012824
+  },
+  {
+   "k": "uprefab",
+   "id": "moy_prefab",
+   "x": 3,
+   "z": -0.5,
+   "r": 90,
+   "seed": 481644484
+  },
+  {
+   "k": "uprefab",
+   "id": "moy_prefab",
+   "x": 3,
+   "z": 2.5,
+   "r": 90,
+   "seed": 138275711
+  }
+ ],
+ "doorCfg": [
+  {
+   "off": -3.5,
+   "open": "arch",
+   "closed": "laser",
+   "h": 3.2,
+   "w": 4.4
+  },
+  null,
+  {
+   "off": -7
+  },
+  null
+ ]
+}

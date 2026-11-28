@@ -1,0 +1,713 @@
+{
+ "v": 1,
+ "title": "Обучение 2 — охранный бот (Двойка V2)",
+ "w": 18,
+ "d": 19,
+ "indoor": false,
+ "H": 0,
+ "floor": "",
+ "wall": "",
+ "ceil": "",
+ "edge": "none",
+ "edgeNone": [],
+ "doors": [
+  true,
+  false,
+  true,
+  false
+ ],
+ "types": [
+  "normal"
+ ],
+ "weight": 1,
+ "on": false,
+ "rotate": false,
+ "special": "manual",
+ "enemies": "manual",
+ "sign": "",
+ "noMargin": false,
+ "items": [
+  {
+   "k": "enemy",
+   "type": "Hush",
+   "pose": "Idle",
+   "elite": false,
+   "wave": 0,
+   "x": 1.5,
+   "z": -9,
+   "r": 0,
+   "seed": 359106517
+  },
+  {
+   "k": "prop",
+   "id": "crate",
+   "x": -5,
+   "z": 2,
+   "r": 0,
+   "seed": 864957123
+  },
+  {
+   "k": "prop",
+   "id": "crate",
+   "x": -5.5,
+   "z": 3.5,
+   "r": 0,
+   "seed": 231578276
+  },
+  {
+   "k": "prop",
+   "id": "crate_small",
+   "x": -4,
+   "z": 3,
+   "r": 0,
+   "seed": 406364119
+  },
+  {
+   "k": "prop",
+   "id": "barrel",
+   "x": 5,
+   "z": 1,
+   "r": 0,
+   "seed": 951343006
+  },
+  {
+   "k": "prop",
+   "id": "barrel_red",
+   "x": 5.5,
+   "z": -2.5,
+   "r": 0,
+   "seed": 286714779
+  },
+  {
+   "k": "prop",
+   "id": "crate",
+   "x": -2,
+   "z": 5.5,
+   "r": 0,
+   "seed": 779605556
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": 54,
+   "z": -15.5,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     -113.5,
+     0
+    ]
+   ],
+   "seed": 723430063
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": 0,
+   "z": -10,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     53.5
+    ]
+   ],
+   "seed": 13468740
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": 0,
+   "z": -25,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     -6.5
+    ],
+    [
+     53,
+     -6.5
+    ]
+   ],
+   "seed": 736673512
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": 12,
+   "z": 8.5,
+   "r": 270,
+   "seed": 628941010
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 4,
+    "rail": "",
+    "num": 0
+   },
+   "x": -11.5,
+   "z": 8,
+   "r": 90,
+   "seed": 264554295
+  },
+  {
+   "k": "prefab",
+   "id": "jp_zakkyo",
+   "o": {
+    "len": 7,
+    "depth": 14,
+    "floors": 7
+   },
+   "x": 13.5,
+   "z": 35.5,
+   "r": 270,
+   "seed": 422856745
+  },
+  {
+   "k": "prefab",
+   "id": "jp_zakkyo",
+   "o": {
+    "len": 7,
+    "depth": 14,
+    "floors": 7
+   },
+   "x": 13,
+   "z": 43,
+   "r": 270,
+   "seed": 906483008
+  },
+  {
+   "k": "prefab",
+   "id": "jp_zakkyo",
+   "o": {
+    "len": 7,
+    "depth": 14,
+    "floors": 7
+   },
+   "x": -14.5,
+   "z": 34.5,
+   "r": 90,
+   "seed": 640230659
+  },
+  {
+   "k": "prefab",
+   "id": "jp_zakkyo",
+   "o": {
+    "len": 7,
+    "depth": 14,
+    "floors": 7
+   },
+   "x": -13.5,
+   "z": 42,
+   "r": 90,
+   "seed": 833715256
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": 58,
+   "z": 52,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     -132.5,
+     0
+    ]
+   ],
+   "seed": 481713934
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": 0,
+   "z": 43.5,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     8.5
+    ]
+   ],
+   "seed": 569312953
+  },
+  {
+   "k": "prefab",
+   "id": "jp_mansion",
+   "o": {
+    "len": 26,
+    "floors": 8,
+    "tile": ""
+   },
+   "x": -0.5,
+   "z": 72,
+   "r": 90,
+   "seed": 322115314
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -27,
+   "z": 64.5,
+   "r": 180,
+   "seed": 151296362
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": 24.5,
+   "z": 64,
+   "r": 180,
+   "seed": 972098650
+  },
+  {
+   "k": "prefab",
+   "id": "neon_sign",
+   "o": {
+    "text": "",
+    "col": "",
+    "vertical": false,
+    "h": 2.4
+   },
+   "x": -4.5,
+   "z": 59,
+   "r": 180,
+   "seed": 383971640
+  },
+  {
+   "k": "prefab",
+   "id": "neon_tube",
+   "o": {
+    "len": 4,
+    "col": "",
+    "h": 2.6
+   },
+   "x": 4.5,
+   "z": 59,
+   "r": 0,
+   "seed": 574148328
+  },
+  {
+   "k": "prefab",
+   "id": "neon_tube",
+   "o": {
+    "len": 13,
+    "col": "yellow",
+    "h": 2.6
+   },
+   "x": -0.8,
+   "z": 58.9,
+   "r": 0,
+   "seed": 946480239,
+   "y": 0.55
+  },
+  {
+   "k": "prefab",
+   "id": "jp_office",
+   "o": {
+    "len": 24,
+    "depth": 16,
+    "floors": 6,
+    "style": "",
+    "skin": ""
+   },
+   "x": -18,
+   "z": -29.5,
+   "r": 0,
+   "seed": 248843388
+  },
+  {
+   "k": "prefab",
+   "id": "jp_office",
+   "o": {
+    "len": 24,
+    "depth": 16,
+    "floors": 7,
+    "style": "",
+    "skin": ""
+   },
+   "x": 5.5,
+   "z": -47,
+   "r": 0,
+   "seed": 734079558
+  },
+  {
+   "k": "prefab",
+   "id": "jp_office",
+   "o": {
+    "len": 24,
+    "depth": 16,
+    "floors": 12,
+    "style": "",
+    "skin": ""
+   },
+   "x": 29.5,
+   "z": -49,
+   "r": 0,
+   "seed": 305818456
+  },
+  {
+   "k": "model",
+   "id": "neon_heart_insurance",
+   "solid": false,
+   "x": 4.3,
+   "z": -38.84,
+   "r": 0,
+   "seed": 856451862,
+   "y": 11.7,
+   "s": 5
+  },
+  {
+   "k": "model",
+   "id": "neon_human_or_android",
+   "solid": false,
+   "x": -1.92,
+   "z": -38.81,
+   "r": 0,
+   "seed": 945853644,
+   "y": 7.92,
+   "s": 6
+  },
+  {
+   "k": "model",
+   "id": "neon_live_club",
+   "solid": false,
+   "x": -7.46,
+   "z": 37.1,
+   "r": 90,
+   "seed": 343570398,
+   "y": 2.7
+  },
+  {
+   "k": "model",
+   "id": "neon_lollipop",
+   "solid": false,
+   "x": -6.46,
+   "z": 44.5,
+   "r": 90,
+   "seed": 63391144,
+   "y": 2.7
+  },
+  {
+   "k": "prop",
+   "id": "dumpster",
+   "x": -9.5,
+   "z": 30,
+   "r": 270,
+   "seed": 118083053
+  },
+  {
+   "k": "prop",
+   "id": "dumpster",
+   "x": -10,
+   "z": 28,
+   "r": 255,
+   "seed": 342828336
+  },
+  {
+   "k": "prop",
+   "id": "dumpster",
+   "x": -8.5,
+   "z": 27,
+   "r": 270,
+   "seed": 950178189
+  },
+  {
+   "k": "prefab",
+   "id": "jp_apato",
+   "o": {
+    "units": 4,
+    "wall": ""
+   },
+   "x": -24.5,
+   "z": 26.5,
+   "r": 0,
+   "seed": 878184539
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -44.5,
+   "z": 40,
+   "r": 180,
+   "seed": 131849954
+  },
+  {
+   "k": "prefab",
+   "id": "neon_sign",
+   "o": {
+    "text": "",
+    "col": "",
+    "vertical": true,
+    "h": 2.4
+   },
+   "x": 6.8,
+   "z": 20.5,
+   "r": 270,
+   "seed": 474314992
+  },
+  {
+   "k": "prefab",
+   "id": "neon_sign",
+   "o": {
+    "text": "",
+    "col": "",
+    "vertical": true,
+    "h": 2.4
+   },
+   "x": 6.9,
+   "z": 14.5,
+   "r": 270,
+   "seed": 955304929
+  },
+  {
+   "k": "prefab",
+   "id": "neon_tube",
+   "o": {
+    "len": 20,
+    "col": "green",
+    "h": 3.1
+   },
+   "x": -6.4,
+   "z": 0.1,
+   "r": 90,
+   "seed": 189945738
+  },
+  {
+   "k": "prefab",
+   "id": "neon_tube",
+   "o": {
+    "len": 15.5,
+    "col": "green",
+    "h": 3.1
+   },
+   "x": -6.4,
+   "z": 17.7,
+   "r": 90,
+   "seed": 386064528
+  },
+  {
+   "k": "model",
+   "id": "neon_ramen",
+   "solid": false,
+   "x": 6,
+   "z": 39.2,
+   "r": 270,
+   "seed": 414872824,
+   "y": 2
+  },
+  {
+   "k": "prefab",
+   "id": "jp_zakkyo",
+   "o": {
+    "len": 7,
+    "depth": 14,
+    "floors": 7
+   },
+   "x": 24,
+   "z": 29,
+   "r": 90,
+   "seed": 161855031
+  },
+  {
+   "k": "model",
+   "id": "neon_vchip",
+   "solid": false,
+   "x": -0.1,
+   "z": 58.69,
+   "r": 180,
+   "seed": 758439084,
+   "y": 6.5,
+   "s": 10
+  },
+  {
+   "k": "model",
+   "id": "neon_yakiniku",
+   "solid": false,
+   "x": -7,
+   "z": 59.36,
+   "r": 180,
+   "seed": 845097467,
+   "y": 1.4
+  },
+  {
+   "k": "model",
+   "id": "neon_data_exchange",
+   "solid": false,
+   "x": 16.91,
+   "z": 27,
+   "r": 270,
+   "seed": 447617951,
+   "y": 2.45
+  },
+  {
+   "k": "prop",
+   "id": "car_police",
+   "x": -2.5,
+   "z": 49.5,
+   "r": 165,
+   "seed": 112624826
+  },
+  {
+   "k": "prop",
+   "id": "car_police",
+   "x": 3,
+   "z": 39,
+   "r": 195,
+   "seed": 777807709
+  },
+  {
+   "k": "prop",
+   "id": "car",
+   "x": -3,
+   "z": -4.5,
+   "r": 0,
+   "seed": 573705951
+  },
+  {
+   "k": "prop",
+   "id": "car",
+   "x": -1.5,
+   "z": 0,
+   "r": 0,
+   "seed": 507240714
+  },
+  {
+   "k": "prop",
+   "id": "car",
+   "x": 1.5,
+   "z": 14,
+   "r": 180,
+   "seed": 82831664
+  },
+  {
+   "k": "prop",
+   "id": "car",
+   "x": 1,
+   "z": 25.5,
+   "r": 180,
+   "seed": 278484290
+  },
+  {
+   "k": "prop",
+   "id": "car",
+   "x": 6.5,
+   "z": -14.5,
+   "r": 90,
+   "seed": 685810243
+  },
+  {
+   "k": "wall",
+   "len": 3.5,
+   "h": 1.6,
+   "t": 0.2,
+   "tex": "corrugated",
+   "col": "#ffffff",
+   "gaps": [],
+   "x": 5.25,
+   "z": 9.5,
+   "r": 0,
+   "seed": 30076836
+  },
+  {
+   "k": "wall",
+   "len": 2.5,
+   "h": 1.6,
+   "t": 0.2,
+   "tex": "corrugated",
+   "col": "#ffffff",
+   "gaps": [],
+   "x": -5,
+   "z": 9.5,
+   "r": 0,
+   "seed": 602549636
+  },
+  {
+   "k": "prop",
+   "id": "trashcan",
+   "x": -6,
+   "z": -9.5,
+   "r": 0,
+   "seed": 389814617
+  },
+  {
+   "k": "prop",
+   "id": "pillar_square",
+   "x": 6.7,
+   "z": -9.3,
+   "r": 0,
+   "seed": 341205231
+  },
+  {
+   "k": "prop",
+   "id": "pillar_square",
+   "x": 6.7,
+   "z": -9.3,
+   "r": 0,
+   "seed": 440821922,
+   "y": 3
+  }
+ ],
+ "doorCfg": [
+  {
+   "w": 12,
+   "off": 0.5,
+   "open": "neon",
+   "closed": "laser"
+  },
+  null,
+  {
+   "closed": "laser",
+   "open": "neon",
+   "w": 7
+  },
+  null
+ ]
+}

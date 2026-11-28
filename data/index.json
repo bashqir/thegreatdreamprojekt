@@ -1,0 +1,1680 @@
+{
+ "rooms": [
+  {
+   "zone": "depot",
+   "name": "depot",
+   "title": "Убежище — депо",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "hub"
+   ],
+   "w": 93,
+   "d": 35,
+   "doors": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "indoor": true,
+   "rotate": null
+  },
+  {
+   "zone": "highway",
+   "name": "gen_gasstation",
+   "title": "Генератор: gasStation",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "shop"
+   ],
+   "w": 22,
+   "d": 22,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "highway",
+   "name": "gen_gasstation_2",
+   "title": "Генератор: gasStation",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "wshop"
+   ],
+   "w": 30,
+   "d": 56,
+   "doors": [
+    true,
+    true,
+    false,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "highway",
+   "name": "gen_gasstation_3",
+   "title": "Генератор: gasStation",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 30,
+   "d": 32,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "highway",
+   "name": "gen_jam",
+   "title": "Генератор: jam",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "mutator",
+    "corridor",
+    "boss",
+    "champion"
+   ],
+   "w": 24,
+   "d": 52,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "highway",
+   "name": "gen_jam_2",
+   "title": "Шоссе: перекрёсток",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 44,
+   "d": 40,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "highway",
+   "name": "gen_overpass",
+   "title": "Генератор: overpass",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "corridor",
+    "boss",
+    "champion",
+    "mutator",
+    "nest",
+    "hives",
+    "duel",
+    "timedfight"
+   ],
+   "w": 21,
+   "d": 200,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "highway",
+   "name": "highway-undertheroad",
+   "title": "Эстакада над дорогой",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "duel",
+    "timedfight",
+    "corridor",
+    "trap"
+   ],
+   "w": 100,
+   "d": 40,
+   "doors": [
+    false,
+    true,
+    false,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "highway",
+   "name": "novaya_komnata",
+   "title": "Новая комната",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 100,
+   "d": 40,
+   "doors": [
+    false,
+    true,
+    false,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "highway",
+   "name": "tut_1",
+   "title": "Обучение 1 — задворки, дорога",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "start"
+   ],
+   "w": 100,
+   "d": 150,
+   "doors": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "metro",
+   "name": "gen_platform",
+   "title": "Генератор: platform",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "start"
+   ],
+   "w": 26,
+   "d": 22,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "gen_platform_2",
+   "title": "Генератор: platform",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 26,
+   "d": 16,
+   "doors": [
+    false,
+    true,
+    false,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "gen_platform_3",
+   "title": "platform · colonnade",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "colonnade"
+   ],
+   "w": 25,
+   "d": 13,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "gen_platform_4",
+   "title": "platform · colonnade",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "colonnade"
+   ],
+   "w": 25,
+   "d": 11,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "gen_serviceroom",
+   "title": "Генератор: serviceRoom",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "arena",
+    "champion",
+    "mutator",
+    "hives",
+    "duel",
+    "switches",
+    "timedfight",
+    "cross"
+   ],
+   "w": 22,
+   "d": 22,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "gen_tunnel",
+   "title": "Генератор: tunnel",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 22,
+   "d": 18,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "gen_vestibule",
+   "title": "Генератор: vestibule",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "cross",
+    "mystery",
+    "mutator",
+    "duel",
+    "columns",
+    "colonnade"
+   ],
+   "w": 23,
+   "d": 15,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "novaya_komnata",
+   "title": "Новая комната",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "forge"
+   ],
+   "w": 20,
+   "d": 12,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "model",
+   "name": "neon_ai_girlfriend",
+   "title": "Неон: Аренда ИИ-подруги",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.93,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_amagi_tech",
+   "title": "Неон: Амаги Текнолоджиз",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.936,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_ammo_weapons",
+   "title": "Неон: Патроны и оружие",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.015,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_android_adult",
+   "title": "Неон: Андроиды 18+",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.99,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_android_only",
+   "title": "Неон: Только для андроидов",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.926,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_android_owners",
+   "title": "Неон: Регистрация владельцев андроидов",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.942,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_android_shop",
+   "title": "Неон: Андроиды: продажа и сервис",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.003,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_another_you",
+   "title": "Неон: «Ещё один ты»",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.055,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_bar_neoncat",
+   "title": "Неон: Бар «Неоновая кошка»",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.96,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_beauty_clinic",
+   "title": "Неон: Клиника красоты",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.038,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_black_market",
+   "title": "Неон: Нелегальный тюнинг",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.996,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_body_custom",
+   "title": "Неон: Боди-кастом",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.962,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_brain_ads",
+   "title": "Неон: Реклама в мозг",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.999,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_canteen",
+   "title": "Неон: Столовая",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.937,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_casino",
+   "title": "Неон: Неон-казино",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.036,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_cctv",
+   "title": "Неон: Ведётся наблюдение",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.933,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_chill_drink",
+   "title": "Неон: Чилл-дринк",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.846,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_clinic",
+   "title": "Неон: Клиника для людей и андроидов",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.981,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_couple_room",
+   "title": "Неон: Комнаты для пар",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.943,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_couriers",
+   "title": "Неон: Набор курьеров",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.007,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_cyber_district",
+   "title": "Неон: Кибер-квартал B-3",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.024,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_data_exchange",
+   "title": "Неон: Скупка данных",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.009,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_disposal",
+   "title": "Неон: Центр утилизации",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.983,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_drinks",
+   "title": "Неон: Выпивка",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.828,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_echo_studio",
+   "title": "Неон: Эко-студия",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.997,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_emotion_modules",
+   "title": "Неон: Модули эмоций",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.914,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_emotion_share",
+   "title": "Неон: Обмен эмоциями",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.02,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_eve_industries",
+   "title": "Неон: EVE Industries",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.988,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_ferry",
+   "title": "Неон: Паром",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.017,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_heart_insurance",
+   "title": "Неон: Страховка сердцебиения",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.008,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_hotel",
+   "title": "Неон: Отель 24 ч",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.921,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_human_or_android",
+   "title": "Неон: «Человек? Андроид?»",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.993,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_infection_a",
+   "title": "Неон: Зона A: заражение",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.961,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_kit_sale",
+   "title": "Неон: Наборы расширения −30%",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.911,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_live_club",
+   "title": "Неон: Лайв-клуб",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.015,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_lollipop",
+   "title": "Неон: Леденцовый рынок",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.944,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_lucky_lottery",
+   "title": "Неон: Лотерея удачи",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.988,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_maid_cafe",
+   "title": "Неон: Мейд-кафе",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.011,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_med_pod",
+   "title": "Неон: Экстренная медкапсула",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.97,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_memory_backup",
+   "title": "Неон: Бэкап памяти",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.028,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_memory_edit",
+   "title": "Неон: Редактура памяти",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.948,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_mental_clinic",
+   "title": "Неон: Клиника ментального здоровья",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.997,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_no_entry",
+   "title": "Неон: Вход запрещён",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.999,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_parts_buy",
+   "title": "Неон: Скупка запчастей",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.919,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_pet_android",
+   "title": "Неон: Питомцы-андроиды",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.955,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_pink_cloud",
+   "title": "Неон: Пинк-клауд",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.921,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_plant_factory",
+   "title": "Неон: Растительная фабрика",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.072,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_ramen",
+   "title": "Неон: Рамэн 24 ч",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.875,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_repair_shop",
+   "title": "Неон: Ремонтная мастерская",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.027,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_shindaito",
+   "title": "Неон: Синдайто Сангё",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.967,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_sleep_room",
+   "title": "Неон: Комнаты сна",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.01,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_test_subjects",
+   "title": "Неон: Ищем подопытных",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.008,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_toilet",
+   "title": "Неон: Туалет",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.046,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_tokyo_neo",
+   "title": "Неон: Токио Нео",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.059,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_trash",
+   "title": "Неон: Приём мусора",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.937,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_upgrade_sale",
+   "title": "Неон: Апгрейд −50%",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.983,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_vchip",
+   "title": "Неон: V-чип",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.021,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_virtual_travel",
+   "title": "Неон: Виртуальные путешествия",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.002,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_wash_reset",
+   "title": "Неон: Чистка эмоций",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.007,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "neon_yakiniku",
+   "title": "Неон: Якинику",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.021,
+   "d": 0.06,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "prefab",
+   "name": "moy_prefab",
+   "title": "Мой префаб",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 2,
+   "d": 4.25,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "prefab",
+   "name": "moy_prefab2",
+   "title": "Мой префаб2",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 219,
+   "d": 10.1,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "prefab",
+   "name": "moy_prefab_2",
+   "title": "Мой префаб",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1,
+   "d": 1,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "town",
+   "name": "city_start",
+   "title": "Город-старт",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "start"
+   ],
+   "w": 20,
+   "d": 20,
+   "doors": [
+    true,
+    true,
+    false,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "corridor",
+   "title": "Подъезд",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "corridor",
+    "normal"
+   ],
+   "w": 10,
+   "d": 36,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "gen_checkpoint",
+   "title": "Генератор: checkpoint",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "cross",
+    "tshape",
+    "lshape",
+    "columns"
+   ],
+   "w": 64,
+   "d": 64,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "gen_courtyard",
+   "title": "Генератор: courtyard",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 22,
+   "d": 20,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "gen_crossroads",
+   "title": "Генератор: crossroads",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "big"
+   ],
+   "w": 54,
+   "d": 47,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "gen_flat",
+   "title": "Генератор: flat",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "champion",
+    "mutator",
+    "cross",
+    "secret",
+    "vault"
+   ],
+   "w": 14,
+   "d": 16,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "gen_garages",
+   "title": "Генератор: garages",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 25,
+   "d": 22,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "gen_grocery",
+   "title": "Генератор: grocery",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "tshape",
+    "cross"
+   ],
+   "w": 24,
+   "d": 18,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "gen_market",
+   "title": "Генератор: market",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 12,
+   "d": 52,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "gen_street",
+   "title": "Генератор: street_",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 23,
+   "d": 18,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "kvartira",
+   "title": "Квартира",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "treasure"
+   ],
+   "w": 10,
+   "d": 36,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "kvartira_bonus",
+   "title": "Квартира_бонус",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "treasure"
+   ],
+   "w": 15,
+   "d": 10,
+   "doors": [
+    false,
+    true,
+    false,
+    false
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "novaya_komnata",
+   "title": "Новая комната",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 20,
+   "d": 20,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "sidorovich",
+   "title": "ПодвалСидорович",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "wshop"
+   ],
+   "w": 8,
+   "d": 8,
+   "doors": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "street_2",
+   "title": "улица_2",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "tshape",
+    "timedfight",
+    "arena",
+    "champion"
+   ],
+   "w": 40,
+   "d": 64,
+   "doors": [
+    true,
+    false,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "town-_shop_smalll",
+   "title": "town-_shop",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "shop"
+   ],
+   "w": 14,
+   "d": 8,
+   "doors": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "tut_1",
+   "title": "Обучение 1 — задворки, дорога",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "start"
+   ],
+   "w": 100,
+   "d": 150,
+   "doors": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "town",
+   "name": "tut_2",
+   "title": "Обучение 2 — охранный бот (Двойка V2)",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 18,
+   "d": 19,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "town",
+   "name": "tut_3",
+   "title": "Обучение 3 — лавка: ящик, пьедестал, автомат",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "tut"
+   ],
+   "w": 16,
+   "d": 16,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "town",
+   "name": "tut_4",
+   "title": "Обучение 4 — лечение в бою",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 20,
+   "d": 17,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "town",
+   "name": "tut_5",
+   "title": "Обучение 5 — бой",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 20,
+   "d": 22,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "town",
+   "name": "tut_6",
+   "title": "Обучение 6 — непобедимый босс",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "boss"
+   ],
+   "w": 50,
+   "d": 50,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": false,
+   "rotate": false
+  }
+ ],
+ "floors": [
+  {
+   "zone": "town",
+   "name": "tutorial",
+   "title": "Обучение: задворки города",
+   "weight": 1,
+   "on": false,
+   "cells": 6
+  }
+ ],
+ "links": false
+}

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SCAPEGOAT II</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiny5&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./src/ui.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud">
+  <canvas id="hudL" class="pxc"></canvas>
+  <canvas id="hudR" class="pxc"></canvas>
+  <div id="wtag"></div>
+  <div id="minibox"><canvas id="mini" class="pxc"></canvas><div id="zname"></div></div>
+  <div id="buffs"></div>
+  <canvas id="hudX" class="pxc"></canvas>
+  <div id="hurtdir"></div>
+  <div id="dmg"></div>
+  <div id="subs"></div>
+  <div id="toasts"></div>
+  <div id="boss"><div class="nm" id="bossnm"></div><canvas id="bossbar" class="pxc"></canvas></div>
+  <div id="prompt"></div>
+  <div id="clickhint">КЛИКНИ ПО ЭКРАНУ, ЧТОБЫ ЗАХВАТИТЬ МЫШЬ</div>
+</div>
+
+<canvas id="menucv"></canvas><div id="glabels"></div>
+<div id="ticker"><div id="tickerin"></div></div>
+<div class="scr on side" id="menu">
+  <h1 class="px">SCAPEGOAT <span style="color:#ff5a14">II</span></h1>
+  <h2 class="px">ps1 · шутер от третьего лица · рогалик</h2>
+  <p class="small">Сервисные андроиды сошли с ума. Девушка в плаще идёт через места, которые когда-то были чьей-то жизнью. Каждый забег — свой путь: из метро — в город или на шоссе, с шоссе — к ТЦ, в лес и к порту.</p>
+  <button class="btn" id="bStart">Новый рейд</button>
+  <button class="btn" id="bStash">Склад и снаряжение</button>
+  <button class="btn" id="bSettings">Настройки</button>
+  <button class="btn" id="bKeys">Управление</button>
+  <div class="small" id="metaLine" style="margin-top:14px"></div>
+  <div class="ranks" id="rankLine"></div>
+</div>
+<div class="scr" id="routeScr">
+  <div class="navgrid" id="routeView"></div>
+  <button class="navgo" id="bGo">В РЕЙД</button>
+</div>
+<div class="scr side" id="keysScr">
+  <h1 class="px">УПРАВЛЕНИЕ</h1>
+  <div class="keys">
+    <div><b>WASD</b> движение</div><div><b>Мышь</b> обзор</div><div><b>ЛКМ</b> огонь</div><div><b>ПКМ</b> прицел</div>
+    <div><b>Shift</b> спринт</div><div><b>Пробел</b> кувырок</div><div><b>F</b> пинок</div><div><b>R</b> перезарядка</div>
+    <div><b>1 2 3 / Q</b> оружие</div><div><b>Колесо</b> смена</div><div><b>G</b> бомба</div><div><b>H</b> ремкомплект</div>
+    <div><b>E</b> взаимодействие</div><div><b>Tab</b> инвентарь и хабар</div><div><b>M</b> карта</div><div><b>Esc</b> пауза</div><div><b>Бомба</b> вскрывает треснувшие стены</div>
+    <div><b>R</b> повернуть вещь</div><div><b>ПКМ</b> переложить вещь</div><div><b>Shift+клик</b> продать</div><div><b>2×клик</b> использовать</div><div><b>Alt+Enter</b> полный экран</div>
+  </div>
+  <button class="btn" id="bKeysBack">Назад</button>
+</div>
+<div class="scr" id="cardScr">
+  <h1 class="px" id="cardTitle">НАХОДКА</h1>
+  <div class="cards" id="cards"></div>
+</div>
+<div class="scr" id="pauseScr">
+  <div class="pf box">
+    <h1>ПАУЗА</h1>
+    <div class="set">Чувствительность <input type="range" id="sens" min="0.0008" max="0.006" step="0.0001"></div>
+    <div class="set">Громкость <input type="range" id="vol" min="0" max="1" step="0.05"></div>
+    <button class="btn" id="bResume">Продолжить</button>
+    <button class="btn" id="bQuit">Сдаться</button>
+  </div>
+</div>
+<div class="scr side" id="resultScr">
+  <div class="rankbig px" id="resRank">S</div>
+  <h1 class="px" id="resTitle">ЭВАКУАЦИЯ</h1>
+  <h2 class="px" id="resName"></h2>
+  <table class="restable" id="resLines"></table>
+  <div class="resmoney px" id="resMoney"></div>
+  <div class="small" id="resGear"></div>
+  <button class="btn" id="bAgain">Новый рейд</button>
+  <button class="btn" id="bResStash">На склад</button>
+  <button class="btn" id="bMenu">В меню</button>
+</div>
+<div class="scr invscr" id="stashScr">
+  <div class="invcol eqcol">
+    <h1 class="px">СКЛАД</h1>
+    <h2 class="px" id="stashMoney"></h2>
+    <h3>ОСНОВНОЙ</h3><div id="sl_primary" class="slotgun"></div>
+    <h3>ЗАПАСНОЙ</h3><div id="sl_secondary" class="slotgun"></div>
+    <h3>ЭЛЕКТРО</h3><div id="sl_electro" class="slotgun"></div>
+    <h3 id="impTitle">ИМПЛАНТЫ</h3><div id="sl_imps" class="improw"></div>
+    <button class="btn" id="bStashBack">‹ Назад</button>
+  </div>
+  <div class="invcol">
+    <h3 class="colhead" id="invTitle">ИНВЕНТАРЬ</h3>
+    <h3>КАРМАНЫ</h3><div id="g_pockets"></div>
+    <h3 id="bagTitle">РЮКЗАК</h3><div id="g_backpack"></div>
+    <h3>ПОДСУМОК</h3><div id="g_secure"></div>
+  </div>
+  <div class="invcol">
+    <h3 class="colhead" id="stashTitle">СКЛАД</h3><div class="stashwrap"><div id="g_stash"></div></div>
+    <div id="sellZone"></div>
+    <button class="btn" id="bSellAll">Продать весь хабар</button>
+  </div>
+  <div class="invcol shopcol">
+    <div class="tabs"><button class="tab on" data-t="shop">Лавка</button><button class="tab" data-t="up">Апгрейды</button></div>
+    <div class="stashbody" id="stashBody"></div>
+    <div class="small" id="stashNote"></div>
+  </div>
+</div>
+<div class="scr invscr" id="invScr">
+  <div class="invcol eqcol">
+    <h1 class="px">СНАРЯЖЕНИЕ</h1>
+    <h3>ОСНОВНОЙ</h3><div id="ri_primary" class="slotgun"></div>
+    <h3>ЗАПАСНОЙ</h3><div id="ri_secondary" class="slotgun"></div>
+    <h3>ЭЛЕКТРО</h3><div id="ri_electro" class="slotgun"></div>
+    <h3>ИМПЛАНТЫ</h3><div id="ri_imps" class="improw"></div>
+  </div>
+  <div class="invcol">
+    <h3 class="colhead" id="ri_invTitle">ИНВЕНТАРЬ</h3>
+    <h3>КАРМАНЫ</h3><div id="ri_pockets"></div>
+    <h3>РЮКЗАК</h3><div id="ri_backpack"></div>
+    <h3>ПОДСУМОК</h3><div id="ri_secure"></div>
+    <div class="small" id="riVal"></div>
+  </div>
+  <div class="invcol" id="ri_lootcol">
+    <h3 id="ri_lootnm">ЯЩИК</h3><div id="ri_loot"></div>
+    <button class="btn" id="bTakeAll">Забрать всё</button>
+  </div>
+</div>
+<div class="scr side" id="settingsScr">
+  <h1 class="px">НАСТРОЙКИ</h1>
+  <div class="setrow"><span>Чувствительность мыши</span><input type="range" id="sSens" min="0.0006" max="0.006" step="0.0001"></div>
+  <div class="setrow"><span>Инверсия по вертикали</span><input type="checkbox" id="sInv"></div>
+  <div class="setrow"><span>Общая громкость</span><input type="range" id="sVol" min="0" max="1" step="0.05"></div>
+  <div class="setrow"><span>Музыка</span><input type="range" id="sMus" min="0" max="1" step="0.05"></div>
+  <div class="setrow"><span>Гул техники</span><input type="range" id="sHum" min="0" max="1" step="0.05"></div>
+  <div class="setrow"><span>Размер интерфейса</span><select id="sUi"><option value="0">авто</option><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option></select></div>
+  <div class="setrow"><span>Во весь экран</span><input type="checkbox" id="sFs"></div>
+  <div class="setrow"><span>Дымка</span><select id="sFog"><option value="1">густая (Silent Hill)</option><option value="0.6">лёгкая</option></select></div>
+  <button class="btn" id="bSetBack">Назад</button>
+</div>
+<div id="flash"></div>
+<div id="cutTitle"><div id="cutNum">ЗОНА 2</div><div id="cutZone">ЛЕС</div><div id="cutSub"></div><div id="cutSkip">Space — пропустить</div></div>
+<div id="lbTop" class="lb"></div><div id="lbBot" class="lb"></div>
+<div id="shopDlg">
+  <div class="shopleft">
+    <div class="shopplate"><span id="shopName">РЯБЬ</span><small id="shopRole">торговка</small></div>
+    <div id="shopLine"></div>
+    <div class="shophint">Клик по лоту — купить · Esc / E — уйти</div>
+  </div>
+  <div class="shopright">
+    <div class="shophead">ТОВАР <span id="shopCoins"></span></div>
+    <div id="shopLots"></div>
+  </div>
+</div>
+<div id="title">
+  <img id="titlebg" alt="">
+  <img id="titleart" alt="">
+  <canvas id="titlelogocv"></canvas>
+  <div id="titlelogo"><span class="w">SCAPEGOAT</span> <span class="o">II</span></div>
+  <div id="titlestart" class="px">ЗАГРУЗКА</div>
+  <div id="titlehint">клик или любая клавиша</div>
+  <div id="buildtag" class="px"></div>
+</div>
+<div id="load"><div class="px" style="font-size:12px;margin-bottom:14px">ЗАГРУЗКА</div><div class="bar"><i id="loadbar" style="width:0;background:#c8c0a0"></i></div><div class="small" id="loadtxt" style="margin-top:10px"></div></div>
+
+<script>
+// Открыли файлом? Модули с file:// браузер не грузит — объясняем, что делать.
+if (location.protocol === 'file:') {
+  document.addEventListener('DOMContentLoaded', function () {
+    document.getElementById('loadtxt').innerHTML = 'Игру нельзя открыть двойным кликом по index.html — браузер блокирует модули с диска.<br><br>Запусти файл <b>Играть.cmd</b> в папке game: он поднимет локальный сервер и откроет игру по адресу http://127.0.0.1:8792';
+  });
+}
+window.addEventListener('error', function (e) {
+  var t = document.getElementById('loadtxt');
+  if (t && document.getElementById('load').style.display !== 'none') t.textContent = 'Ошибка: ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')';
+});
+</script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

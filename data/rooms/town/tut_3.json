@@ -1,0 +1,280 @@
+{
+ "v": 1,
+ "title": "Обучение 3 — лавка: ящик, пьедестал, автомат",
+ "w": 16,
+ "d": 16,
+ "indoor": false,
+ "H": 0,
+ "floor": "",
+ "wall": "",
+ "ceil": "",
+ "edge": "",
+ "edgeNone": [],
+ "doors": [
+  true,
+  false,
+  true,
+  false
+ ],
+ "types": [
+  "tut"
+ ],
+ "weight": 1,
+ "on": false,
+ "rotate": false,
+ "special": "manual",
+ "enemies": "manual",
+ "sign": "",
+ "noMargin": false,
+ "items": [
+  {
+   "k": "prop",
+   "id": "mil_crate",
+   "x": -0.4,
+   "z": -0.1,
+   "r": 90,
+   "chest": 1,
+   "seed": 379827997,
+   "y": 0.7
+  },
+  {
+   "k": "prop",
+   "id": "pedestal",
+   "x": 7.5,
+   "z": 2,
+   "r": 0,
+   "tag": "treasure",
+   "seed": 975572553
+  },
+  {
+   "k": "prop",
+   "id": "vending",
+   "x": 6.4,
+   "z": -5.8,
+   "r": 270,
+   "seed": 899867226
+  },
+  {
+   "k": "prop",
+   "id": "barrel_red",
+   "x": -3,
+   "z": -6.5,
+   "r": 0,
+   "seed": 7731
+  },
+  {
+   "k": "road",
+   "profile": "avenue",
+   "x": -62,
+   "z": 17.5,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     140,
+     0
+    ]
+   ],
+   "seed": 638942441
+  },
+  {
+   "k": "prefab",
+   "id": "jp_office",
+   "o": {
+    "len": 24,
+    "depth": 16,
+    "floors": 7,
+    "style": "",
+    "skin": ""
+   },
+   "x": 8,
+   "z": 36,
+   "r": 180,
+   "seed": 261988955
+  },
+  {
+   "k": "prefab",
+   "id": "jp_office",
+   "o": {
+    "len": 24,
+    "depth": 16,
+    "floors": 16,
+    "style": "",
+    "skin": ""
+   },
+   "x": -17,
+   "z": 37.5,
+   "r": 180,
+   "seed": 25612587
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -30,
+   "z": 1,
+   "r": 180,
+   "seed": 367700652
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": 30,
+   "z": 2,
+   "r": 180,
+   "seed": 777685581
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -30,
+   "z": -14.5,
+   "r": 0,
+   "seed": 996702412
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": 31.5,
+   "z": -13.5,
+   "r": 0,
+   "seed": 161554673
+  },
+  {
+   "k": "prefab",
+   "id": "jp_danchi",
+   "o": {
+    "len": 36,
+    "floors": 5,
+    "rail": "",
+    "num": 0
+   },
+   "x": -1,
+   "z": -31.5,
+   "r": 0,
+   "seed": 728036719
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": -3.5,
+   "z": 18,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     -37.5
+    ]
+   ],
+   "seed": 455254602,
+   "lanes": 1
+  },
+  {
+   "k": "road",
+   "profile": "street",
+   "x": -30,
+   "z": -21.5,
+   "r": 0,
+   "pts": [
+    [
+     0,
+     0
+    ],
+    [
+     57.5,
+     0
+    ]
+   ],
+   "seed": 159428476
+  },
+  {
+   "k": "prefab",
+   "id": "trash",
+   "o": {},
+   "x": 7,
+   "z": -4.5,
+   "r": 270,
+   "seed": 137333037
+  },
+  {
+   "k": "prop",
+   "id": "table_cloth",
+   "x": -0.2,
+   "z": 0,
+   "r": 285,
+   "seed": 821357410
+  },
+  {
+   "k": "prop",
+   "id": "neon_arrow",
+   "x": 6.1,
+   "z": 8.3,
+   "r": 180,
+   "seed": 412743471,
+   "y": 0.05,
+   "s": 3
+  },
+  {
+   "k": "prop",
+   "id": "neon_arrow",
+   "x": 8,
+   "z": 0.2,
+   "r": 270,
+   "seed": 635681310,
+   "y": 0.05,
+   "s": 3
+  },
+  {
+   "k": "prop",
+   "id": "neon_arrow",
+   "x": 9,
+   "z": 0,
+   "r": 270,
+   "seed": 821877199,
+   "y": 0.05,
+   "s": 3
+  }
+ ],
+ "doorCfg": [
+  {
+   "w": 8,
+   "off": -3.5
+  },
+  null,
+  {
+   "w": 8.5,
+   "off": -3.5
+  },
+  null
+ ]
+}

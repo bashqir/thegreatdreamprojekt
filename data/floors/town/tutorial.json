@@ -1,0 +1,82 @@
+{
+ "v": 1,
+ "title": "Обучение: задворки города",
+ "zone": "town",
+ "weight": 1,
+ "on": false,
+ "cells": [
+  {
+   "x": 5,
+   "y": 10,
+   "type": "start",
+   "doors": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "room": "tut_1"
+  },
+  {
+   "x": 5,
+   "y": 9,
+   "type": "normal",
+   "doors": [
+    1,
+    0,
+    1,
+    0
+   ],
+   "room": "tut_2"
+  },
+  {
+   "x": 5,
+   "y": 8,
+   "type": "tut",
+   "doors": [
+    2,
+    0,
+    1,
+    0
+   ],
+   "room": "tut_3"
+  },
+  {
+   "x": 5,
+   "y": 7,
+   "type": "normal",
+   "doors": [
+    1,
+    0,
+    1,
+    0
+   ],
+   "room": "tut_4"
+  },
+  {
+   "x": 5,
+   "y": 6,
+   "type": "normal",
+   "doors": [
+    1,
+    0,
+    1,
+    0
+   ],
+   "room": "tut_5"
+  },
+  {
+   "x": 5,
+   "y": 5,
+   "type": "boss",
+   "doors": [
+    0,
+    0,
+    1,
+    0
+   ],
+   "room": "tut_6",
+   "boss": "warden"
+  }
+ ]
+}

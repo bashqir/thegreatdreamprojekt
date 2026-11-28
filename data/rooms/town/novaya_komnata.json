@@ -1,0 +1,30 @@
+{
+ "v": 1,
+ "title": "Новая комната",
+ "w": 20,
+ "d": 20,
+ "indoor": false,
+ "H": 0,
+ "floor": "",
+ "wall": "",
+ "ceil": "",
+ "edge": "",
+ "edgeNone": [],
+ "doors": [
+  true,
+  true,
+  true,
+  true
+ ],
+ "types": [
+  "normal"
+ ],
+ "weight": 1,
+ "on": true,
+ "rotate": true,
+ "special": "auto",
+ "enemies": "manual",
+ "sign": "",
+ "noMargin": false,
+ "items": []
+}

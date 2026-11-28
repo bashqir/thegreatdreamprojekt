@@ -1,0 +1,1210 @@
+{
+ "v": 1,
+ "title": "Генератор: vestibule",
+ "w": 23,
+ "d": 15,
+ "indoor": true,
+ "H": 4.6,
+ "floor": "marble",
+ "wall": "marble",
+ "ceil": "plaster",
+ "edge": "",
+ "edgeNone": [],
+ "noMargin": false,
+ "doors": [
+  true,
+  true,
+  true,
+  true
+ ],
+ "types": [
+  "normal",
+  "cross",
+  "mystery",
+  "mutator",
+  "duel",
+  "columns",
+  "colonnade"
+ ],
+ "weight": 1,
+ "on": true,
+ "rotate": true,
+ "special": "auto",
+ "enemies": "auto",
+ "sign": "",
+ "items": [
+  {
+   "k": "prop",
+   "id": "turnstile",
+   "x": -4,
+   "z": 1.3,
+   "r": 90,
+   "seed": 336794018
+  },
+  {
+   "k": "prop",
+   "id": "turnstile",
+   "x": -4,
+   "z": 0.3,
+   "r": 90,
+   "seed": 170458921
+  },
+  {
+   "k": "prop",
+   "id": "turnstile",
+   "x": -4,
+   "z": 2.4,
+   "r": 90,
+   "seed": 833681760
+  },
+  {
+   "k": "prop",
+   "id": "turnstile",
+   "x": -4,
+   "z": 3.4,
+   "r": 90,
+   "seed": 733416329
+  },
+  {
+   "k": "prop",
+   "id": "ticket_booth",
+   "x": 4.5,
+   "z": 6.5,
+   "r": 0,
+   "seed": 385665975
+  },
+  {
+   "k": "prop",
+   "id": "kiosk",
+   "x": -7.5,
+   "z": 6.5,
+   "r": 180,
+   "seed": 735740890
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": -9.583,
+   "z": -5.625,
+   "r": 0,
+   "seed": 142692246
+  },
+  {
+   "k": "light",
+   "x": -9.583,
+   "z": -5.625,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": true,
+   "fixture": "",
+   "seed": 450517104
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": -9.583,
+   "z": -1.875,
+   "r": 0,
+   "seed": 643949983
+  },
+  {
+   "k": "light",
+   "x": -9.583,
+   "z": -1.875,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 79413395
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": -9.583,
+   "z": 1.875,
+   "r": 0,
+   "seed": 423187610
+  },
+  {
+   "k": "light",
+   "x": -9.583,
+   "z": 1.875,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 506798072
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": -9.583,
+   "z": 5.625,
+   "r": 0,
+   "seed": 91207764
+  },
+  {
+   "k": "light",
+   "x": -9.583,
+   "z": 5.625,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 217562341
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": -5.75,
+   "z": -5.625,
+   "r": 0,
+   "seed": 318484575
+  },
+  {
+   "k": "light",
+   "x": -5.75,
+   "z": -5.625,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 10178310
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": -5.75,
+   "z": -1.875,
+   "r": 0,
+   "seed": 464882798
+  },
+  {
+   "k": "light",
+   "x": -5.75,
+   "z": -1.875,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 527615239
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": -5.75,
+   "z": 1.875,
+   "r": 0,
+   "seed": 626788979
+  },
+  {
+   "k": "light",
+   "x": -5.75,
+   "z": 1.875,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 930438535
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": -5.75,
+   "z": 5.625,
+   "r": 0,
+   "seed": 212525671
+  },
+  {
+   "k": "light",
+   "x": -5.75,
+   "z": 5.625,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 718894051
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": -1.917,
+   "z": -5.625,
+   "r": 0,
+   "seed": 334924322
+  },
+  {
+   "k": "light",
+   "x": -1.917,
+   "z": -5.625,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 60019849
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": -1.917,
+   "z": -1.875,
+   "r": 0,
+   "seed": 136208678
+  },
+  {
+   "k": "light",
+   "x": -1.917,
+   "z": -1.875,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 63882928
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": -1.917,
+   "z": 1.875,
+   "r": 0,
+   "seed": 592691545
+  },
+  {
+   "k": "light",
+   "x": -1.917,
+   "z": 1.875,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": true,
+   "fixture": "",
+   "seed": 496295627
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": -1.917,
+   "z": 5.625,
+   "r": 0,
+   "seed": 867505954
+  },
+  {
+   "k": "light",
+   "x": -1.917,
+   "z": 5.625,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 837503077
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 1.917,
+   "z": -5.625,
+   "r": 0,
+   "seed": 610636926
+  },
+  {
+   "k": "light",
+   "x": 1.917,
+   "z": -5.625,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 794987062
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 1.917,
+   "z": -1.875,
+   "r": 0,
+   "seed": 994841785
+  },
+  {
+   "k": "light",
+   "x": 1.917,
+   "z": -1.875,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 353778378
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 1.917,
+   "z": 1.875,
+   "r": 0,
+   "seed": 628161761
+  },
+  {
+   "k": "light",
+   "x": 1.917,
+   "z": 1.875,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 381015628
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 1.917,
+   "z": 5.625,
+   "r": 0,
+   "seed": 965422976
+  },
+  {
+   "k": "light",
+   "x": 1.917,
+   "z": 5.625,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 831911476
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 5.75,
+   "z": -5.625,
+   "r": 0,
+   "seed": 648663685
+  },
+  {
+   "k": "light",
+   "x": 5.75,
+   "z": -5.625,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 115686763
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 5.75,
+   "z": -1.875,
+   "r": 0,
+   "seed": 727648007
+  },
+  {
+   "k": "light",
+   "x": 5.75,
+   "z": -1.875,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 187342334
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 5.75,
+   "z": 1.875,
+   "r": 0,
+   "seed": 63474303
+  },
+  {
+   "k": "light",
+   "x": 5.75,
+   "z": 1.875,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": true,
+   "fixture": "",
+   "seed": 222620428
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 5.75,
+   "z": 5.625,
+   "r": 0,
+   "seed": 114407087
+  },
+  {
+   "k": "light",
+   "x": 5.75,
+   "z": 5.625,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 389728425
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 9.583,
+   "z": -5.625,
+   "r": 0,
+   "seed": 561633311
+  },
+  {
+   "k": "light",
+   "x": 9.583,
+   "z": -5.625,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 184582611
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 9.583,
+   "z": -1.875,
+   "r": 0,
+   "seed": 302373695
+  },
+  {
+   "k": "light",
+   "x": 9.583,
+   "z": -1.875,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 943851460
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 9.583,
+   "z": 1.875,
+   "r": 0,
+   "seed": 295770945
+  },
+  {
+   "k": "light",
+   "x": 9.583,
+   "z": 1.875,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 692163189
+  },
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 9.583,
+   "z": 5.625,
+   "r": 0,
+   "seed": 878683829
+  },
+  {
+   "k": "light",
+   "x": 9.583,
+   "z": 5.625,
+   "y": 4.45,
+   "col": "#fff0d0",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "seed": 765048361
+  },
+  {
+   "k": "prop",
+   "id": "bucket",
+   "x": -9.59,
+   "z": -2.909,
+   "r": 84.19999999999999,
+   "lit": true,
+   "seed": 219120594
+  },
+  {
+   "k": "prop",
+   "id": "tire",
+   "x": 6.212,
+   "z": 3.056,
+   "r": 47.69999999999999,
+   "lit": true,
+   "seed": 267267965
+  },
+  {
+   "k": "prop",
+   "id": "can",
+   "x": 5.233,
+   "z": -3.877,
+   "r": 46.10000000000002,
+   "lit": true,
+   "seed": 745495652
+  },
+  {
+   "k": "prop",
+   "id": "bottle",
+   "x": 0.819,
+   "z": 3.899,
+   "r": 352.20000000000005,
+   "lit": true,
+   "seed": 797202001
+  },
+  {
+   "k": "prop",
+   "id": "trash_bag",
+   "x": -9.101,
+   "z": 1.611,
+   "r": 148.10000000000002,
+   "lit": true,
+   "seed": 790309162
+  },
+  {
+   "k": "prop",
+   "id": "bottle",
+   "x": -9.529,
+   "z": -5.452,
+   "r": 111.30000000000001,
+   "lit": true,
+   "seed": 81913550
+  },
+  {
+   "k": "prop",
+   "id": "trash_bag",
+   "x": -10.304,
+   "z": -3.872,
+   "r": 272.20000000000005,
+   "lit": true,
+   "seed": 494903228
+  },
+  {
+   "k": "prop",
+   "id": "trash_bag",
+   "x": -4.444,
+   "z": -3.991,
+   "r": 42.19999999999999,
+   "lit": true,
+   "seed": 767731344
+  },
+  {
+   "k": "prop",
+   "id": "card_reader",
+   "x": 11.47,
+   "z": -1.6,
+   "r": 270,
+   "y": 1.15,
+   "seed": 688855367
+  },
+  {
+   "k": "prop",
+   "id": "keypad",
+   "x": 1.6,
+   "z": 7.47,
+   "r": 180,
+   "y": 1.2,
+   "seed": 627639551
+  },
+  {
+   "k": "prop",
+   "id": "keypad",
+   "x": -11.47,
+   "z": 1.6,
+   "r": 90,
+   "y": 1.2,
+   "seed": 538734160
+  },
+  {
+   "k": "prop",
+   "id": "sec_camera",
+   "x": 11.47,
+   "z": 7,
+   "r": 270,
+   "y": 2.5,
+   "seed": 111075012
+  },
+  {
+   "k": "prop",
+   "id": "tri_lamp",
+   "x": -3.716,
+   "z": -2.87,
+   "r": 90,
+   "seed": 137463677
+  },
+  {
+   "k": "prop",
+   "id": "tri_lamp",
+   "x": -0.474,
+   "z": 0.958,
+   "r": 0,
+   "seed": 575862127
+  },
+  {
+   "k": "enemy",
+   "x": -2,
+   "z": 2,
+   "r": 50.5,
+   "type": "",
+   "pose": "Idle",
+   "elite": false,
+   "wave": 0,
+   "seed": 784158562
+  },
+  {
+   "k": "prop",
+   "id": "turnstile",
+   "x": -4,
+   "z": -2.8,
+   "r": 90,
+   "seed": 255887680
+  },
+  {
+   "k": "prop",
+   "id": "turnstile",
+   "x": -4,
+   "z": -3.8,
+   "r": 90,
+   "seed": 214046745
+  },
+  {
+   "k": "prop",
+   "id": "turnstile",
+   "x": -4,
+   "z": -1.7,
+   "r": 90,
+   "seed": 512400402
+  },
+  {
+   "k": "prop",
+   "id": "turnstile",
+   "x": -4,
+   "z": -0.7,
+   "r": 90,
+   "seed": 23825738
+  },
+  {
+   "k": "wall",
+   "len": 4,
+   "h": 0,
+   "t": 0.2,
+   "tex": "",
+   "col": "#ffffff",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 1.2,
+     "h": 2.1,
+     "y": 0
+    }
+   ],
+   "x": -4,
+   "z": 5.5,
+   "r": 90,
+   "seed": 533654391
+  },
+  {
+   "k": "wall",
+   "len": 3,
+   "h": 0,
+   "t": 0.2,
+   "tex": "",
+   "col": "#ffffff",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 1.2,
+     "h": 2.1,
+     "y": 0
+    }
+   ],
+   "x": -4,
+   "z": -6,
+   "r": 90,
+   "seed": 516826233
+  },
+  {
+   "k": "wall",
+   "len": 1,
+   "h": 0,
+   "t": 0.2,
+   "tex": "",
+   "col": "#ffffff",
+   "gaps": [],
+   "x": -4,
+   "z": -4.5,
+   "r": 0,
+   "seed": 395460116
+  },
+  {
+   "k": "wall",
+   "len": 1,
+   "h": 0,
+   "t": 0.2,
+   "tex": "",
+   "col": "#ffffff",
+   "gaps": [],
+   "x": -4,
+   "z": 3.5,
+   "r": 0,
+   "seed": 909562241
+  },
+  {
+   "k": "enemy",
+   "x": 1,
+   "z": -2,
+   "r": 80.5,
+   "type": "",
+   "pose": "Idle",
+   "elite": false,
+   "wave": 0,
+   "seed": 962955884
+  },
+  {
+   "k": "enemy",
+   "x": -6,
+   "z": -3,
+   "r": 290.5,
+   "type": "",
+   "pose": "Idle",
+   "elite": false,
+   "wave": 0,
+   "seed": 846408228
+  },
+  {
+   "k": "prop",
+   "id": "bench",
+   "x": -11,
+   "z": -3,
+   "r": 270,
+   "seed": 540998530
+  },
+  {
+   "k": "prop",
+   "id": "bench",
+   "x": -11,
+   "z": -4,
+   "r": 270,
+   "seed": 81031418
+  },
+  {
+   "k": "prop",
+   "id": "bench",
+   "x": -11,
+   "z": -5,
+   "r": 270,
+   "seed": 444675331
+  },
+  {
+   "k": "prop",
+   "id": "bench",
+   "x": -11,
+   "z": 5,
+   "r": 270,
+   "seed": 913910353
+  },
+  {
+   "k": "prop",
+   "id": "bench",
+   "x": -11,
+   "z": 4,
+   "r": 270,
+   "seed": 715737036
+  },
+  {
+   "k": "prop",
+   "id": "bench",
+   "x": -11,
+   "z": 3,
+   "r": 270,
+   "seed": 616237264
+  },
+  {
+   "k": "prop",
+   "id": "bench",
+   "x": 11,
+   "z": -6,
+   "r": 90,
+   "seed": 694708401
+  },
+  {
+   "k": "prop",
+   "id": "bench",
+   "x": 11,
+   "z": -5,
+   "r": 90,
+   "seed": 152264525
+  },
+  {
+   "k": "prop",
+   "id": "bench",
+   "x": 11,
+   "z": -4,
+   "r": 90,
+   "seed": 923663549
+  },
+  {
+   "k": "prop",
+   "id": "bench",
+   "x": 11,
+   "z": 4,
+   "r": 90,
+   "seed": 351898957
+  },
+  {
+   "k": "prop",
+   "id": "bench",
+   "x": 11,
+   "z": 5,
+   "r": 90,
+   "seed": 656607922
+  },
+  {
+   "k": "prop",
+   "id": "bench",
+   "x": 11,
+   "z": 6,
+   "r": 90,
+   "seed": 613637195
+  },
+  {
+   "k": "prop",
+   "id": "vending",
+   "x": 11,
+   "z": -2.6,
+   "r": 270,
+   "seed": 895624972
+  },
+  {
+   "k": "prop",
+   "id": "ticket_booth",
+   "x": 7.1,
+   "z": 6.4,
+   "r": 0,
+   "seed": 146868530
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": 7,
+   "z": -3,
+   "r": 0,
+   "seed": 178095076
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": 7,
+   "z": 3,
+   "r": 0,
+   "seed": 613828867
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": 3,
+   "z": -3,
+   "r": 0,
+   "seed": 881456165
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": 3,
+   "z": 3,
+   "r": 0,
+   "seed": 1706002
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": -1,
+   "z": -3,
+   "r": 0,
+   "seed": 443278778
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": -1,
+   "z": 3,
+   "r": 0,
+   "seed": 751809915
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": -8,
+   "z": -3,
+   "r": 0,
+   "seed": 38988350
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": -8,
+   "z": 3,
+   "r": 0,
+   "seed": 184710479
+  },
+  {
+   "k": "model",
+   "id": "neon_body_custom",
+   "solid": false,
+   "x": 3.5,
+   "z": -7.46,
+   "r": 0,
+   "seed": 674221322,
+   "y": 1.4,
+   "s": 1.45
+  },
+  {
+   "k": "model",
+   "id": "neon_beauty_clinic",
+   "solid": false,
+   "x": 4.8,
+   "z": -7.46,
+   "r": 0,
+   "seed": 755052712,
+   "y": 2.3
+  },
+  {
+   "k": "model",
+   "id": "neon_bar_neoncat",
+   "solid": false,
+   "x": 4.8,
+   "z": -7.46,
+   "r": 0,
+   "seed": 585960535,
+   "y": 0.9
+  },
+  {
+   "k": "model",
+   "id": "neon_another_you",
+   "solid": false,
+   "x": 6,
+   "z": -7.46,
+   "r": 0,
+   "seed": 807552791,
+   "y": 1.7
+  },
+  {
+   "k": "model",
+   "id": "neon_android_shop",
+   "solid": false,
+   "x": 7.2,
+   "z": -7.46,
+   "r": 0,
+   "seed": 863833524,
+   "y": 2.4
+  },
+  {
+   "k": "model",
+   "id": "neon_android_owners",
+   "solid": false,
+   "x": 7.1,
+   "z": -7.46,
+   "r": 0,
+   "seed": 874203206,
+   "y": 1.3
+  },
+  {
+   "k": "model",
+   "id": "neon_brain_ads",
+   "solid": false,
+   "x": 8.3,
+   "z": -7.46,
+   "r": 0,
+   "seed": 845973444,
+   "y": 1.9
+  },
+  {
+   "k": "model",
+   "id": "neon_cctv",
+   "solid": false,
+   "x": 7.44,
+   "z": -2.9,
+   "r": 90,
+   "seed": 558332185,
+   "y": 1.6
+  },
+  {
+   "k": "model",
+   "id": "neon_cctv",
+   "solid": false,
+   "x": 7.44,
+   "z": 3,
+   "r": 90,
+   "seed": 788865456,
+   "y": 1.6
+  },
+  {
+   "k": "model",
+   "id": "neon_test_subjects",
+   "solid": false,
+   "x": 9.6,
+   "z": 7.46,
+   "r": 180,
+   "seed": 840250115,
+   "y": 1
+  },
+  {
+   "k": "model",
+   "id": "neon_vchip",
+   "solid": false,
+   "x": 8.7,
+   "z": 7.46,
+   "r": 180,
+   "seed": 573958372,
+   "y": 0.9
+  },
+  {
+   "k": "prop",
+   "id": "sec_camera",
+   "x": 11.49,
+   "z": -7.1,
+   "r": 270,
+   "seed": 555885306,
+   "y": 3.5
+  },
+  {
+   "k": "prop",
+   "id": "sec_camera",
+   "x": -11.49,
+   "z": -6.7,
+   "r": 90,
+   "seed": 719045590,
+   "y": 3.6
+  },
+  {
+   "k": "prop",
+   "id": "sec_camera",
+   "x": -11.49,
+   "z": 7,
+   "r": 90,
+   "seed": 395493869,
+   "y": 3.6
+  },
+  {
+   "k": "prop",
+   "id": "sec_camera",
+   "x": -3.89,
+   "z": 5.5,
+   "r": 90,
+   "seed": 7942366,
+   "y": 3.3
+  },
+  {
+   "k": "prop",
+   "id": "sec_camera",
+   "x": -3.89,
+   "z": -6,
+   "r": 90,
+   "seed": 525699561,
+   "y": 3.4
+  },
+  {
+   "k": "prop",
+   "id": "ad_screen",
+   "x": -11.49,
+   "z": -4.3,
+   "r": 90,
+   "seed": 825540983,
+   "y": 1.1
+  },
+  {
+   "k": "prop",
+   "id": "ad_screen",
+   "x": -11.49,
+   "z": 4.2,
+   "r": 90,
+   "seed": 552332682,
+   "y": 1
+  },
+  {
+   "k": "prop",
+   "id": "data_pylon",
+   "x": 9,
+   "z": -6,
+   "r": 0,
+   "seed": 147243021
+  },
+  {
+   "k": "prop",
+   "id": "holo_sign",
+   "x": 8.98,
+   "z": -5.69,
+   "r": 0,
+   "seed": 926064135,
+   "y": 1.04,
+   "s": 1.45
+  }
+ ],
+ "replaces": "vestibule",
+ "doorCfg": [
+  {
+   "open": "neon",
+   "closed": "laser"
+  },
+  {
+   "esc": "up",
+   "w": 2.7,
+   "closed": "laser"
+  },
+  {
+   "open": "neon",
+   "h": 2.7,
+   "closed": "laser"
+  },
+  {
+   "esc": "down",
+   "w": 3.4,
+   "closed": "laser"
+  }
+ ]
+}

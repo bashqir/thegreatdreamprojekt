@@ -1,0 +1,656 @@
+// Строитель комнаты-арены. Комната центрирована в нуле: x∈[-w/2,w/2], z∈[-d/2,d/2].
+// Двери по центрам стен: N (−z), E (+x), S (+z), W (−x).
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { W } from './state.js';
+import { mat, tessellate } from './ps1.js';
+import { PROPS, buildProp, MATS } from './props.js';
+import { GROUPS } from './physics.js';
+import { makeRng, clamp, rand } from './util.js';
+import { labelTex } from './textures.js';
+import { audio } from './audio.js';
+import { MIST } from './fogfx.js';
+import { buildEscalator, escLanes } from './escalator.js';
+
+export const DOOR_W = 2.4, DOOR_H = 2.7, CELL = 0.5;
+// дверь стороны s (0 С, 1 В, 2 Ю, 3 З): сдвиг вдоль стены, ширина, высота, вид запертой и открытой.
+// Без настроек шаблона — по центру стены, 2,4 × 2,7. R — строитель комнаты или готовая комната.
+// inset — точка на столько метров внутрь от края (минус — наружу).
+export function doorAt(R, s, inset = 0) {
+  const c = (R.doorCfg && R.doorCfg[s]) || {};
+  const len = s % 2 ? R.d : R.w, w = Math.max(1, Math.min(+c.w > 0 ? +c.w : DOOR_W, len - 1));
+  const lim = Math.max(0, len / 2 - w / 2 - 0.5), off = Math.max(-lim, Math.min(lim, +c.off || 0));
+  const h = Math.max(1.8, +c.h > 0 ? +c.h : DOOR_H);
+  const p = [[off, -R.hd + inset], [R.hw - inset, off], [off, R.hd - inset], [-R.hw + inset, off]][s];
+  return { off, w, h, x: p[0], z: p[1], closed: c.closed || '', open: c.open || '' };
+}
+export const SIDES = ['N', 'E', 'S', 'W'];
+// дверь-эскалатор: 'down' | 'up' — из плана этажа (cell.doorEsc) или из настроек двери в редакторе (doorCfg[s].esc)
+const escAt = (R, s) => (R.cell && R.cell.doorEsc && R.cell.doorEsc[s]) || (R.doorCfg && R.doorCfg[s] && R.doorCfg[s].esc) || '';
+
+// ------------------------------------------------------------- геометрия
+function quadGrid(w, d, step, uvScale, y = 0, flip = false) {
+  const nx = Math.max(1, Math.round(w / step)), nz = Math.max(1, Math.round(d / step));
+  const g = new THREE.PlaneGeometry(w, d, nx, nz); g.rotateX(flip ? Math.PI / 2 : -Math.PI / 2); g.translate(0, y, 0);
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / uvScale, uv.getY(i) * d / uvScale);
+  return g;
+}
+function wallBox(w, h, t, tile = 2, y0 = null) {
+  // грани режем на куски ~1,5 м по всем осям: на длинных треугольниках аффинная текстура PS1 «плывёт» дугами
+  const sg = (v) => Math.max(1, Math.min(48, Math.round(v / 1.5)));
+  const g = new THREE.BoxGeometry(w, h, t, sg(w), sg(h), sg(t));
+  const uv = g.attributes.uv, pos = g.attributes.position, nrm = g.attributes.normal;
+  // UV по мировым метрам по наибольшим осям грани
+  for (let i = 0; i < uv.count; i++) {
+    const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i));
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const v = y0 == null ? y / tile : (y + h / 2 + y0) / tile;
+    if (ny > 0.5) uv.setXY(i, x / tile, z / tile); else if (nx > 0.5) uv.setXY(i, z / tile, v); else uv.setXY(i, x / tile, v);
+  }
+  // запечённое затенение у пола — тёмный низ (PS1-«AO»)
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) + h / 2; const k = clamp(0.55 + y * 0.25, 0.55, 1); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k; }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
+export class RoomBuilder {
+  constructor(cell, zone, zoneId, opts = {}) {
+    this.cell = cell; this.zone = zone; this.zoneId = zoneId;
+    this.type = cell.type; this.w = cell.w; this.d = cell.d; this.hw = cell.w / 2; this.hd = cell.d / 2;
+    this.rng = makeRng(cell.seed);
+    this.doors = cell.doors.slice();
+    this.secret = cell.secret || [];
+    this.indoor = !zone.outdoor; this.H = zone.ceilH || 3.2;
+    // двери-эскалаторы этажа шире и выше обычных (две ленты)
+    if (cell.doorEsc) { this.doorCfg = [0, 1, 2, 3].map((s) => (cell.doorEsc[s] ? { w: 3.0, h: 3.0 } : null)); }
+    this.group = new THREE.Group();
+    this.staticParts = new Map(); // material -> [geo]
+    this.props = []; this.lights = []; this.npcs = []; this.emitters = []; this.interact = []; this.gates = []; this.fragile = [];
+    this.water = []; this.hazards = []; this.exits = []; this.signs = [];
+    this.gx = Math.ceil(this.w / CELL); this.gz = Math.ceil(this.d / CELL);
+    this.occ = new Uint8Array(this.gx * this.gz);     // 1 — занято реквизитом (для расстановки)
+    this.block = new Uint8Array(this.gx * this.gz);   // 1 — непроходимо (для навигации)
+    this.floorTex = zone.floor; this.wallTex = zone.wall; this.ceilTex = zone.ceil;
+    this.surf = zone.surf;
+    this.idCounter = 0;
+    this.reserveDoors();
+  }
+  R(a = 0, b = 1) { return a + (b - a) * this.rng(); }
+  Ri(a, b) { return Math.floor(a + (b - a + 1) * this.rng()); }
+  pick(arr) { return arr[Math.floor(this.rng() * arr.length)]; }
+  chance(p) { return this.rng() < p; }
+  // ---------- сетка занятости
+  ci(x, z) { return [Math.floor((x + this.hw) / CELL), Math.floor((z + this.hd) / CELL)]; }
+  rect(x, z, w, d, fn) {
+    const [x0, z0] = this.ci(x - w / 2, z - d / 2), [x1, z1] = this.ci(x + w / 2 - 1e-3, z + d / 2 - 1e-3);
+    for (let i = Math.max(0, x0); i <= Math.min(this.gx - 1, x1); i++) for (let j = Math.max(0, z0); j <= Math.min(this.gz - 1, z1); j++) if (fn(i + j * this.gx) === false) return false;
+    return true;
+  }
+  free(x, z, w, d, pad = 0.15) {
+    if (x - w / 2 < -this.hw + 0.05 || x + w / 2 > this.hw - 0.05 || z - d / 2 < -this.hd + 0.05 || z + d / 2 > this.hd - 0.05) return false;
+    return this.rect(x, z, w + pad * 2, d + pad * 2, (k) => !this.occ[k]);
+  }
+  mark(x, z, w, d, blockNav = true) { this.rect(x, z, w, d, (k) => { this.occ[k] = 1; if (blockNav) this.block[k] = 1; }); }
+  reserveDoors() {
+    for (let s = 0; s < 4; s++) if (this.doors[s] || this.secret.includes(s)) {
+      const [x, z, w, d] = this.doorZone(s, 3.2, 3.4);
+      this.rect(x, z, w, d, (k) => { this.occ[k] = 2; });
+    }
+  }
+  doorZone(s, w, depth) {
+    const D = doorAt(this, s), o = D.off; w = Math.max(w, D.w + 0.8);
+    if (s === 0) return [o, -this.hd + depth / 2, w, depth];
+    if (s === 2) return [o, this.hd - depth / 2, w, depth];
+    if (s === 1) return [this.hw - depth / 2, o, depth, w];
+    return [-this.hw + depth / 2, o, depth, w];
+  }
+  // ---------- статика (сливается в один меш на материал)
+  addStatic(geo, m) { if (!this.staticParts.has(m)) this.staticParts.set(m, []); this.staticParts.get(m).push(geo); }
+  solidBox(x, y, z, w, h, d, tex, col = 0xffffff, o = {}) {
+    if (y + h / 2 < -0.3 && !o.noNav) o = { ...o, noNav: true };   // целиком под полом (нижний уровень) — навигации не мешает
+    // hide — невидимый коллайдер (закрыть проход сквозь декор: лестницы, балконы)
+    if (!o.hide) { const g = wallBox(w, h, d, o.tile || 2, y - h / 2); if (o.ry) g.rotateY(o.ry); g.translate(x, y, z); this.addStatic(g, mat(tex, col, { vc: true })); }
+    const ca = Math.abs(Math.cos(o.ry || 0)), sa = Math.abs(Math.sin(o.ry || 0));
+    const hx = (w * ca + d * sa) / 2, hz = (w * sa + d * ca) / 2;
+    if (!o.noCol) { this.colliders.push([x, y, z, hx, h / 2, hz]); if (h > 0.35 && y + h / 2 > 0.3) (this.wallRects ||= []).push({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz }); }
+    if (!o.noNav) this.mark(x, z, hx * 2, hz * 2, true);
+  }
+  // ---------- реквизит
+  put(id, x, z, rot = 0, o = {}) {
+    const d = PROPS[id]; if (!d) return null;
+    // ниже пола (нижний уровень под эстакадой): только модель, без физики, прочности и навигации
+    if ((o.y ?? 0) < -0.3) { this.edgeProps.push([id, x, z, rot, o.y, o.s || 1, true]); return null; }
+    const sw = Math.abs(Math.sin(rot)) > 0.7; const fw = (sw ? d.d : d.w) * (o.s || 1), fd = (sw ? d.w : d.d) * (o.s || 1);
+    if (!o.force && !o.on && !d.flat && d.solid !== false && !d.hang && !d.ceil && !this.free(x, z, fw, fd, o.pad ?? 0.12)) return null;
+    const key = this.cell.type + ':' + (this.idCounter++);
+    if (this.cell.state.destroyed.has(key)) return null;
+    const pr = { key, id, def: d, x, z, y: o.y ?? (d.hang ? d.hang : 0), rot, s: o.s || 1, o, hp: (d.hp || 0) * (o.hpMul || 1), fw, fd };
+    if (d.ceil) pr.y = o.ceilY ?? this.H - 0.02;
+    if (!o.on && (d.solid !== false) && !d.flat && !d.hang && !d.ceil) this.mark(x, z, fw, fd, !d.dyn && !d.low);
+    this.props.push(pr);
+    return pr;
+  }
+  on(id, parent, dx = 0, dz = 0, rot = null) {
+    if (!parent) return null;
+    const top = parent.def.top ?? parent.def.h;
+    const c = Math.cos(parent.rot), s = Math.sin(parent.rot);
+    return this.put(id, parent.x + dx * c + dz * s, parent.z - dx * s + dz * c, rot ?? parent.rot, { on: true, y: parent.y + top });
+  }
+  // к стене: s — сторона, t∈[-1,1] вдоль стены
+  wall(side, id, t, o = {}) {
+    const d = PROPS[id]; if (!d) return null;
+    const gap = o.gap ?? 0.02;
+    let x, z, rot;
+    if (side === 'N') { rot = 0; z = -this.hd + d.d / 2 + gap; x = t * (this.hw - d.w / 2 - 0.1); }
+    if (side === 'S') { rot = Math.PI; z = this.hd - d.d / 2 - gap; x = t * (this.hw - d.w / 2 - 0.1); }
+    if (side === 'E') { rot = -Math.PI / 2; x = this.hw - d.d / 2 - gap; z = t * (this.hd - d.w / 2 - 0.1); }
+    if (side === 'W') { rot = Math.PI / 2; x = -this.hw + d.d / 2 + gap; z = t * (this.hd - d.w / 2 - 0.1); }
+    return this.put(id, x, z, rot, o);
+  }
+  // заполнить стену подряд (пропуская двери)
+  wallRow(side, ids, o = {}) {
+    const len = (side === 'N' || side === 'S') ? this.w : this.d;
+    const out = []; let pos = -len / 2 + (o.start ?? 0.3);
+    let i = 0;
+    while (pos < len / 2 - 0.3) {
+      const id = Array.isArray(ids) ? ids[i++ % ids.length] : ids;
+      const d = PROPS[id]; if (!d) break;
+      const half = len / 2 - d.w / 2 - 0.1;
+      const c = pos + d.w / 2;
+      const t = half > 0 ? c / half : 0;
+      if (Math.abs(t) <= 1) { const p = this.wall(side, id, t, o); if (p) { out.push(p); pos += d.w + (o.space ?? 0.05); continue; } }
+      pos += 0.5;
+    }
+    return out;
+  }
+  scatter(ids, n, o = {}) {
+    const out = []; const area = o.area || [-this.hw + 1, -this.hd + 1, this.hw - 1, this.hd - 1];
+    for (let k = 0, tries = 0; k < n && tries < n * 12; tries++) {
+      const id = Array.isArray(ids) ? this.pick(ids) : ids;
+      const x = this.R(area[0], area[2]), z = this.R(area[1], area[3]);
+      const p = this.put(id, x, z, o.rot ?? this.R(0, Math.PI * 2), o);
+      if (p) { out.push(p); k++; }
+    }
+    return out;
+  }
+  // мусор поверх пола — без проверки на занятость (бутылки, банки)
+  litter(ids, n, area) {
+    area = area || [-this.hw + .6, -this.hd + .6, this.hw - .6, this.hd - .6];
+    for (let k = 0; k < n; k++) { const id = this.pick(ids); const x = this.R(area[0], area[2]), z = this.R(area[1], area[3]); this.put(id, x, z, this.R(0, 6.28), { force: true, litter: true }); }
+  }
+  light(x, z, o = {}) {
+    const y = o.y ?? (this.indoor ? this.H - 0.15 : 3.5);
+    this.lights.push({ x, y, z, col: o.col ?? this.zone.lampCol ?? 0xfff0d0, i: o.i ?? 1.6, d: o.d ?? 10, flicker: o.flicker ?? (this.chance(0.12) ? 1 : 0) });
+    if (o.fixture !== false && this.indoor) this.put(o.fixture || 'ceiling_lamp', x, z, o.rot ?? 0, { force: true });
+  }
+  lampGrid(step = 5, o = {}) {
+    const nx = Math.max(1, Math.round(this.w / step)), nz = Math.max(1, Math.round(this.d / step));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      if (o.dark && this.chance(o.dark)) continue;
+      this.light(-this.hw + (i + 0.5) * this.w / nx, -this.hd + (j + 0.5) * this.d / nz, o);
+    }
+  }
+  npc(x, z, rot, pose = 'Idle', o = {}) { this.npcs.push({ x, z, rot, pose, ...o }); }
+  emit(kind, x, y, z) { this.emitters.push({ kind, x, y, z }); }
+  label(text, x, y, z, ry, o = {}) { this.signs.push({ text, x, y, z, ry, o }); }
+  water_(x, z, w, d, o = {}) { this.water.push({ x, z, w, d, ...o }); }
+
+  // ---------- настил: пол эстакады или моста; всё ниже — декорация нижнего уровня
+  deck(x, z, w, d) { (this.decks ||= []).push({ x, z, w, d }); }
+  buildDecks() {
+    const gx = this.gx, gz = this.gz, M = new Uint8Array(gx * gz);
+    for (const d of this.decks) this.rect(d.x, d.z, d.w, d.d, (k) => { M[k] = 1; });
+    this.deckMask = M;
+    // нижний уровень: земля на глубине below, с запасом за края комнаты
+    const dep = this.below > 0 ? this.below : 8; this.below = dep;
+    const mg = 60, lo = quadGrid(this.w + mg * 2, this.d + mg * 2, 4, this.belowTile || 3, -dep);
+    this.addStatic(lo, mat(this.belowTex || 'asphalt', this.belowCol ?? 0xffffff, { ground: true }));
+    this.colliders.push([0, -dep - 0.5, 0, this.hw + mg, 0.5, this.hd + mg]);
+    // пол настила: маска режется на прямоугольники без перекрытий, текстура — по мировым координатам
+    const done = new Uint8Array(gx * gz);
+    for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) {
+      const k = i + j * gx; if (!M[k] || done[k]) continue;
+      let i1 = i; while (i1 + 1 < gx && M[i1 + 1 + j * gx] && !done[i1 + 1 + j * gx]) i1++;
+      let j1 = j;
+      for (;;) { if (j1 + 1 >= gz) break; let ok = true; for (let ii = i; ii <= i1; ii++) if (!M[ii + (j1 + 1) * gx] || done[ii + (j1 + 1) * gx]) { ok = false; break; } if (!ok) break; j1++; }
+      for (let jj = j; jj <= j1; jj++) for (let ii = i; ii <= i1; ii++) done[ii + jj * gx] = 1;
+      const x0 = -this.hw + i * CELL, x1 = -this.hw + (i1 + 1) * CELL, z0 = -this.hd + j * CELL, z1 = -this.hd + (j1 + 1) * CELL;
+      const g = quadGrid(x1 - x0, z1 - z0, 2, 2); g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      const uv = g.attributes.uv, p = g.attributes.position; for (let n = 0; n < uv.count; n++) uv.setXY(n, p.getX(n) / 2, -p.getZ(n) / 2);
+      this.addStatic(g, mat(this.floorTex, this.floorCol ?? 0xffffff, { ground: true }));
+      this.colliders.push([(x0 + x1) / 2, -0.25, (z0 + z1) / 2, (x1 - x0) / 2, 0.25, (z1 - z0) / 2]);
+    }
+    // вне настила ходить нельзя; по краю — невидимый бортик (держит только персонажей)
+    const edge = new Uint8Array(gx * gz);
+    for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) {
+      const k = i + j * gx; if (M[k]) continue;
+      this.block[k] = 1; this.occ[k] = 1;
+      let nb = false;
+      for (let dj = -1; dj <= 1 && !nb; dj++) for (let di = -1; di <= 1; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < gx && jj < gz && M[ii + jj * gx]) { nb = true; break; } }
+      if (nb) edge[k] = 1;
+    }
+    this.guardCols = [];
+    for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) {
+      if (!edge[i + j * gx]) continue;
+      let i1 = i; while (i1 + 1 < gx && edge[i1 + 1 + j * gx]) i1++;
+      for (let ii = i; ii <= i1; ii++) edge[ii + j * gx] = 0;
+      this.guardCols.push([-this.hw + (i + i1 + 1) * CELL / 2, 1.2, -this.hd + (j + 0.5) * CELL, (i1 - i + 1) * CELL / 2, 1.2, CELL / 2]);
+    }
+  }
+  // заплатки пола (дорожки, асфальт, грунт, разметка): у каждой своя высота слоя; q — четверти поворота,
+  // при нечётном текстура поворачивается вместе с заплаткой (разметка дороги идёт вдоль неё)
+  buildPatches() {
+    for (const p of this.floorPatches || []) {
+      const gg = quadGrid(p.w, p.d, 2, p.tile || 2, p.y ?? 0.01);
+      if (p.q % 2) { const uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, v, -u); } }
+      gg.translate(p.x, 0, p.z);
+      if (p.wuv) { const uv = gg.attributes.uv, ps = gg.attributes.position, t = p.tile || 2; for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i) / t, -ps.getZ(i) / t); }
+      // ground: слой пола без дрожания вершин — ровно лежит над полом, не просвечивает и не вылезает поверх предметов
+      this.addStatic(gg, mat(p.tex, p.col ?? 0xffffff, { ground: true }));
+    }
+  }
+  // ------------------------------------------------------------- финальная сборка
+  begin() { this.colliders = []; this.edgeProps = []; }
+  finish() {
+    const g = this.group, z = this.zone;
+    // пол: обычный — во всю комнату; у эстакады и моста — только настил, а внизу земля на глубине
+    if (this.decks && this.decks.length) { this.buildDecks(); if (!this.edgeStyle) this.edgeStyle = 'none'; }
+    else {
+      const m = this.indoor || this.noMargin ? 0 : 15;
+      let x0 = -this.hw - m, x1 = this.hw + m, z0 = -this.hd - m, z1 = this.hd + m;
+      const ge = this.groundExt;   // дороги ушли за край дальше поля — земля под ними
+      if (ge && m) { x0 = Math.min(x0, ge.x0); x1 = Math.max(x1, ge.x1); z0 = Math.min(z0, ge.z0); z1 = Math.max(z1, ge.z1); }
+      const c = this.floorClip;   // { side, at } — за этой линией пола нет (море ниже причала)
+      if (c) { if (c.side === 0) z0 = c.at; if (c.side === 2) z1 = c.at; if (c.side === 1) x1 = c.at; if (c.side === 3) x0 = c.at; }
+      const fl = quadGrid(x1 - x0, z1 - z0, 2, 2); fl.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      this.addStatic(fl, mat(this.floorTex, this.floorCol ?? 0xffffff, { ground: true }));
+    }
+    this.buildPatches();
+    if (!this.deckMask) this.colliders.push([0, -0.5, 0, this.hw + 20, 0.5, this.hd + 20]);
+    // стены/границы
+    this.buildBounds();
+    if (this.indoor && this.ceilTex) { const c = quadGrid(this.w, this.d, 2, 2, this.H, true); this.addStatic(c, mat(this.ceilTex, 0xffffff)); }
+    // потолок помещения — твёрдый: дроны и боссы не пролетают, пули и гранаты бьются, камера не заходит
+    if (this.indoor) this.colliders.push([0, this.H + 0.25, 0, this.hw + 1, 0.25, this.hd + 1]);
+    this.mergeStatic(g);
+    return this;
+  }
+  // сливаем статику: один меш на материал (редактор зовёт отдельно для каждого предмета)
+  mergeStatic(g = this.group) {
+    for (const [m, geos] of this.staticParts) {
+      const gs = geos.map((x) => { const y = x.index ? x.toNonIndexed() : x; if (!y.attributes.color) { const c = new Float32Array(y.attributes.position.count * 3).fill(1); y.setAttribute('color', new THREE.BufferAttribute(c, 3)); } for (const k of Object.keys(y.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) y.deleteAttribute(k); return m.map ? tessellate(y, 3) : y; });
+      const merged = mergeGeometries(gs, false);
+      const mesh = new THREE.Mesh(merged, m.vertexColors ? m : this.vcMat(m));
+      g.add(mesh);
+    }
+  }
+  vcMat(m) { // материалу без vertexColors подсунем копию с ними (для пола/потолка)
+    if (!this._vc) this._vc = new Map();
+    if (this._vc.has(m)) return this._vc.get(m);
+    const c = m.clone(); c.vertexColors = true; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey;
+    this._vc.set(m, c); return c;
+  }
+  // границы комнаты
+  buildBounds() {
+    const z = this.zone, T = 0.4, H = this.indoor ? this.H : 4.5;
+    const sides = [
+      { s: 0, len: this.w, cx: 0, cz: -this.hd - T / 2, ry: 0 },
+      { s: 1, len: this.d, cx: this.hw + T / 2, cz: 0, ry: Math.PI / 2 },
+      { s: 2, len: this.w, cx: 0, cz: this.hd + T / 2, ry: 0 },
+      { s: 3, len: this.d, cx: -this.hw - T / 2, cz: 0, ry: Math.PI / 2 },
+    ];
+    for (const sd of sides) {
+      const door = this.doors[sd.s] || (this.cell.secretOpen && this.cell.secretOpen[sd.s]);
+      const secret = this.secret.includes(sd.s) && !door;
+      // проёмы: дверь + дополнительные (порталы тоннелей и т.п.)
+      const holes = [];
+      const D = doorAt(this, sd.s);
+      if (door || secret) holes.push([D.off - D.w / 2, D.off + D.w / 2, D.h]);
+      // сторона, сдвинутая к середине двери: всё, что строится у проёма, берёт её
+      const sdD = { ...sd, cx: sd.ry ? sd.cx : sd.cx + D.off, cz: sd.ry ? sd.cz + D.off : sd.cz, dw: D.w, dh: this.indoor ? Math.min(D.h, H) : D.h, open: D.open };
+      for (const gp of this.wallGaps || []) if (gp.side === sd.s) holes.push([gp.a, gp.b, gp.h]);
+      holes.sort((p, q) => p[0] - q[0]);
+      const segs = []; let cur = -sd.len / 2 - T;
+      for (const [a, b] of holes) { if (a > cur + 0.02) segs.push([cur, a]); cur = Math.max(cur, b); }
+      if (sd.len / 2 + T > cur + 0.02) segs.push([cur, sd.len / 2 + T]);
+      for (const gp of this.wallGaps || []) if (gp.side === sd.s && this.indoor) {
+        const c = (gp.a + gp.b) / 2, L = gp.b - gp.a, lh = H - gp.h;
+        const x = sd.ry ? sd.cx : sd.cx + c, zz = sd.ry ? sd.cz + c : sd.cz;
+        if (lh > 0.05) this.solidBox(x, gp.h + lh / 2, zz, L, lh, T, this.wallTex, this.wallCol ?? 0xffffff, { ry: sd.ry, noNav: true });
+        if (gp.esc) buildEscalator(this, sd.s, c, { ...gp.esc, h: gp.h });   // эскалатор за проёмом
+        else this.tunnelMouth(sd, c, L, gp.h, gp.depth ?? 9);
+      }
+      for (const [a, b] of segs) {
+        const L = b - a, c = (a + b) / 2;
+        const x = sd.ry ? sd.cx : sd.cx + c, zz = sd.ry ? sd.cz + c : sd.cz;
+        if (this.indoor) { this.solidBox(x, H / 2, zz, L, H, T, this.wallTex, this.wallCol ?? 0xffffff, { ry: sd.ry, noNav: true }); continue; }
+        // выезды дорог: невидимая стена остаётся целой, фасады/заборы расступаются на ширину улицы
+        const opens = (this.edgeOpen || []).filter((o) => o.side === sd.s);
+        if (!opens.length) { this.edgeSegment(sd, x, zz, L, T, H); continue; }
+        this.colliders.push([x, 2.5, zz, (sd.ry ? T : L) / 2 + 0.2, 3, (sd.ry ? L : T) / 2 + 0.2]);
+        let parts = [[a, b]];
+        for (const o of opens) parts = parts.flatMap(([p0, p1]) => (o.b <= p0 || o.a >= p1 ? [[p0, p1]] : [[p0, Math.min(p1, o.a)], [Math.max(p0, o.b), p1]].filter(([q0, q1]) => q1 - q0 > 0.3)));
+        for (const [p0, p1] of parts) { const cc = (p0 + p1) / 2; this.edgeSegment(sd, sd.ry ? sd.cx : sd.cx + cc, sd.ry ? sd.cz + cc : sd.cz, p1 - p0, T, H, true); }
+      }
+      if (!this.indoor) for (const o of (this.edgeOpen || []).filter((q) => q.side === sd.s && !q.noFlank)) this.edgeFlank(sd, o);
+      if ((door || secret) && this.indoor) {
+        // перемычка над проёмом
+        const x = sdD.cx, zz = sdD.cz, dh = sdD.dh, dw = sdD.dw, lh = H - dh;
+        if (lh > 0.05) this.solidBox(x, dh + lh / 2, zz, dw, lh, T, this.wallTex, this.wallCol ?? 0xffffff, { ry: sd.ry, noNav: true });
+        // наличник
+        for (const k of [-1, 1]) this.solidBox(sd.ry ? x : x + k * (dw / 2 + 0.06), dh / 2, sd.ry ? zz + k * (dw / 2 + 0.06) : zz, 0.12, dh, T + 0.08, 'wood_dark', 0xffffff, { ry: sd.ry, noNav: true, noCol: true });
+      }
+      const nb = this.cell.nbIn ? this.cell.nbIn[sd.s] : null;
+      if (door && !this.indoor && nb && nb.indoor) this.entrance(sdD, nb);
+      else if (door && this.indoor && nb && !nb.indoor) this.exitOut(sdD, H, nb);
+      else if (door && this.indoor && escAt(this, sd.s)) buildEscalator(this, sd.s, D.off, { dir: escAt(this, sd.s), lanes: escLanes(D.w), passage: true, running: true, h: Math.min(D.h, H) });
+      else if (door) this.vestibule(sdD, H);
+      if (door) this.doorDress(sdD, H);
+      if (secret) this.fragileWall(sdD, H, T);
+    }
+  }
+  // портал тоннеля: тёмная труба за стеной, рельсы уходят в неё (рельсы кладёт планировка)
+  tunnelMouth(sd, c, L, h, depth) {
+    const dir = [[0, -1], [1, 0], [0, 1], [-1, 0]][sd.s];
+    const base = sd.ry ? [sd.cx, sd.cz + c] : [sd.cx + c, sd.cz];
+    const ox = base[0] + dir[0] * (depth / 2 + 0.2), oz = base[1] + dir[1] * (depth / 2 + 0.2);
+    const wT = 0.3;
+    for (const k of [-1, 1]) {
+      if (sd.ry) this.solidBox(ox, h / 2 + 0.3, oz + k * (L / 2 + wT / 2), depth, h + 0.6, wT, 'concrete_dark', 0x6a6a6a, { noNav: true, noCol: true, tile: 2 });
+      else this.solidBox(ox + k * (L / 2 + wT / 2), h / 2 + 0.3, oz, wT, h + 0.6, depth, 'concrete_dark', 0x6a6a6a, { noNav: true, noCol: true, tile: 2 });
+    }
+    this.solidBox(ox, h + 0.15, oz, sd.ry ? depth : L + 0.6, 0.3, sd.ry ? L + 0.6 : depth, 'concrete_dark', 0x4a4a4a, { noNav: true, noCol: true });
+    const fl = quadGrid(sd.ry ? depth : L, sd.ry ? L : depth, 2, 2, 0.004); fl.translate(ox, 0, oz); this.addStatic(fl, mat('ballast', 0x7a7a7a));
+    // кольца тюбингов — чтобы тоннель читался в темноте
+    for (let i = 1; i < depth; i += 1.5) {
+      const rx = base[0] + dir[0] * i, rz = base[1] + dir[1] * i;
+      this.solidBox(rx, h + 0.02, rz, sd.ry ? 0.15 : L + 0.5, 0.12, sd.ry ? L + 0.5 : 0.15, 'metal_dark', 0x777777, { noNav: true, noCol: true });
+    }
+    // невидимая стенка для людей (поезду не мешает — он не физический)
+    this.gateCols = this.gateCols || [];
+    this.gateCols.push(sd.ry ? [base[0] + dir[0] * 0.4, h / 2, base[1], 0.15, h / 2, L / 2] : [base[0], h / 2, base[1] + dir[1] * 0.4, L / 2, h / 2, 0.15]);
+  }
+  // за дверью — тамбур в темноту: видно, что мир продолжается
+  vestibule(sd, H, open = false) {
+    const dir = [[0, -1], [1, 0], [0, 1], [-1, 0]][sd.s];
+    const L = 4;
+    const ox = sd.cx + dir[0] * (L / 2 + 0.2), oz = sd.cz + dir[1] * (L / 2 + 0.2);
+    if (this.indoor) {
+      const wT = 0.2;
+      const DW = sd.dw ?? DOOR_W, DH = sd.dh ?? DOOR_H;
+      const along = sd.ry ? [L, DW] : [DW, L];
+      for (const k of [-1, 1]) {
+        if (sd.ry) this.solidBox(ox, H / 2, oz + k * (DW / 2 + wT / 2), L, H, wT, this.wallTex, 0x555555, { noNav: true });
+        else this.solidBox(ox + k * (DW / 2 + wT / 2), H / 2, oz, wT, H, L, this.wallTex, 0x555555, { noNav: true });
+      }
+      this.solidBox(ox, DH + 0.1, oz, along[0], 0.2, along[1], this.ceilTex || this.wallTex, 0x444444, { noNav: true, noCol: true });
+      // дальний «чёрный» конец
+      const ex = sd.cx + dir[0] * (L + 0.3), ez = sd.cz + dir[1] * (L + 0.3);
+      if (!open) this.solidBox(ex, H / 2, ez, sd.ry ? 0.2 : DW + 0.4, H, sd.ry ? DW + 0.4 : 0.2, null, 0x050505, { noNav: true });
+      const fl = quadGrid(along[0], along[1], 2, 2, 0.005); fl.translate(ox, 0, oz); this.addStatic(fl, mat(this.floorTex, 0x777777));
+    }
+  }
+  // вход в здание с улицы: фасад с дверным проёмом, козырёк, вывеска, фонарь, окна
+  entrance(sd, nb) {
+    const out = [[0, -1], [1, 0], [0, 1], [-1, 0]][sd.s], zid = this.zoneId;
+    const ship = nb.lay === 'bridge' || nb.lay === 'hold';
+    const style = ship ? 'ship' : { town: 'house', construction: 'cabin', port: 'shed', skyscraper: 'tower', highway: 'house', forest: 'log' }[zid] || 'house';
+    let Wf = style === 'cabin' ? 6.5 : style === 'log' ? 8 : 13; const depth = style === 'cabin' ? 3 : 7;
+    const Hb = { house: this.R(9, 13), tower: 16, shed: 7, cabin: 2.9, log: 3.2, ship: 7.5 }[style];
+    const tex = { house: this.pick(['brick', 'brick_white', 'plaster', 'brick']), tower: 'concrete', shed: 'corrugated', cabin: 'corrugated', log: 'logs', ship: 'white' }[style];
+    const col = style === 'cabin' ? 0x7a9ab8 : 0xffffff;
+    const base = [sd.cx + out[0] * (depth / 2 - 0.2), sd.cz + out[1] * (depth / 2 - 0.2)];
+    const along = (t) => (sd.ry ? [base[0], base[1] + t] : [base[0] + t, base[1]]);
+    const DW = sd.dw ?? DOOR_W, dw = DW / 2 + 0.1, dh = Math.min(sd.dh ?? DOOR_H, Hb - 0.3); Wf = Math.max(Wf, dw * 2 + 3);
+    // стены по бокам от проёма и перемычка
+    for (const k of [-1, 1]) { const L = Wf / 2 - dw; const [x, z] = along(k * (dw + L / 2)); this.solidBox(x, Hb / 2, z, L, Hb, depth, tex, col, { ry: sd.ry, noNav: true, tile: 2 }); }
+    { const [x, z] = along(0); this.solidBox(x, dh + (Hb - dh) / 2, z, dw * 2, Hb - dh, depth, tex, col, { ry: sd.ry, noNav: true, noCol: true, tile: 2 }); }
+    // лицевая плоскость фасада совпадает с границей комнаты; всё навесное — чуть перед ней
+    const face = [sd.cx - out[0] * 0.24, sd.cz - out[1] * 0.24];
+    // тёмная прихожая сразу за дверью
+    { const bx = face[0] + out[0] * 1.5, bz = face[1] + out[1] * 1.5; this.solidBox(bx, Math.min(Hb, 4) / 2, bz, sd.ry ? 0.2 : dw * 2 + 0.2, Math.min(Hb, 4), sd.ry ? dw * 2 + 0.2 : 0.2, null, 0x050505, { noNav: true, noCol: true });
+      const fl = quadGrid(sd.ry ? 1.5 : dw * 2, sd.ry ? dw * 2 : 1.5, 1, 1, 0.02); fl.translate(face[0] + out[0] * 0.8, 0, face[1] + out[1] * 0.8); this.addStatic(fl, mat('concrete_dark', 0x3a3a3a)); }
+    // наличник и распахнутая дверь
+    for (const k of [-1, 1]) this.solidBox(sd.ry ? face[0] : face[0] + k * (dw + 0.04), dh / 2, sd.ry ? face[1] + k * (dw + 0.04) : face[1], 0.14, dh, 0.25, style === 'log' ? 'wood_dark' : 'metal_dark', 0xffffff, { ry: sd.ry, noNav: true, noCol: true });
+    { const leaf = new THREE.BoxGeometry(DW * 0.9, dh - 0.05, 0.06); leaf.translate(DW * 0.45, (dh - 0.05) / 2, 0); leaf.rotateY((sd.ry ? Math.PI / 2 : 0) + (sd.s === 0 || sd.s === 3 ? 1 : -1) * 1.9); leaf.translate(sd.ry ? face[0] : face[0] - dw, 0, sd.ry ? face[1] - dw : face[1]); this.addStatic(leaf, mat(style === 'log' ? 'wood' : style === 'shed' ? 'corrugated' : 'metal', style === 'house' ? 0x6a5a4a : 0xb0b0b0)); }
+    // козырёк и вывеска
+    if (style !== 'log') { const cx = face[0] - out[0] * 0.6, cz = face[1] - out[1] * 0.6; this.solidBox(cx, dh + 0.25, cz, sd.ry ? 1.2 : DW + 1.2, 0.12, sd.ry ? DW + 1.2 : 1.2, 'metal_dark', 0xffffff, { noNav: true, noCol: true }); }
+    const ty = nb.type;
+    const word = nb.sign || (ship ? 'РУБКА' : ty === 'shop' ? 'ЛАВКА' : ty === 'wshop' ? 'ОРУЖИЕ' : ty === 'vending' ? 'АВТОМАТЫ' : ty === 'forge' ? 'МАСТЕРСКАЯ' : ty === 'quiet' ? 'ПРИВАЛ'
+      : { flat: 'ПОДЪЕЗД ' + this.Ri(1, 6), stairwell: 'ПОДЪЕЗД ' + this.Ri(1, 6), basement: 'ПОДВАЛ', grocery: 'МАГАЗИН', cabin: 'БЫТОВКА №' + this.Ri(2, 9), warehouse: 'СКЛАД №' + this.Ri(1, 14), lobbyRuin: 'ВХОД', hold: 'ТРЮМ' }[nb.lay] || 'ВХОД');
+    const ry = [0, -Math.PI / 2, Math.PI, Math.PI / 2][sd.s];   // лицом внутрь комнаты
+    this.label(word, face[0] - out[0] * 0.05, dh + 0.62, face[1] - out[1] * 0.05, ry, { w: 160, h: 32, size: 14, pw: 2, ph: 0.4, bg: ty === 'shop' || ty === 'wshop' ? '#0a0612' : '#1a2a3a', fg: ty === 'shop' ? '#5affd0' : ty === 'wshop' ? '#ff5a3a' : '#e8e0c0', border: ty === 'shop' ? '#5affd0' : ty === 'wshop' ? '#ff5a3a' : '#d8d0b0' });
+    this.light(face[0] - out[0] * 0.8, face[1] - out[1] * 0.8, { y: dh + 0.4, col: ty === 'shop' ? 0x5affd0 : ty === 'wshop' ? 0xff6a3a : 0xffd8a0, i: 1.3, d: 6, fixture: false, flicker: 0 });
+    // окна на фасаде
+    if (style === 'house' || style === 'tower' || style === 'ship') {
+      const n = Math.max(2, Math.floor(Wf / 2.4)), floors = Math.max(1, Math.floor((Hb - 1) / 3));
+      for (let k = 0; k < n; k++) for (let fl = 0; fl < floors; fl++) {
+        const t = -Wf / 2 + (k + 0.5) * Wf / n; if (fl === 0 && Math.abs(t) < dw + 0.7) continue;
+        const y = (ship ? Hb - 1.6 : 1.7 + fl * 3); if (ship && fl > 0) continue;
+        const g = new THREE.PlaneGeometry(ship ? 1.6 : 1.1, ship ? 0.9 : 1.3);
+        g.rotateY(ry); const p = sd.ry ? [face[0] - out[0] * 0.02, face[1] + t] : [face[0] + t, face[1] - out[1] * 0.02];
+        g.translate(p[0], y, p[1]); this.addStatic(g, mat(null, this.chance(0.1) ? 0xd8b060 : ship ? 0x2a3a44 : 0x141a1e, { basic: true }));
+      }
+    }
+    // порог
+    { const g = quadGrid(sd.ry ? 0.8 : DW + 0.6, sd.ry ? DW + 0.6 : 0.8, 1, 1, 0.03); g.translate(face[0] - out[0] * 0.4, 0, face[1] - out[1] * 0.4); this.addStatic(g, mat('concrete_dark', 0xaaaaaa)); }
+  }
+  // выход из здания на улицу: в проёме дневной свет и вывеска «ВЫХОД»
+  exitOut(sd, H, nb) {
+    this.vestibule(sd, H, true);
+    const dir = [[0, -1], [1, 0], [0, 1], [-1, 0]][sd.s];
+    const mc = (MIST[this.zoneId] || MIST.town).col;
+    const day = new THREE.Color(mc).lerp(new THREE.Color(0xffffff), 0.35).getHex();
+    const ex = sd.cx + dir[0] * 4.3, ez = sd.cz + dir[1] * 4.3;
+    const DW = sd.dw ?? DOOR_W;
+    this.solidBox(ex, H / 2, ez, sd.ry ? 0.1 : DW + 0.4, H, sd.ry ? DW + 0.4 : 0.1, null, day, { noNav: true, noCol: true });
+    this.light(sd.cx - dir[0] * 1.2, sd.cz - dir[1] * 1.2, { y: 1.8, col: day, i: 1.4, d: 6, fixture: false, flicker: 0 });
+    const ry = [0, -Math.PI / 2, Math.PI, Math.PI / 2][sd.s];   // лицом внутрь комнаты
+    this.label(nb.ship === 'deck' ? 'ПАЛУБА' : 'ВЫХОД', sd.cx - dir[0] * 0.25, Math.min((sd.dh ?? DOOR_H) + 0.25, H - 0.2), sd.cz - dir[1] * 0.25, ry, { w: 96, h: 24, size: 12, pw: 0.9, ph: 0.24, bg: '#0a3a1a', fg: '#8affa0', border: '#5ad06a' });
+  }
+  fragileWall(sd, H, T) {
+    const hh = this.indoor ? Math.min(sd.dh ?? DOOR_H, H) : 3;
+    const x = sd.cx, z = sd.cz;
+    this.fragile.push({ side: sd.s, x, z, ry: sd.ry, w: sd.dw ?? DOOR_W, h: hh, T });
+  }
+  // обрамление открытого перехода (настройка двери «Открытая»): рамка, ворота, арка, неон, табличка
+  doorDress(sd, H) {
+    const st = sd.open; if (!st) return;
+    const out = [[0, -1], [1, 0], [0, 1], [-1, 0]][sd.s];
+    const bx = sd.cx - out[0] * 0.2, bz = sd.cz - out[1] * 0.2;              // середина проёма на линии края комнаты
+    const P = (u, t) => (sd.ry ? [bx + out[0] * t, bz + u] : [bx + u, bz + out[1] * t]);   // u — вдоль стены, t — наружу (минус — в комнату)
+    const box = (u, t, y, a, hh, c, tex, col) => { const [x, z] = P(u, t); this.solidBox(x, y, z, sd.ry ? c : a, hh, sd.ry ? a : c, tex, col, { noNav: true, noCol: true }); };
+    const glow = (u, t, y, a, hh, c, col) => { const [x, z] = P(u, t); const g = new THREE.BoxGeometry(sd.ry ? c : a, hh, sd.ry ? a : c); g.translate(x, y, z); this.addStatic(g, mat(null, col, { basic: true })); };
+    const w = sd.dw, h = sd.dh, ry = [0, -Math.PI / 2, Math.PI, Math.PI / 2][sd.s], inH = this.indoor ? H : 99;
+    if (st === 'frame') {
+      for (const k of [-1, 1]) box(k * (w / 2 + 0.12), -0.05, Math.min(h + 0.3, inH) / 2, 0.22, Math.min(h + 0.3, inH), 0.5, 'metal_dark', 0x5a5c5e);
+      if (h + 0.5 <= inH) box(0, -0.05, h + 0.4, w + 0.7, 0.2, 0.5, 'metal_dark', 0x5a5c5e);
+      glow(0, -0.36, Math.min(h + 0.22, inH - 0.1), 0.6, 0.07, 0.18, 0xfff0c0);
+      const [lx, lz] = P(0, -0.7); this.light(lx, lz, { y: Math.min(h + 0.1, inH - 0.15), col: 0xffe0b0, i: 1.1, d: 6, fixture: false, flicker: 0 });
+    } else if (st === 'gate') {
+      // столбы и две створки, распахнутые наружу
+      for (const k of [-1, 1]) {
+        box(k * (w / 2 + 0.2), 0, Math.min(h + 0.5, inH) / 2, 0.35, Math.min(h + 0.5, inH), 0.35, 'concrete', 0xb0aca0);
+        const L = w / 2 - 0.05, a = 1.75, du = -k * Math.cos(a), dt = Math.sin(a);
+        const dx = sd.ry ? out[0] * dt : du, dz = sd.ry ? du : out[1] * dt;
+        const [hx, hz] = P(k * (w / 2), 0.05), hh = Math.min(h, inH) - 0.3;
+        const g = new THREE.BoxGeometry(L, hh, 0.06); g.translate(L / 2, hh / 2 + 0.15, 0); g.rotateY(Math.atan2(-dz, dx)); g.translate(hx, 0, hz);
+        this.addStatic(g, mat('corrugated', 0x9aa4a0));
+      }
+    } else if (st === 'arch') {
+      if (this.indoor) {
+        // массивный портал по внутренней стороне стены
+        for (const k of [-1, 1]) box(k * (w / 2 + 0.25), -0.12, Math.min(h, inH) / 2, 0.5, Math.min(h, inH), 0.25, 'concrete', 0xa8a49a);
+        if (h + 0.4 <= inH) box(0, -0.12, h + 0.2, w + 1, 0.4, 0.25, 'concrete', 0xa8a49a);
+      } else {
+        // подворотня: проход сквозь дом — стены по бокам и перекрытие над проходом, наружу 3 м
+        const dep = 3, Hb = h + 0.8 + this.R(3, 6), tex = this.pick(['brick', 'brick_white', 'plaster']);
+        for (const k of [-1, 1]) box(k * (w / 2 + 0.5), dep / 2 - 0.2, Hb / 2, 1.1, Hb, dep, tex, 0xffffff);
+        box(0, dep / 2 - 0.2, h + (Hb - h) / 2, w - 0.1, Hb - h, dep, tex, 0xffffff);
+        box(0, -0.3, h + 0.1, w + 0.3, 0.2, 0.2, 'concrete', 0x9a968e);
+        const [lx, lz] = P(0, 1.4); this.light(lx, lz, { y: h - 0.15, col: 0xffc890, i: 0.9, d: 5, fixture: false, flicker: 1 });
+      }
+    } else if (st === 'neon') {
+      const col = this.pick([0xff3aa0, 0x3ae0ff, 0xb05aff]), top = Math.min(h + 0.12, inH - 0.08);
+      for (const k of [-1, 1]) glow(k * (w / 2 + 0.12), -0.06, top / 2, 0.06, top, 0.06, col);
+      glow(0, -0.06, top, w + 0.3, 0.06, 0.06, col);
+      const [lx, lz] = P(0, -0.6); this.light(lx, lz, { y: top * 0.8, col, i: 1.0, d: 5, fixture: false, flicker: 0 });
+    } else if (st === 'sign') {
+      const [lx, lz] = P(0, -0.08), y = Math.min(h + 0.3, inH - 0.15);
+      this.label('ВЫХОД', lx, y, lz, ry, { w: 96, h: 24, size: 12, pw: 0.9, ph: 0.24, bg: '#0a3a1a', fg: '#8affa0', border: '#5ad06a' });
+      const [gx, gz] = P(0, -0.5); this.light(gx, gz, { y, col: 0x6aff8a, i: 0.6, d: 4, fixture: false, flicker: 0 });
+    }
+  }
+  // уличная граница: визуальная полоса + невидимая стена
+  // стороны улицы за краем комнаты у выезда дороги: дома, забор или лес вдоль дороги (только вид)
+  edgeFlank(sd, o) {
+    const style = this.edgeNone && this.edgeNone.includes(sd.s) ? 'none' : (this.edgeStyle || this.zone.edge);
+    if (!['facade', 'ruin', 'fence', 'treeline'].includes(style)) return;
+    const out = [[0, -1], [1, 0], [0, 1], [-1, 0]][sd.s], ns = !sd.ry;
+    const e = ns ? sd.cz - out[1] * 0.2 : sd.cx - out[0] * 0.2;        // линия края комнаты
+    const t0 = style === 'facade' || style === 'ruin' ? 2.3 : 0.3, t1 = 15, len = t1 - t0, tm = (t0 + t1) / 2;
+    for (const k of [-1, 1]) {
+      const u = k < 0 ? o.a : o.b;                                      // край проёма; дома стоят снаружи от него
+      const P = (uu, t) => (ns ? [uu, e + out[1] * t] : [e + out[0] * t, uu]);
+      if (style === 'facade' || style === 'ruin') {
+        const hgt = style === 'facade' ? this.R(9, 15) : this.R(2, 5), [x, z] = P(u + k * 1.1, tm);
+        this.solidBox(x, hgt / 2, z, ns ? 2.2 : len, hgt, ns ? len : 2.2, style === 'facade' ? this.pick(['brick', 'brick_white', 'plaster']) : 'concrete', 0xffffff, { noNav: true, noCol: true, tile: 3 });
+        if (style === 'facade') for (let t = t0 + 1.2; t < t1 - 0.6; t += 2.2) for (let fl = 0; fl < Math.floor(hgt / 3); fl++) {
+          const [px, pz] = P(u - k * 0.02, t), gg = new THREE.PlaneGeometry(1.1, 1.3);
+          if (ns) gg.rotateY(k < 0 ? Math.PI / 2 : -Math.PI / 2); else if (k > 0) gg.rotateY(Math.PI);
+          gg.translate(px, 1.8 + fl * 3, pz); this.addStatic(gg, mat(null, this.chance(0.08) ? 0xd8b060 : 0x141a1e, { basic: true }));
+        }
+      } else if (style === 'fence') {
+        const [x, z] = P(u + k * 0.3, tm); this.solidBox(x, 1.2, z, ns ? 0.1 : len, 2.4, ns ? len : 0.1, 'corrugated', 0xd0c8b8, { noNav: true, noCol: true, tile: 1.2 });
+      } else for (let t = t0 + 1; t < t1; t += 2.2) { const [x, z] = P(u + k * this.R(0.8, 2.5), t); this.edgeProps.push([this.pick(['tree_pine', 'tree_pine', 'tree_birch']), x, z]); }
+    }
+  }
+  edgeSegment(sd, x, z, L, T, H, noCol = false) {
+    if (!noCol) this.colliders.push([x, 2.5, z, (sd.ry ? T : L) / 2 + 0.2, 3, (sd.ry ? L : T) / 2 + 0.2]);
+    const style = this.edgeNone && this.edgeNone.includes(sd.s) ? 'none' : (this.edgeStyle || this.zone.edge);
+    if (style === 'none') return;
+    const n = Math.max(1, Math.round(L / 2.2));
+    const along = (k) => { const t = -L / 2 + (k + 0.5) * L / n; return sd.ry ? [x, z + t] : [x + t, z]; };
+    const out = [[0, -1], [1, 0], [0, 1], [-1, 0]][sd.s];
+    if (style === 'rail') {
+      // палуба: леера, борт уходит вниз к воде
+      const hull = this.hullDepth || 5.5;
+      this.solidBox(x + out[0] * 0.2, -hull / 2 + 0.25, z + out[1] * 0.2, L, hull + 0.5, 0.3, 'metal', this.hullCol || 0x4a5a66, { ry: sd.ry, noNav: true, noCol: true, tile: 2 });
+      for (const hy of [0.55, 1.05]) this.solidBox(x - out[0] * 0.1, hy, z - out[1] * 0.1, L, 0.05, 0.05, null, 0xd8d8d0, { ry: sd.ry, noNav: true, noCol: true });
+      const np = Math.max(1, Math.round(L / 1.6));
+      for (let k = 0; k <= np; k++) { const t = -L / 2 + k * L / np; const px = sd.ry ? x : x + t, pz = sd.ry ? z + t : z; this.solidBox(px - out[0] * 0.1, 0.55, pz - out[1] * 0.1, 0.05, 1.1, 0.05, null, 0xd8d8d0, { noNav: true, noCol: true }); }
+      return;
+    }
+    if (style === 'treeline') {
+      for (let k = 0; k < n; k++) for (let r = 0; r < 3; r++) {
+        const [px, pz] = along(k); const off = 0.6 + r * 1.7 + this.R(-.4, .4);
+        this.edgeProps.push([this.pick(['tree_pine', 'tree_pine', 'tree_birch', 'tree_pine']), px + out[0] * off + (sd.ry ? 0 : this.R(-.6, .6)), pz + out[1] * off + (sd.ry ? this.R(-.6, .6) : 0)]);
+        if (this.chance(0.5)) this.edgeProps.push(['bush', px + out[0] * (off - 0.6), pz + out[1] * (off - 0.6)]);
+      }
+    } else if (style === 'facade' || style === 'ruin') {
+      const tex = style === 'facade' ? this.pick(['brick', 'brick_white', 'plaster']) : 'concrete';
+      const hgt = style === 'facade' ? this.R(9, 15) : this.R(2, 5);
+      this.solidBox(x + out[0] * 1.2, hgt / 2, z + out[1] * 1.2, L, hgt, 2.2, tex, 0xffffff, { ry: sd.ry, noNav: true, noCol: true, tile: 3 });
+      // окна
+      if (style === 'facade') for (let k = 0; k < n; k++) for (let fl = 0; fl < Math.floor(hgt / 3); fl++) {
+        const [px, pz] = along(k); const lit = this.chance(0.08);
+        const gg = new THREE.PlaneGeometry(1.1, 1.3); if (sd.ry) gg.rotateY(-out[0] * Math.PI / 2); else if (out[1] > 0) gg.rotateY(Math.PI);
+        gg.translate(px + out[0] * 0.08, 1.8 + fl * 3, pz + out[1] * 0.08);
+        this.addStatic(gg, mat(null, lit ? 0xd8b060 : 0x141a1e, { basic: true }));
+      }
+      if (style === 'ruin') for (let k = 0; k < n; k++) { const [px, pz] = along(k); if (this.chance(.5)) this.edgeProps.push(['rubble', px - out[0] * .2, pz - out[1] * .2]); if (this.chance(.3)) this.edgeProps.push(['rebar', px, pz]); }
+    } else if (style === 'fence') {
+      this.solidBox(x + out[0] * 0.3, 1.2, z + out[1] * 0.3, L, 2.4, 0.1, 'corrugated', 0xd0c8b8, { ry: sd.ry, noNav: true, noCol: true, tile: 1.2 });
+      for (let k = 0; k < n; k++) { const [px, pz] = along(k); this.solidBox(px + out[0] * .3, 1.3, pz + out[1] * .3, .1, 2.6, .1, 'metal_dark', 0xffffff, { noNav: true, noCol: true }); }
+    } else if (style === 'barrier') {
+      for (let k = 0; k < n; k++) { const [px, pz] = along(k); this.edgeProps.push(['jersey', px + out[0] * .4, pz + out[1] * .4, sd.ry ? Math.PI / 2 : 0]); }
+    } else if (style === 'containers') {
+      for (let k = 0; k < Math.max(1, Math.round(L / 6.2)); k++) {
+        const t = -L / 2 + (k + 0.5) * L / Math.max(1, Math.round(L / 6.2));
+        const px = sd.ry ? x : x + t, pz = sd.ry ? z + t : z;
+        this.edgeProps.push(['container', px + out[0] * 1.4, pz + out[1] * 1.4, sd.ry ? 0 : Math.PI / 2]);
+        if (this.chance(0.6)) this.edgeProps.push(['container', px + out[0] * 1.4, pz + out[1] * 1.4, sd.ry ? 0 : Math.PI / 2, 2.6]);
+      }
+    }
+  }
+}
+// --- конвертация описания в объекты сцены и физику
+export function realizeRoom(B) {
+  const room = { cell: B.cell, zone: B.zone, w: B.w, d: B.d, hw: B.hw, hd: B.hd, H: B.H, indoor: B.indoor, group: B.group, props: [], gates: [], fragile: [], npcs: B.npcs, interact: [], exits: [], surf: B.surf, water: B.water, block: B.block, gx: B.gx, gz: B.gz, lights: B.lights, colliderIds: [], dynamicLights: [] };
+  const ph = W.phys;
+  room.emitters = B.emitters;
+  for (const c of B.colliders) ph.staticBox(c[0], c[1], c[2], c[3], c[4], c[5]);
+  for (const c of B.gateCols || []) ph.gateBox(c[0], c[1], c[2], c[3], c[4], c[5]);
+  for (const c of B.guardCols || []) ph.guardBox(c[0], c[1], c[2], c[3], c[4], c[5]);
+  room.below = B.deckMask ? B.below : 0; room.deckMask = B.deckMask || null;
+  room.doorCfg = B.doorCfg || null;
+  room.tracks = B.tracks || [];
+  // граничный реквизит (деревья, контейнеры)
+  for (const [id, x, z, ry = 0, y = 0, s = 1, deco = false] of B.edgeProps || []) {
+    const o = buildProp(id); if (!o) continue;
+    o.position.set(x, y, z); o.rotation.y = ry + (id.startsWith('tree') && !deco ? Math.random() * 6 : 0); if (s !== 1) o.scale.setScalar(s); B.group.add(o);
+    // фонари нижнего уровня светят (в общем пуле ламп)
+    const L = deco && PROPS[id] && PROPS[id].light;
+    if (L) { const c = Math.cos(ry), sn = Math.sin(ry), lz = L.z || 0; room.lights.push({ x: x + sn * lz, y: y + L.y, z: z + c * lz, col: L.col, i: L.i, d: L.d, flicker: L.flicker || 0 }); }
+  }
+  for (const pr of B.props) spawnProp(room, pr);
+  // вода
+  for (const wv of B.water) {
+    const g = quadGrid(wv.w, wv.d, 1.5, 3, wv.y ?? 0.04); g.translate(wv.x, 0, wv.z);
+    const m = new THREE.Mesh(g, mat(wv.tex || 'water', 0xffffff)); m.userData.water = true; B.group.add(m);
+    if (wv.block) ph.staticBox(wv.x, 1, wv.z, wv.w / 2, 1.5, wv.d / 2);
+    room.waterAnim = room.waterAnim || []; room.waterAnim.push(m);
+  }
+  // вывески
+  for (const s of B.signs) {
+    const t = labelTex(s.text, s.o);
+    // paint — краска на стене (освещается, фон прозрачный); clear — светящиеся буквы без таблички
+    const sm = s.o.paint ? new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5 }) : new THREE.MeshBasicMaterial({ map: t, alphaTest: s.o.clear ? 0.5 : 0 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s.o.pw || 2, s.o.ph || 0.5), sm);
+    m.position.set(s.x, s.y, s.z); m.rotation.y = s.ry; B.group.add(m);
+  }
+  // тайные стены
+  for (const f of B.fragile) {
+    const g = wallBox(f.ry ? f.T : f.w, f.h, f.ry ? f.w : f.T, 2, 0); g.translate(f.x, f.h / 2, f.z);
+    const m = new THREE.Mesh(g, mat(B.indoor ? B.wallTex : 'rock', 0xc8b8a8, { vc: true }));
+    B.group.add(m);
+    const col = ph.staticBox(f.x, f.h / 2, f.z, (f.ry ? f.T : f.w) / 2, f.h / 2, (f.ry ? f.w : f.T) / 2);
+    room.fragile.push({ ...f, mesh: m, col, open: false });
+  }
+  return room;
+}
+// реквизит → меш + физика
+export function spawnProp(room, pr) {
+  const d = pr.def;
+  const obj = buildProp(pr.id, pr.o, pr);
+  if (!obj) return null;
+  obj.position.set(pr.x, pr.y, pr.z); obj.rotation.y = pr.rot; if (pr.s !== 1) obj.scale.setScalar(pr.s);
+  room.group.add(obj);
+  pr.obj = obj; pr.room = room; pr.alive = true;
+  const ph = W.phys;
+  const hw = d.w / 2 * pr.s, hh = d.h / 2 * pr.s, hd = d.d / 2 * pr.s;
+  if (d.solid !== false && !d.flat && !d.hang && !d.ceil) {
+    if (d.dyn) {
+      // центр тела = центр габарита; меш внутри смещаем
+      const holder = new THREE.Group(); holder.position.set(pr.x, pr.y + hh, pr.z); holder.rotation.y = pr.rot;
+      room.group.remove(obj); obj.position.set(0, -hh, 0); obj.rotation.set(0, 0, 0); holder.add(obj); room.group.add(holder);
+      const shape = d.shape === 'cyl' ? { type: 'cyl', hh, r: Math.max(hw, hd) } : d.shape === 'ball' ? { type: 'ball', r: Math.max(hw, hh, hd) } : { type: 'box', hx: Math.max(0.03, hw), hy: Math.max(0.03, hh), hz: Math.max(0.03, hd) };
+      const dens = d.density ?? MATS[d.mat]?.dens ?? 500;
+      pr.rec = ph.dynamic(holder, shape, { density: dens * (d.small ? 0.6 : 0.25), owner: pr, sleep: true, events: !!(d.boom || d.mat === 'glass' || d.small), forceThreshold: d.small ? 25 : 120, groups: d.small ? GROUPS.prop : GROUPS.prop });
+      pr.obj = holder;
+    } else {
+      const c = ph.staticBox(pr.x, pr.y + hh, pr.z, Math.abs(Math.cos(pr.rot)) > 0.7 ? hw : hd, hh, Math.abs(Math.cos(pr.rot)) > 0.7 ? hd : hw, 0, pr);
+      pr.fixed = c;
+    }
+  }
+  if (d.light) {
+    const L = d.light; const c = Math.cos(pr.rot), s = Math.sin(pr.rot); const lz = L.z || 0;
+    room.lights.push({ x: pr.x + s * lz, y: pr.y + L.y, z: pr.z + c * lz, col: L.col, i: L.i, d: L.d, flicker: L.flicker || 0, prop: pr });
+  }
+  if (d.emit && !(pr.o && pr.o.mute)) room.emitters.push({ kind: d.emit, x: pr.x, y: pr.y + 0.5, z: pr.z, prop: pr });   // mute — «без гула» из редактора
+  if (d.interact) room.interact.push(pr);
+  if (d.fire) pr.fire = d.fire;
+  room.props.push(pr);
+  return pr;
+}

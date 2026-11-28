@@ -1,0 +1,1707 @@
+{
+"roads": {
+"bridge-pillar-wide": [
+1.12,
+4.0,
+1.12
+],
+"bridge-pillar": [
+0.8,
+4.0,
+0.8
+],
+"construction-barrier": [
+1.08,
+1.04,
+1.8
+],
+"construction-cone": [
+0.6,
+0.75,
+0.6
+],
+"construction-fence": [
+0.6,
+1.43,
+3.0
+],
+"construction-light": [
+0.6,
+1.87,
+0.6
+],
+"dumpster": [
+2.2,
+1.68,
+2.96
+],
+"electricity-pole-single": [
+0.63,
+4.2,
+1.71
+],
+"electricity-pole-wide": [
+8.63,
+4.2,
+1.71
+],
+"electricity-pole": [
+4.63,
+4.2,
+1.71
+],
+"electricity-side-single": [
+0.51,
+4.2,
+3.44
+],
+"electricity-side-wide": [
+8.51,
+4.2,
+3.44
+],
+"electricity-side": [
+4.51,
+4.2,
+3.44
+],
+"electricity-wires-wide": [
+8.06,
+0.84,
+1.48
+],
+"electricity-wires": [
+4.05,
+0.52,
+1.48
+],
+"light-curved-cross": [
+3.2,
+5.4,
+3.2
+],
+"light-curved-double": [
+0.4,
+5.4,
+3.2
+],
+"light-curved": [
+0.4,
+5.4,
+1.8
+],
+"light-square-cross": [
+3.4,
+4.8,
+3.4
+],
+"light-square-double": [
+0.4,
+4.8,
+3.4
+],
+"light-square": [
+0.4,
+4.8,
+1.9
+],
+"road-bend-barrier": [
+8.0,
+0.64,
+8.0
+],
+"road-bend-sidewalk": [
+8.0,
+0.16,
+8.0
+],
+"road-bend-square-barrier": [
+8.0,
+0.64,
+8.0
+],
+"road-bend-square": [
+8.0,
+0.16,
+8.0
+],
+"road-bend": [
+8.0,
+0.16,
+8.0
+],
+"road-crossing": [
+8.0,
+0.16,
+8.0
+],
+"road-crossroad-barrier": [
+8.0,
+0.64,
+8.0
+],
+"road-crossroad-line": [
+8.0,
+0.16,
+8.0
+],
+"road-crossroad-path": [
+8.0,
+0.16,
+8.0
+],
+"road-crossroad": [
+8.0,
+0.16,
+8.0
+],
+"road-end-barrier": [
+8.0,
+0.64,
+8.0
+],
+"road-end-round-barrier": [
+8.0,
+0.64,
+8.0
+],
+"road-end-round": [
+8.0,
+0.16,
+8.0
+],
+"road-end": [
+8.0,
+0.16,
+8.0
+],
+"road-intersection-barrier": [
+8.0,
+0.64,
+8.0
+],
+"road-intersection-line": [
+8.0,
+0.16,
+8.0
+],
+"road-intersection-path": [
+8.0,
+0.16,
+8.0
+],
+"road-intersection": [
+8.0,
+0.16,
+8.0
+],
+"road-side-barrier": [
+10.48,
+0.64,
+8.0
+],
+"road-side-entry-barrier": [
+10.48,
+0.64,
+8.0
+],
+"road-side-entry": [
+8.0,
+0.16,
+10.48
+],
+"road-side-exit-barrier": [
+10.48,
+0.64,
+8.0
+],
+"road-side-exit": [
+8.0,
+0.16,
+10.48
+],
+"road-side": [
+8.0,
+0.16,
+10.48
+],
+"road-sign-empty-hanging": [
+0.72,
+3.8,
+2.36
+],
+"road-sign-empty": [
+0.4,
+3.8,
+0.4
+],
+"road-sign-object-stop": [
+0.62,
+1.01,
+1.01
+],
+"road-sign-object-street": [
+0.34,
+0.48,
+1.54
+],
+"road-sign-object-warning": [
+0.62,
+1.07,
+1.07
+],
+"road-sign-stop": [
+0.62,
+3.95,
+1.11
+],
+"road-sign-street": [
+1.57,
+3.8,
+1.57
+],
+"road-sign-warning": [
+0.62,
+3.99,
+1.18
+],
+"road-straight-barrier-end": [
+8.0,
+0.64,
+8.0
+],
+"road-straight-barrier-half": [
+8.0,
+0.64,
+4.0
+],
+"road-straight-barrier": [
+8.0,
+0.64,
+8.0
+],
+"road-straight-half": [
+4.0,
+0.16,
+8.0
+],
+"road-straight": [
+8.0,
+0.16,
+8.0
+]
+},
+"station": {
+"bed-double-cover": [
+2.2,
+0.3,
+1.0
+],
+"bed-double": [
+2.0,
+0.7,
+2.0
+],
+"bed-single-cover": [
+1.2,
+0.3,
+1.0
+],
+"bed-single": [
+1.0,
+0.7,
+2.0
+],
+"chair-armrest-headrest": [
+1.0,
+1.4,
+0.7
+],
+"chair-armrest": [
+1.0,
+1.1,
+0.7
+],
+"chair-cushion-headrest": [
+0.6,
+1.4,
+0.7
+],
+"chair-cushion": [
+0.6,
+1.1,
+0.7
+],
+"chair-headrest": [
+0.6,
+1.4,
+0.7
+],
+"chair": [
+0.6,
+1.1,
+0.7
+],
+"computer-screen": [
+1.6,
+1.32,
+0.88
+],
+"computer-system": [
+1.8,
+1.2,
+1.39
+],
+"computer-wide": [
+1.6,
+0.99,
+1.07
+],
+"computer": [
+0.8,
+1.32,
+0.88
+],
+"container-flat-open": [
+1.32,
+1.2,
+1.98
+],
+"container-flat": [
+1.32,
+1.2,
+2.18
+],
+"container-tall": [
+1.2,
+1.8,
+1.2
+],
+"container-wide": [
+1.2,
+1.4,
+1.2
+],
+"container": [
+1.15,
+1.2,
+1.15
+],
+"display-wall-wide": [
+1.2,
+0.92,
+0.77
+],
+"display-wall": [
+0.8,
+0.92,
+0.77
+],
+"door-double-closed": [
+1.2,
+1.4,
+0.2
+],
+"door-double-half": [
+1.2,
+1.4,
+0.2
+],
+"door-double": [
+1.2,
+1.4,
+0.2
+],
+"door-single-closed": [
+0.8,
+1.4,
+0.2
+],
+"door-single-half": [
+0.8,
+1.4,
+0.2
+],
+"door-single": [
+0.8,
+1.4,
+0.2
+],
+"pipe-bend-diagonal": [
+0.85,
+1.21,
+0.57
+],
+"pipe-bend": [
+1.0,
+1.0,
+0.57
+],
+"pipe-end-colored": [
+0.69,
+1.0,
+0.8
+],
+"pipe-end": [
+0.69,
+1.0,
+0.8
+],
+"pipe-ring-colored": [
+0.69,
+1.0,
+0.8
+],
+"pipe-ring": [
+0.69,
+1.0,
+0.8
+],
+"pipe": [
+0.49,
+1.0,
+0.57
+],
+"rail-narrow": [
+1.0,
+0.8,
+0.2
+],
+"rail": [
+2.0,
+0.8,
+0.2
+],
+"skip-rocks": [
+1.4,
+1.4,
+2.4
+],
+"skip": [
+1.4,
+1.0,
+2.4
+],
+"structure-barrier-high": [
+2.2,
+2.0,
+2.2
+],
+"structure-barrier": [
+2.2,
+2.0,
+2.2
+],
+"structure-panel": [
+1.7,
+0.25,
+1.7
+],
+"structure": [
+2.0,
+2.0,
+2.0
+],
+"table-display-planet": [
+1.0,
+0.8,
+1.0
+],
+"table-display-small": [
+1.68,
+1.2,
+1.63
+],
+"table-display": [
+2.48,
+1.2,
+1.63
+]
+},
+"scifi": {
+"Column_Astra": [
+0.33,
+3.03,
+1.21
+],
+"Column_Hollow": [
+1.21,
+5.0,
+1.21
+],
+"Column_Large_Straight": [
+1.4,
+10.0,
+1.96
+],
+"Column_MetalSupport": [
+0.96,
+0.04,
+4.0
+],
+"Column_MetalSupport_Curve": [
+4.47,
+0.04,
+4.47
+],
+"Column_Round": [
+1.0,
+5.0,
+1.0
+],
+"Column_Simple": [
+0.51,
+5.0,
+0.97
+],
+"Door_DarkMetal": [
+2.11,
+4.05,
+0.2
+],
+"Door_Frame_A": [
+4.87,
+5.16,
+0.93
+],
+"Door_Frame_Square": [
+4.85,
+5.01,
+0.51
+],
+"Door_Frame_SquareTall": [
+4.84,
+5.01,
+0.51
+],
+"Door_Frame_Square_Blocked": [
+4.85,
+5.0,
+0.51
+],
+"Door_Metal": [
+2.11,
+4.05,
+0.1
+],
+"Door_Simple": [
+2.11,
+4.05,
+0.14
+],
+"Platform_Rails_2": [
+2.36,
+1.7,
+1.89
+],
+"Platform_Rails_4": [
+2.36,
+2.72,
+3.8
+],
+"Platform_Rails_4Wide": [
+4.25,
+2.72,
+3.8
+],
+"Platform_Rails_4WideTall": [
+4.25,
+3.72,
+5.73
+],
+"Platform_Stairs_2": [
+2.0,
+1.01,
+2.07
+],
+"Platform_Stairs_4": [
+2.0,
+2.01,
+4.08
+],
+"Platform_Stairs_4Wide": [
+4.0,
+2.01,
+4.08
+],
+"Platform_Stairs_4WideTall": [
+4.0,
+3.01,
+6.08
+],
+"Prop_AccessPoint": [
+0.44,
+0.47,
+1.3
+],
+"Prop_Barrel_Large": [
+0.51,
+1.1,
+0.53
+],
+"Prop_Chest": [
+1.9,
+2.0,
+2.0
+],
+"Prop_Clamp": [
+0.56,
+0.16,
+0.46
+],
+"Prop_Computer": [
+0.74,
+1.59,
+0.56
+],
+"Prop_Crate3": [
+1.0,
+1.0,
+1.0
+],
+"Prop_Crate4": [
+1.12,
+1.12,
+1.12
+],
+"Prop_Fan_Small": [
+1.9,
+2.0,
+2.0
+],
+"Prop_ItemHolder": [
+0.82,
+0.44,
+0.73
+],
+"Prop_Light_Corner": [
+4.12,
+0.18,
+4.21
+],
+"Prop_Light_Floor": [
+1.33,
+0.21,
+0.52
+],
+"Prop_Light_Small": [
+0.86,
+0.18,
+0.45
+],
+"Prop_Light_Wide": [
+1.32,
+0.18,
+0.45
+],
+"Prop_PipeHolder": [
+4.12,
+0.93,
+1.16
+],
+"Prop_Rail_2": [
+0.07,
+0.86,
+1.95
+],
+"Prop_Rail_3": [
+0.07,
+0.86,
+2.97
+],
+"Prop_Rail_4": [
+0.07,
+0.86,
+3.93
+],
+"Prop_Rail_Incline_Long_L": [
+0.25,
+2.72,
+3.8
+],
+"Prop_Rail_Incline_Long_R": [
+0.25,
+2.72,
+3.8
+],
+"Prop_Rail_Incline_Short_L": [
+0.25,
+1.7,
+1.89
+],
+"Prop_Rail_Incline_Short_R": [
+0.25,
+1.7,
+1.89
+],
+"Prop_Rail_Round_Big": [
+4.0,
+0.86,
+4.05
+],
+"Prop_Rail_Round_Small": [
+1.99,
+0.86,
+1.97
+],
+"Prop_Vent_Big": [
+2.0,
+0.07,
+0.98
+],
+"Prop_Vent_Small": [
+1.0,
+0.04,
+0.62
+],
+"Prop_Vent_Wide": [
+1.94,
+0.06,
+0.29
+],
+"ShortWall_AccentStrip_Straight": [
+0.0,
+1.0,
+4.0
+],
+"ShortWall_Band2_Straight": [
+0.01,
+2.0,
+4.0
+],
+"ShortWall_DarkMetal2_Straight": [
+0.0,
+2.0,
+4.0
+],
+"ShortWall_DarkPlastic_Straight": [
+0.0,
+1.0,
+4.0
+],
+"ShortWall_Metal2_Straight": [
+0.0,
+2.0,
+4.0
+],
+"ShortWall_MetalPlates_Straight": [
+0.0,
+1.0,
+4.0
+],
+"ShortWall_Simple1_Straight": [
+0.0,
+1.0,
+4.0
+],
+"ShortWall_Simple2_Straight": [
+0.0,
+1.0,
+4.0
+],
+"ShortWall_Triangles_Straight": [
+0.0,
+1.0,
+4.0
+],
+"ShortWall_WhitePlate2_Straight": [
+0.0,
+2.0,
+4.0
+],
+"TopAstra_Corner_Round_Inner": [
+4.0,
+2.0,
+4.0
+],
+"TopAstra_Curve_Round_Outer": [
+4.0,
+2.0,
+4.0
+],
+"TopAstra_Straight": [
+0.09,
+2.0,
+4.0
+],
+"WallAstra_Corner_Round_Inner": [
+4.47,
+3.04,
+4.47
+],
+"WallAstra_Corner_Round_Outer": [
+4.1,
+3.04,
+4.1
+],
+"WallAstra_Corner_Square_Inner": [
+4.77,
+3.03,
+4.77
+],
+"WallAstra_Corner_Square_Outer": [
+4.44,
+3.03,
+4.44
+],
+"WallAstra_Straight": [
+1.21,
+3.03,
+4.0
+],
+"WallAstra_Straight_Broken": [
+1.45,
+3.03,
+4.0
+],
+"WallAstra_Straight_Divided": [
+1.21,
+3.03,
+4.0
+],
+"WallAstra_Straight_Flat": [
+0.1,
+3.0,
+4.0
+],
+"WallAstra_Straight_Flat_Window": [
+0.5,
+3.0,
+4.0
+],
+"WallAstra_Straight_Window": [
+0.5,
+3.0,
+4.0
+],
+"WallBand_Corner_Round_Inner": [
+4.2,
+3.0,
+4.2
+],
+"WallBand_Corner_Round_Outer": [
+4.01,
+3.0,
+4.0
+],
+"WallBand_Corner_Square_Inner": [
+4.2,
+3.0,
+4.2
+],
+"WallBand_Corner_Square_Outer": [
+4.01,
+3.0,
+4.01
+],
+"WallBand_Straight": [
+0.21,
+3.0,
+4.0
+],
+"WallBand_Straight_Broken": [
+0.68,
+3.01,
+4.82
+],
+"WallWindow_Cap_A": [
+0.2,
+0.4,
+0.4
+],
+"WallWindow_Cap_B": [
+0.2,
+0.4,
+0.4
+],
+"WallWindow_Corner_Round_Inner": [
+4.2,
+3.17,
+4.2
+],
+"WallWindow_Corner_Round_Outer": [
+4.01,
+3.16,
+4.01
+],
+"WallWindow_Corner_Square_Inner": [
+4.2,
+3.19,
+4.2
+],
+"WallWindow_Corner_Square_Outer": [
+4.12,
+3.19,
+4.12
+],
+"WallWindow_Straight": [
+0.32,
+3.19,
+4.0
+]
+},
+"neon": {
+"bank": [
+9.27,
+12.29,
+10.63
+],
+"bar": [
+9.2,
+11.4,
+9.1
+],
+"billboard": [
+8.05,
+1.9,
+1.35
+],
+"car": [
+1.81,
+1.39,
+4.31
+],
+"chair": [
+0.51,
+0.99,
+0.58
+],
+"lamp": [
+0.28,
+0.3,
+0.57
+],
+"pharmacy": [
+9.86,
+8.6,
+9.1
+],
+"police": [
+2.18,
+1.45,
+4.64
+],
+"restaurant": [
+11.84,
+8.8,
+22.0
+],
+"store": [
+9.24,
+8.6,
+9.0
+],
+"table": [
+0.73,
+0.81,
+0.73
+],
+"taxi": [
+1.92,
+1.65,
+4.6
+],
+"traffic_light": [
+0.37,
+3.0,
+0.37
+],
+"trash_container": [
+1.0,
+1.0,
+0.8
+]
+},
+"nature": {
+"bridge_wood": [
+3.64,
+1.4,
+3.64
+],
+"bridge_woodNarrow": [
+3.64,
+1.22,
+2.94
+],
+"bridge_woodRound": [
+3.64,
+1.57,
+3.64
+],
+"bridge_woodRoundNarrow": [
+3.64,
+1.4,
+2.94
+],
+"campfire_stones": [
+1.89,
+0.27,
+1.8
+],
+"cliff_blockHalf_rock": [
+3.5,
+1.75,
+3.5
+],
+"cliff_blockQuarter_rock": [
+3.5,
+0.88,
+3.5
+],
+"cliff_block_rock": [
+3.5,
+3.5,
+3.5
+],
+"cliff_corner_rock": [
+0.59,
+3.5,
+0.59
+],
+"cliff_large_rock": [
+3.5,
+3.5,
+1.46
+],
+"cliff_top_rock": [
+3.5,
+3.5,
+0.94
+],
+"crops_cornStageA": [
+1.06,
+1.75,
+1.06
+],
+"crops_cornStageB": [
+1.06,
+3.5,
+1.06
+],
+"crops_cornStageC": [
+1.06,
+4.38,
+1.06
+],
+"crops_cornStageD": [
+1.55,
+4.38,
+1.55
+],
+"fence_corner": [
+3.5,
+1.21,
+3.5
+],
+"fence_gate": [
+3.5,
+1.21,
+0.25
+],
+"fence_planks": [
+3.5,
+1.21,
+0.34
+],
+"fence_planksDouble": [
+3.5,
+1.21,
+0.21
+],
+"fence_simple": [
+3.5,
+1.21,
+0.25
+],
+"flower_purpleA": [
+0.56,
+0.85,
+0.63
+],
+"flower_purpleB": [
+0.73,
+0.73,
+0.84
+],
+"flower_purpleC": [
+0.63,
+0.64,
+0.63
+],
+"flower_redA": [
+0.56,
+1.02,
+0.63
+],
+"flower_redB": [
+0.73,
+0.9,
+0.84
+],
+"flower_redC": [
+0.63,
+0.81,
+0.63
+],
+"flower_yellowA": [
+0.56,
+0.67,
+0.63
+],
+"flower_yellowB": [
+0.73,
+0.55,
+0.84
+],
+"flower_yellowC": [
+0.63,
+0.46,
+0.63
+],
+"grass": [
+1.33,
+0.89,
+1.37
+],
+"grass_large": [
+1.43,
+0.89,
+1.43
+],
+"grass_leafs": [
+0.82,
+0.5,
+0.9
+],
+"grass_leafsLarge": [
+1.67,
+0.5,
+1.71
+],
+"log": [
+0.82,
+0.61,
+2.48
+],
+"log_large": [
+3.5,
+1.46,
+1.92
+],
+"log_stack": [
+1.49,
+1.21,
+2.48
+],
+"log_stackLarge": [
+2.22,
+1.21,
+2.48
+],
+"mushroom_red": [
+0.61,
+0.71,
+0.7
+],
+"mushroom_redGroup": [
+0.94,
+0.88,
+0.89
+],
+"mushroom_redTall": [
+0.43,
+0.88,
+0.5
+],
+"mushroom_tan": [
+0.67,
+0.54,
+0.77
+],
+"mushroom_tanGroup": [
+0.94,
+0.88,
+0.89
+],
+"mushroom_tanTall": [
+0.43,
+0.88,
+0.5
+],
+"path_stone": [
+3.5,
+0.17,
+2.02
+],
+"path_stoneCircle": [
+3.26,
+0.17,
+3.07
+],
+"path_stoneCorner": [
+2.58,
+0.17,
+2.72
+],
+"path_stoneEnd": [
+2.16,
+0.17,
+2.0
+],
+"path_wood": [
+3.5,
+0.17,
+1.8
+],
+"path_woodCorner": [
+2.62,
+0.17,
+2.62
+],
+"path_woodEnd": [
+2.15,
+0.17,
+1.8
+],
+"plant_bush": [
+1.39,
+0.86,
+1.39
+],
+"plant_bushDetailed": [
+2.11,
+1.26,
+2.11
+],
+"plant_bushLarge": [
+1.31,
+0.85,
+1.17
+],
+"plant_bushLargeTriangle": [
+1.43,
+0.59,
+1.65
+],
+"plant_bushSmall": [
+1.34,
+0.73,
+1.18
+],
+"plant_bushTriangle": [
+1.28,
+1.03,
+1.45
+],
+"rock_largeA": [
+2.75,
+0.91,
+3.55
+],
+"rock_largeB": [
+2.68,
+1.51,
+3.55
+],
+"rock_largeC": [
+3.73,
+1.12,
+3.55
+],
+"rock_largeD": [
+3.74,
+1.99,
+3.61
+],
+"rock_largeE": [
+3.83,
+1.02,
+3.22
+],
+"rock_largeF": [
+3.83,
+1.68,
+3.15
+],
+"rock_tallA": [
+3.44,
+3.49,
+2.39
+],
+"rock_tallB": [
+2.68,
+3.09,
+2.7
+],
+"rock_tallC": [
+1.6,
+2.74,
+1.53
+],
+"rock_tallD": [
+1.55,
+2.7,
+1.62
+],
+"rock_tallE": [
+1.6,
+1.55,
+1.84
+],
+"rock_tallF": [
+1.55,
+2.01,
+1.79
+],
+"rock_tallG": [
+1.49,
+2.74,
+1.72
+],
+"rock_tallH": [
+2.01,
+2.49,
+2.32
+],
+"rock_tallI": [
+1.6,
+2.84,
+1.63
+],
+"rock_tallJ": [
+1.71,
+2.17,
+1.88
+],
+"statue_block": [
+1.4,
+1.4,
+1.4
+],
+"statue_column": [
+1.05,
+3.5,
+1.05
+],
+"statue_columnDamaged": [
+1.05,
+2.45,
+1.05
+],
+"statue_head": [
+2.54,
+3.5,
+1.94
+],
+"statue_obelisk": [
+1.07,
+3.06,
+1.07
+],
+"statue_ring": [
+2.1,
+2.79,
+1.4
+],
+"stump_old": [
+1.25,
+0.93,
+1.3
+],
+"stump_oldTall": [
+1.25,
+2.33,
+1.3
+],
+"stump_round": [
+1.12,
+0.72,
+1.3
+],
+"stump_roundDetailed": [
+1.25,
+0.72,
+1.3
+],
+"stump_square": [
+1.26,
+1.05,
+1.05
+],
+"stump_squareDetailed": [
+1.54,
+0.7,
+1.54
+],
+"stump_squareDetailedWide": [
+2.24,
+0.7,
+2.24
+],
+"tent_detailedClosed": [
+3.06,
+1.96,
+2.23
+],
+"tent_detailedOpen": [
+3.06,
+1.96,
+2.33
+],
+"tent_smallClosed": [
+1.92,
+1.96,
+2.23
+],
+"tent_smallOpen": [
+1.92,
+1.96,
+2.33
+],
+"tree_cone": [
+1.85,
+5.01,
+1.85
+],
+"tree_cone_dark": [
+1.85,
+5.01,
+1.85
+],
+"tree_cone_fall": [
+1.85,
+5.01,
+1.85
+],
+"tree_default": [
+2.64,
+5.98,
+2.29
+],
+"tree_default_dark": [
+2.64,
+5.98,
+2.29
+],
+"tree_default_fall": [
+2.64,
+5.98,
+2.29
+],
+"tree_detailed": [
+2.96,
+4.66,
+2.67
+],
+"tree_detailed_dark": [
+2.96,
+4.66,
+2.67
+],
+"tree_detailed_fall": [
+2.96,
+4.66,
+2.67
+],
+"tree_fat": [
+2.64,
+4.03,
+2.29
+],
+"tree_fat_fall": [
+2.64,
+4.03,
+2.29
+],
+"tree_oak": [
+2.24,
+4.29,
+2.59
+],
+"tree_oak_dark": [
+2.24,
+4.29,
+2.59
+],
+"tree_oak_fall": [
+2.24,
+4.29,
+2.59
+],
+"tree_palm": [
+3.27,
+5.3,
+3.54
+],
+"tree_palmBend": [
+3.27,
+4.83,
+3.54
+],
+"tree_palmDetailedShort": [
+3.62,
+3.93,
+3.62
+],
+"tree_palmDetailedTall": [
+3.62,
+4.98,
+3.62
+],
+"tree_palmShort": [
+3.62,
+3.7,
+3.62
+],
+"tree_palmTall": [
+3.62,
+4.74,
+3.62
+],
+"tree_pineDefaultA": [
+1.86,
+5.41,
+1.86
+],
+"tree_pineDefaultB": [
+1.86,
+5.41,
+1.86
+],
+"tree_pineGroundA": [
+1.68,
+3.2,
+1.94
+],
+"tree_pineGroundB": [
+1.68,
+3.65,
+1.94
+],
+"tree_pineRoundA": [
+2.16,
+4.78,
+2.49
+],
+"tree_pineRoundB": [
+1.86,
+4.19,
+2.15
+],
+"tree_pineRoundC": [
+1.68,
+4.38,
+1.94
+],
+"tree_pineRoundD": [
+1.68,
+3.79,
+1.94
+],
+"tree_pineRoundE": [
+1.86,
+4.39,
+1.86
+],
+"tree_pineRoundF": [
+1.86,
+4.39,
+1.86
+],
+"tree_pineTallA": [
+1.35,
+5.35,
+1.37
+],
+"tree_pineTallB": [
+1.35,
+6.77,
+1.37
+],
+"tree_pineTallC": [
+1.68,
+5.85,
+1.94
+],
+"tree_pineTallD": [
+1.68,
+7.26,
+1.94
+],
+"tree_plateau": [
+2.14,
+4.37,
+2.29
+],
+"tree_plateau_dark": [
+2.14,
+4.37,
+2.29
+],
+"tree_plateau_fall": [
+2.14,
+4.37,
+2.29
+],
+"tree_simple": [
+1.24,
+5.32,
+1.43
+],
+"tree_simple_dark": [
+1.24,
+5.32,
+1.43
+],
+"tree_simple_fall": [
+1.24,
+5.32,
+1.43
+],
+"tree_small": [
+1.24,
+3.89,
+1.43
+],
+"tree_small_dark": [
+1.24,
+3.89,
+1.43
+],
+"tree_small_fall": [
+1.24,
+3.89,
+1.43
+],
+"tree_tall": [
+1.4,
+5.91,
+1.61
+],
+"tree_tall_dark": [
+1.4,
+5.91,
+1.61
+],
+"tree_tall_fall": [
+1.4,
+5.91,
+1.61
+],
+"tree_thin": [
+2.38,
+5.22,
+2.16
+],
+"tree_thin_dark": [
+2.38,
+5.22,
+2.16
+],
+"tree_thin_fall": [
+2.38,
+5.22,
+2.16
+]
+}
+}

@@ -1,0 +1,28 @@
+{
+ "v": 1,
+ "kind": "prefab",
+ "title": "Мой префаб",
+ "w": 1,
+ "d": 1,
+ "on": false,
+ "types": [],
+ "items": [
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -0.2,
+   "z": 0,
+   "r": 0,
+   "seed": 58228107
+  },
+  {
+   "k": "prop",
+   "id": "cyber_pillar",
+   "x": -0.2,
+   "z": 0,
+   "r": 0,
+   "seed": 526414304,
+   "y": 3
+  }
+ ]
+}
