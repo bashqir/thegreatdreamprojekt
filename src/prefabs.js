@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mat } from './ps1.js';
 import { PROPS } from './props.js';
+import { picOf } from './atlas.js';
 
 const PI = Math.PI, HP = PI / 2;
 // у каждого слоя пола своя высота — иначе мерцает
@@ -114,18 +115,19 @@ function wallRun(F, along, at, a, b, ops, y0, h, T, tex, col) {
 function openingTrim(F, along, at, op, y0, T, out, trimTex) {
   const P = (u, y, n) => (along === 'x' ? [u, y, at + n] : [at + n, y, u]);
   const B3 = (u, y, n, w, h, d) => { const [x, yy, z] = P(u, y, n); if (along === 'x') F.box(x, yy, z, w, h, d, trimTex, 0xffffff, { noNav: true, noCol: true }); else F.box(x, yy, z, d, h, w, trimTex, 0xffffff, { noNav: true, noCol: true }); };
-  const tw = 0.08, td = T + 0.06;
-  for (const k of [-1, 1]) B3(op.at + k * (op.w / 2 + tw / 2), y0 + (op.bottom + op.top) / 2, 0, tw, op.top - op.bottom + tw, td);
-  B3(op.at, y0 + op.top + tw / 2, 0, op.w + tw * 2, tw, td);
+  // ti — наличник заходит в проём и закрывает торцы стены: в одной плоскости с ними он мерцал (дрожание вершин PS1)
+  const tw = 0.08, td = T + 0.06, ti = 0.025;
+  for (const k of [-1, 1]) B3(op.at + k * (op.w / 2 + tw / 2 - ti), y0 + (op.bottom + op.top) / 2, 0, tw, op.top - op.bottom + tw, td);
+  B3(op.at, y0 + op.top + tw / 2 - ti, 0, op.w + tw * 2, tw, td);
   if (op.kind === 'win') {
-    B3(op.at, y0 + op.bottom - tw / 2, out * 0.06, op.w + tw * 2, tw, td + 0.08);   // подоконник
+    B3(op.at, y0 + op.bottom - tw / 2 + ti, out * 0.06, op.w + tw * 2, tw, td + 0.08);   // подоконник
     B3(op.at, y0 + (op.bottom + op.top) / 2, 0, 0.04, op.top - op.bottom, 0.05);    // переплёт
     B3(op.at, y0 + (op.bottom + op.top) / 2, 0, op.w, 0.04, 0.05);
     for (const n of [-1, 1]) {   // стекло с обеих сторон
       const g = new THREE.PlaneGeometry(op.w, op.top - op.bottom);
       const [x, y, z] = P(op.at, y0 + (op.bottom + op.top) / 2, n * 0.012);
       if (along === 'x') g.rotateY(n > 0 ? 0 : PI); else g.rotateY(n > 0 ? HP : -HP);
-      g.translate(x, y, z); F.geo(g, mat(null, 0x1c2630, { basic: true }));
+      g.translate(x, y, z); F.geo(g, mat(op.jp?'shoji':null, op.jp?0xffe6bc:0x1c2630, { basic: true }));
     }
   } else if (op.leaf !== false) {
     // дверь распахнута внутрь на 100°
@@ -147,7 +149,7 @@ export function house(B, x, z, rot, S) {
   const inner = { x0: -w / 2 + T, x1: w / 2 - T, z0: -d / 2 + T, z1: d / 2 - T };
   const ops = { 0: [], 1: [], 2: [], 3: [] };
   for (const dr of [].concat(S.door || { side: 2, at: 0 })) ops[dr.side].push({ kind: 'door', at: dr.at ?? 0, w: dr.w ?? 1.15, bottom: 0, top: dr.h ?? 2.1, leaf: dr.leaf });
-  for (const wn of S.windows || []) ops[wn.side].push({ kind: 'win', at: wn.at ?? 0, w: wn.w ?? 0.9, bottom: wn.sill ?? 0.95, top: (wn.sill ?? 0.95) + (wn.h ?? 0.85) });
+  for (const wn of S.windows || []) ops[wn.side].push({ kind: 'win', jp:S.jp, at: wn.at ?? 0, w: wn.w ?? 0.9, bottom: wn.sill ?? 0.95, top: (wn.sill ?? 0.95) + (wn.h ?? 0.85) });
   // фундамент и пол
   F.box(0, base / 2, 0, w + 0.14, base, d + 0.14, S.baseTex || 'rock', 0x8a8478, { noNav: true });
   F.geo(quad(w - 0.1, d - 0.1, base + 0.006, 1.2), mat(S.floorTex || 'wood', 0xffffff, { side: 'double' }));
@@ -198,6 +200,38 @@ export function house(B, x, z, rot, S) {
   const sl = (span / 2 + over) / Math.cos(a);
   const parts = [];
   const rtex = R.tex || 'wood_dark', rcol = R.col ?? 0x8a7a6a;
+  if(S.jp){
+    // Ёсэмунэ. Четыре ската, пологий край свеса, накладные коньки.
+    const X=w/2+over,Z=d/2+over,r=Math.max(.56,X-Z+.72), y=base+h+.14;
+    const ring=(x,z,h)=>[[-x,h,-z],[x,h,-z],[x,h,z],[-x,h,z]];
+    const bottom=ring(X,Z,y),turn=ring(X-.48,Z-.48,y+.11),top=ring(r,0,ridgeY);
+    const pos=[],uv=[];
+    function face(a,b,c,axis){
+      for(const q of [a,b,c]){pos.push(...q);uv.push(q[axis]/1.8,q[1]/.87);}
+    }
+    function cap(a,b){
+      const A=new THREE.Vector3(...a),D=new THREE.Vector3(...b).sub(A);
+      const g=new THREE.BoxGeometry(.145,.16,D.length()+.16);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),D.clone().normalize()));
+      const mid=A.addScaledVector(D,.5);g.translate(mid.x,mid.y+.055,mid.z);
+      parts.push({g:F.tr(g),tex:'rock',col:0x586371});
+    }
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4,axis=i%2?2:0;
+      for(const [lo,hi] of [[bottom,turn],[turn,top]]){
+        face(lo[i],hi[i],lo[j],axis);
+        if(hi!==top||i%2===0)face(lo[j],hi[i],hi[j],axis);
+        cap(lo[i],hi[i]);
+      }
+    }
+    cap(top[0],top[1]);
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+    parts.push({g:F.tr(g),tex:rtex,col:rcol});
+    const eave=new THREE.BoxGeometry(2*X,.15,2*Z);eave.translate(0,y-.08,0);
+    parts.push({g:F.tr(eave),tex:'wood_dark',col:0x8f8476});
+  }else{
   for (const k of [-1, 1]) {
     const g = alongX ? new THREE.BoxGeometry(len, 0.12, sl) : new THREE.BoxGeometry(sl, 0.12, len);
     if (alongX) { g.rotateX(k * a); g.translate(0, ridgeY - Math.sin(a) * sl / 2, k * Math.cos(a) * sl / 2); }
@@ -213,6 +247,7 @@ export function house(B, x, z, rot, S) {
     parts.push({ g: F.tr(g), tex, col });
   }
   { const g = alongX ? new THREE.BoxGeometry(len, 0.16, 0.16) : new THREE.BoxGeometry(0.16, 0.16, len); g.translate(0, ridgeY + 0.02, 0); parts.push({ g: F.tr(g), tex: 'wood_dark', col: 0x6a5a4a }); }
+  }
   const [rw, rd] = F.dims(w + 0.2, d + 0.2);
   (B.roofGeos ||= []).push({ x, z, w: rw, d: rd, parts });
   // внутреннее пространство — не для случайного реквизита
@@ -226,131 +261,73 @@ export function house(B, x, z, rot, S) {
 // ---------------------------------------------------------------- интерьеры
 // дверь у всех типов по умолчанию на юге (локальный +z), окна — по замыслу
 const bulb = (I, lx, lz, h, col = 0xffc070, i = 1.3) => { I.put('hanging_bulb', lx, lz, 0, { y: h - 0.62 }); I.light(lx, lz, { y: h - 0.35, col, i, d: 7 }); };
-export const HOUSES = {
-  // изба: печь у входа, по диагонали — красный угол со столом и лавками, кровать у стены, сундук
-  izba: (B) => ({
-    w: 5.6, d: 4.6, tex: 'logs', floorTex: 'wood', door: { side: 2, at: 1.4, w: 1.1 },
-    windows: [{ side: 0, at: 1.3 }, { side: 3, at: -0.9 }, { side: 1, at: 0.5 }, { side: 2, at: -0.4 }],
-    roof: { tex: 'wood_dark', pitch: 0.75 },
-    furnish(I, { inner: n, h }) {
-      I.put('pech', n.x0 + 0.7, n.z1 - 0.7, 0);
-      I.put('bucket', -1.0, n.z1 - 0.25, 0); I.put('woodpile', -1.1, n.z1 - 1.2, 90, { s: 0.45 });
-      I.put('table', 1.35, -1.25, 0);
-      I.put('bench', 1.0, n.z0 + 0.22, 0); I.put('bench', 1.8, n.z0 + 0.22, 0);
-      I.put('bench', n.x1 - 0.22, -0.5, -90);
-      I.put('icon_corner', n.x1 - 0.18, n.z0 + 0.12, -45, { y: 1.45, free: true });
-      I.put('bed', n.x0 + 0.57, -0.9, 0);
-      I.put('crate_small', n.x0 + 0.3, 0.45, 0);
-      I.put('dresser', -0.5, n.z0 + 0.28, 0);
-      I.put('rug', 0.1, 0.55, 0);
-      bulb(I, 1.35, -1.25, h);
-    },
-  }),
-  // избушка поменьше: печь, стол с лавкой у окна, кровать вдоль стены
-  hut: (B) => ({
-    w: 4.6, d: 3.8, tex: 'logs', door: { side: 2, at: 1.1, w: 1.05 }, windows: [{ side: 0, at: 1.1 }, { side: 3, at: 0.4 }],
-    roof: { tex: 'wood_dark', pitch: 0.8 },
-    furnish(I, { inner: n, h }) {
-      I.put('pech', -1.4, -1.0, 0); I.put('bucket', -0.5, n.z0 + 0.2, 0);
-      I.put('table', 1.1, -0.85, 0); I.put('bench', 1.1, n.z0 + 0.22, 0);
-      I.put('icon_corner', n.x1 - 0.18, n.z0 + 0.12, -45, { y: 1.45, free: true });
-      I.put('bed', -0.95, n.z1 - 0.57, 90);
-      bulb(I, 1.1, -0.85, h);
-    },
-  }),
-  // дача: кухня-гостиная, спальня за перегородкой, веранда со столом
-  dacha: (B) => ({
-    w: 8, d: 6, tex: B.pick(['wood', 'plaster']), col: 0xe0d8c8, inTex: 'wallpaper_beige', floorTex: 'parquet', ceilTex: 'plaster',
-    door: { side: 2, at: -1.6 }, porch: { side: 2, depth: 2.2 },
-    windows: [{ side: 0, at: -2.4, sill: 1.1, h: 0.7 }, { side: 2, at: -3.1 }, { side: 2, at: 2.6 }, { side: 1, at: -0.4 }, { side: 3, at: -0.5 }],
-    parts: [{ along: 'z', at: 0.8, a: -2.8, b: 2.8, door: { at: -1.8 } }],
-    roof: { tex: 'rust', pitch: 0.6, col: 0x9a6a5a },
-    furnish(I, { inner: n, h, d }) {
-      I.put('kcab', -3.3, n.z0 + 0.45, 0); I.put('ksink', -2.46, n.z0 + 0.45, 0); I.put('stove_old', -1.72, n.z0 + 0.32, 0); I.put('fridge_small', -0.95, n.z0 + 0.3, 0);
-      I.put('table', -2.4, -0.3, 0); I.put('chair', -2.9, 0.38, 180); I.put('chair', -1.9, 0.38, 180); I.put('chair', -2.4, -0.98, 0);
-      I.put('sofa', n.x0 + 0.42, 1.55, 90);
-      I.put('tv_cabinet', 0.44, 1.3, -90); I.put('tv_old', 0.44, 1.3, -90, { y: 0.59 });
-      I.put('rug', -1.6, 1.5, 0);
-      I.put('bed', 2.6, n.z0 + 1.09, 0); I.put('nightstand', 3.5, n.z0 + 0.23, 0);
-      I.put('wardrobe', n.x1 - 0.32, 1.2, -90); I.put('dresser', 2.0, n.z1 - 0.27, 180);
-      bulb(I, -2.4, -0.3, h, 0xffe0b0); bulb(I, 2.4, 0.4, h, 0xffd8a0, 1.0);
-      // веранда
-      I.put('table', 2.2, d / 2 + 1.1, 0, { y: 0 }); I.put('chair', 1.05, d / 2 + 1.1, 90); I.put('chair', 3.35, d / 2 + 1.1, -90);
-    },
-  }),
-  // баня: парилка с печкой и полками, предбанник с лавкой
-  banya: (B) => ({
-    w: 4.4, d: 3.8, tex: 'logs', door: { side: 2, at: -1.1, w: 1.0 }, windows: [{ side: 1, at: -0.8, w: 0.5, h: 0.4, sill: 1.3 }],
-    parts: [{ along: 'x', at: 0.6, a: -2.0, b: 2.0, door: { at: 1.1, w: 0.85 } }],
-    roof: { tex: 'wood_dark', pitch: 0.7 },
-    furnish(I, { inner: n, h }) {
-      I.put('stove_old', n.x0 + 0.34, n.z0 + 0.34, 0); I.put('rock', n.x0 + 0.34, n.z0 + 0.34, 0, { y: 0.85, s: 0.35 });
-      I.box(0.9, 0.22, n.z0 + 0.3, 2.0, 0.44, 0.6, 'wood', 0xc8a070, { noNav: true });
-      I.box(1.1, 0.62, n.z0 + 0.2, 1.6, 0.08, 0.4, 'wood', 0xc8a070, { noNav: true, noCol: true });
-      I.put('bucket', -0.6, -0.3, 0);
-      I.put('bench', n.x0 + 0.22, 1.3, 90); I.put('bucket', 0.6, n.z1 - 0.2, 0); I.put('crate_small', n.x1 - 0.3, n.z1 - 0.3, 0);
-      bulb(I, 0.2, -0.6, h, 0xffa050, 1.0);
-    },
-  }),
-  // сарай: сено, дрова, инструмент; широкая дверь, без окон
-  saray: (B) => ({
-    w: 4.6, d: 3.6, h: 2.5, tex: 'wood_dark', floorTex: 'dirt', ceilTex: 'wood_dark', door: { side: 2, at: 0, w: 1.8, leaf: false },
-    roof: { tex: 'corrugated', pitch: 0.55, col: 0x8a8a80 },
-    furnish(I, { inner: n }) {
-      I.put('haystack', n.x0 + 0.82, n.z0 + 0.82, 0, { s: 0.95 });
-      I.put('woodpile', n.x1 - 0.48, -0.4, -90);
-      I.put('barrel', n.x1 - 0.35, n.z1 - 0.4, 0); I.put('gas_can', n.x1 - 0.85, n.z1 - 0.2, 0);
-      I.put('crate', -0.2, n.z0 + 0.42, 0); I.put('crate_small', -0.2, n.z0 + 0.42, 0, { y: 0.8 }); I.put('bucket', 0.6, n.z0 + 0.2, 0);
-    },
-  }),
-  // охотничий домик: нары, стол, печка, ружейная стойка, ящики с припасом
-  hunter: (B) => ({
-    w: 6, d: 5, tex: 'logs', door: { side: 2, at: -1.8 }, porch: { side: 2, depth: 1.4, w: 3, at: -1.8 },
-    windows: [{ side: 0, at: 0.8 }, { side: 1, at: -0.6 }, { side: 3, at: 0.6 }],
-    roof: { tex: 'wood_dark', pitch: 0.7 },
-    furnish(I, { inner: n, h }) {
-      I.put('bed', n.x0 + 0.57, -1.0, 0); I.put('crate_small', n.x0 + 0.3, 0.45, 0);
-      I.put('table', 1.0, -0.3, 0); I.put('chair', 0.5, 0.35, 180); I.put('chair', 1.5, 0.35, 180);
-      I.put('stove_old', n.x1 - 0.34, n.z0 + 0.34, 0);
-      I.put('gas_mask_rack', -0.6, n.z0 + 0.12, 0, { y: 1.0 });
-      I.put('mil_crate', n.x1 - 0.3, 1.2, -90); I.put('ammo_box', n.x1 - 0.25, 1.2, -90, { y: 0.5 });
-      I.put('rug', -0.6, 0.6, 90);
-      bulb(I, 1.0, -0.3, h);
-    },
-  }),
-  // сторожка лесника: стол с рацией у окна, койка, печка, шкафчик
-  forester: (B) => ({
-    w: 5, d: 4.4, tex: 'wood', col: 0xc8b8a0, door: { side: 2, at: 1.2 }, windows: [{ side: 0, at: -1.2 }, { side: 1, at: -0.4 }],
-    roof: { tex: 'rust', pitch: 0.65, col: 0x8a5a4a },
-    furnish(I, { inner: n, h }) {
-      const desk = I.put('desk', -1.2, n.z0 + 0.4, 0); I.put('chair', -1.2, -0.85, 180);
-      if (desk) { B.on('radio', desk, -0.3, 0); B.on('lamp_table', desk, 0.45, 0); }
-      I.put('bed', 1.21, -0.6, -90);
-      I.put('stove_old', n.x0 + 0.34, n.z1 - 0.34, 0);
-      I.put('locker', n.x0 + 0.27, 0.0, 90);
-      I.put('poster', 0.4, n.z0 + 0.02, 0, { y: 1.3 });
-      bulb(I, -0.4, 0.2, h, 0xfff0d0, 1.1);
-    },
-  }),
-  // домик турбазы: две кровати, тумбочка, столик
-  cabin: (B) => ({
-    w: 4.2, d: 3.8, tex: 'wood', col: 0xd8c8a8, door: { side: 2, at: 1.1 }, porch: { side: 2, depth: 1.2 },
-    windows: [{ side: 0, at: 0 }, { side: 2, at: -0.9 }],
-    roof: { tex: B.pick(['rust', 'wood_dark']), pitch: 0.75, col: 0x9a6a5a },
-    furnish(I, { inner: n, h }) {
-      I.put('bed', n.x0 + 0.57, -0.6, 0); I.put('bed', n.x1 - 0.57, -0.6, 0); I.put('nightstand', 0, n.z0 + 0.22, 0);
-      I.put('side_table', -1.0, n.z1 - 0.23, 180); I.put('chair', -1.0, 0.95, 0);
-      bulb(I, 0, 0, h, 0xfff0d0, 1.0);
-    },
-  }),
-};
+// Стабильные ключи сохраняют расстановку домов на старых картах.
+const trimOnly={noNav:true,noCol:true};
+function toro(F,x,z){
+  for(const [y,w,h] of [[.11,.6,.22],[.47,.22,.52],[.77,.5,.1],[1.16,.65,.12],[1.27,.36,.1],[1.38,.14,.15]])
+    F.box(x,y,z,w,h,w,'rock',0x989d90,trimOnly);
+  F.box(x,.97,z,.34,.3,.34,'shoji',0xffd68c,trimOnly);
+}
+function minka(kind,w,d,at){
+  const store=kind==='saray', bath=kind==='banya', lodge=kind==='hunter'||kind==='forester';
+  const blue=bath?0x365679:store?0x454947:kind==='dacha'?0x904537:0x37484e;
+  const doorW=store?1.8:1.24, side=at<0?1:-1;
+  return {w,d,jp:true,tex:lodge?'wood':'plaster',col:lodge?0xc7ab83:0xfff4dd,
+    floorTex:store?'rock':'wood',base:.24,door:{side:2,at,w:doorW,leaf:false},
+    windows:store?[]:[{side:2,at:side*w*.22,w:w*.34,sill:.46,h:1.54},{side:0,at:0,w:w*.45,sill:.73,h:1.23},{side:1,at:0,w:d*.4},{side:3,at:0,w:d*.4}],
+    porch:store?null:{depth:.91,w:w-.12,roof:false},
+    roof:{tex:'kawara',over:.72,pitch:store?.59:.46,col:0xffffff},
+    furnish(I,{h}){
+      const z=d/2;
+      for(const k of [-1,1]){
+        for(const y of [.27,2.18,h-.04]){
+          I.box(0,y,k*z,w+.12,.105,.09,'wood_dark',0xffffff,trimOnly);
+          I.box(k*w/2,y,0,.09,.105,d,'wood_dark',0xffffff,trimOnly);
+        }
+        for(const j of [-1,1]) I.box(k*w/2,h/2,j*z,.16,h,.16,'wood_dark',0xffffff,trimOnly);
+        I.box(at+k*(doorW/2+.065),1.1,z,.105,2.2,.18,'wood_dark',0xffffff,trimOnly);
+      }
+      if(!store){
+        // Короткий норэн над входом, бумажный фонарь сбоку.
+        for(const k of [-1,1]) I.box(at+k*.32,1.93,z+.13,.6,.43,.035,'linen',blue,trimOnly);
+        const x=at+side*.85;
+        for(const y of [1.32,1.86]) I.box(x,y,z+.23,.24,.065,.24,'wood_dark',0xffffff,trimOnly);
+        I.box(x,1.59,z+.23,.31,.48,.31,'chochin',0xffffff,trimOnly);
+        I.box(x,2.04,z+.23,.025,.32,.025,'wood_dark',0xffffff,trimOnly);
+      }
+      if(store){
+        for(const k of [-1,1]){I.put('crate',k*1.45,-.91);I.put('woodpile',k*1.53,.39,90,{s:.62});}
+      }else if(bath){
+        I.box(.44,.16,-.58,2.2,.32,1.63,'rock',0x827a6a);
+        I.box(.44,.33,-.58,1.92,.025,1.35,'water',0x8ddfdb,trimOnly);
+        I.put('bucket',-1.23,-.76);I.put('bench',.83,1.05);
+      }else{
+        const cx=side*.51;
+        I.box(cx,.012,0,w-1.7,.024,d-.93,'tatami',0xffffff,trimOnly);
+        I.box(cx,.19,0,1.28,.35,.76,'wood_dark',0xb3947b,{noNav:true});
+        for(const k of [-1,1])I.box(cx,.071,k*.75,.58,.11,.52,'linen',blue,trimOnly);
+        I.put('dresser',side*(w/2-.84),-z+.52,0,{s:.76});
+        if(lodge)I.put('crate_small',-side*(w/2-.66),-z+.61);
+        else {
+          I.box(-side*(w/2-.82),.092,-z+1.31,.91,.16,1.85,'linen',0xeee2ca,trimOnly);
+          I.box(-side*(w/2-.82),.21,-z+.63,.65,.11,.32,'linen',0xd1c2a8,trimOnly);
+        }
+      }
+      bulb(I,0,0,h,0xffcd86,1.15);
+    }
+  };
+}
+export const HOUSES=Object.fromEntries(Object.entries({
+  izba:[5.6,4.6,1.4],hut:[4.6,3.8,1.1],dacha:[8,6,-1.6],banya:[4.4,3.8,-1.1],
+  saray:[4.6,3.6,0],hunter:[6,5,-1.8],forester:[5,4.4,1.2],cabin:[4.2,3.8,1.1]
+}).map(([key,args])=>[key,()=>minka(key,...args)]));
 export function buildHouse(B, type, x, z, rot, extra = {}) {
   const S = { ...HOUSES[type](B), ...extra };
   return house(B, x, z, rot, S);
 }
 
 // ---------------------------------------------------------------- деревенский участок
-// забор с калиткой, дом дверью к калитке, огород, сарай/баня, колодец или дрова, лавка
+// Бамбуковая ограда, ворота, минка, сад, купальня или склад.
 export function plot(B, x, z, rot, pw, pd, o = {}) {
   const F = frame(B, x, z, rot);
   const gate = 2;   // локальный юг смотрит на дорогу
@@ -362,7 +339,7 @@ export function plot(B, x, z, rot, pw, pd, o = {}) {
       const t = -L / 2 + (i + 0.5) * L / n;
       if (s === gate && Math.abs(t - (o.gateAt ?? 0)) < 1.6) continue;
       if (B.chance(0.06)) continue;
-      F.put('fence', r ? cx : cx + t, r ? cz + t : cz, r, { pad: 0 });
+      F.put('takegaki', r ? cx : cx + t, r ? cz + t : cz, r, { pad: 0 });
     }
   });
   // дом в глубине участка, дверью к калитке
@@ -376,19 +353,27 @@ export function plot(B, x, z, rot, pw, pd, o = {}) {
   const door = [].concat(S.door)[0];
   const dz0 = hz + S.d / 2 + (S.porch ? S.porch.depth : 0) + 0.5;
   F.patch((hx + door.at + (o.gateAt ?? 0)) / 2, (dz0 + pd / 2) / 2, 1.2, pd / 2 - dz0 + 0.4, 'dirt', LAYER.path);
-  // огород — грядки ровными рядами на свободной половине
-  const gx = hx < 0 ? pw / 4 : -pw / 4, gz = pd / 4;
-  for (let i = -1; i <= 1; i++) F.patch(gx + i * 1.3, gz, 0.8, pd * 0.3, 'dirt', LAYER.rut);
-  F.reserve(gx, gz, 3.8, pd * 0.32);
-  if (B.chance(0.6)) F.put('scarecrow', gx, gz - pd * 0.05, 0);
+  // Сад с каменным фонарём и дорожкой из плит.
+  const gx=hx<0?pw/4:-pw/4,gz=pd*.24;
+  F.patch(gx,gz,3.8,3.3,'sand',LAYER.rut);
+  F.put('tree_momiji',gx,gz-.68,0,{s:.72});
+  F.put('rock',gx+.9,gz+.45,0,{s:.58});
+  F.put('azalea',gx-.87,gz-.35,0,{s:.82});
+  toro(F,gx-.85,gz+.85);
+  for(let i=0;i<5;i++){
+    const u=i/4;
+    F.box((hx+door.at)*(1-u)+(o.gateAt??0)*u,.026,dz0+(pd/2-dz0)*u,.76,.048,.43,'rock',0xc7c8bc,trimOnly);
+  }
+  for(const k of [-1,1])F.box((o.gateAt??0)+k*1.38,1.17,pd/2,.15,2.34,.15,'wood_dark',0xffffff,trimOnly);
+  F.box(o.gateAt??0,2.35,pd/2,3.3,.19,.68,'kawara',0xffffff,trimOnly);
   // хозпостройка в дальнем углу на свободной стороне
   const sideType = B.pick(['saray', 'banya', 'saray']);
   const SS = HOUSES[sideType](B);
   const sx = hx < 0 ? pw / 2 - SS.w / 2 - 0.8 : -pw / 2 + SS.w / 2 + 0.8, sz = -pd / 2 + SS.d / 2 + 0.8;
   if (Math.abs(sx - hx) > (S.w + SS.w) / 2 + 0.8) { const [qx, qz] = F.pt(sx, sz); house(B, qx, qz, F.rot, SS); }
-  // колодец или дрова у дома, лавка у крыльца
+  // Куст у дома, лавка у веранды
   const ex = hx + (hx < 0 ? S.w / 2 + 1.4 : -S.w / 2 - 1.4);
-  F.put(B.pick(['well', 'woodpile']), snap(ex), snap(hz + 0.5), 0);
+  F.put('azalea', snap(ex), snap(hz + 0.5), 0);
   F.put('bench', snap(hx - door.at * 0 + (door.at > 0 ? -1.6 : 1.6)), snap(dz0 + 0.3), 180);
   if (B.chance(0.7)) F.npc(hx, dz0 + 1.6, 180, B.chance(0.4) ? 'Talk' : 'Idle');
   return { F, house: { x: wx, z: wz } };
@@ -397,7 +382,7 @@ export function plot(B, x, z, rot, pw, pd, o = {}) {
 // ---------------------------------------------------------------- природа кластерами
 // группы деревьев по 3–7 с шагом 1,6–2,5 м; кусты и пни у подножия; между — поляны
 export function forestClusters(B, o = {}) {
-  const ids = o.trees || ['tree_pine', 'tree_pine', 'tree_birch', 'tree_pine'];
+  const ids = o.trees || (B.zoneId === 'forest' ? ['tree_pine','tree_sugi','tree_sugi','tree_matsu','tree_momiji','tree_dead','tree_birch'] : ['tree_pine','tree_pine','tree_birch','tree_pine']);
   const n = o.clusters ?? Math.round(B.w * B.d / 90);
   const placed = [];
   for (let c = 0, tries = 0; c < n && tries < n * 20; tries++) {
@@ -412,8 +397,9 @@ export function forestClusters(B, o = {}) {
       const id = B.chance(0.75) ? main : B.pick(ids);
       if (B.put(id, x, z, B.R(0, 6.28), { pad: 0.4, nature: true })) placed.push([x, z]);
     }
-    for (let i = 0; i < B.Ri(1, 4); i++) { const a = B.R(0, PI * 2), r = B.R(1, 3.2); B.put(B.pick(o.under || ['bush', 'bush', 'stump', 'rock']), cx + Math.cos(a) * r, cz + Math.sin(a) * r, B.R(0, 6.28), { pad: 0.2, nature: true }); }
+    for (let i = 0; i < B.Ri(1, 4); i++) { const a = B.R(0, PI * 2), r = B.R(1, 3.2); B.put(B.pick(o.under || (B.zoneId==='forest'?['fern','fern','azalea','bush','outcrop','rock']:['bush','bush','stump','rock'])), cx + Math.cos(a) * r, cz + Math.sin(a) * r, B.R(0, 6.28), { pad: 0.2, nature: true }); }
   }
+  if(B.zoneId==='forest')for(let i=0;i<n*3;i++)B.put(B.pick(['outcrop','fern','azalea']),B.R(-B.hw+2,B.hw-2),B.R(-B.hd+2,B.hd-2),B.R(0,6.28),{nature:true,pad:.2});
   return placed;
 }
 
@@ -504,6 +490,27 @@ export function chairsAround(B, table, id = 'chair', n = 4) {
   const pts = [[-d.w * 0.25, d.d / 2 + 0.33, PI], [d.w * 0.25, d.d / 2 + 0.33, PI], [-d.w * 0.25, -d.d / 2 - 0.33, 0], [d.w * 0.25, -d.d / 2 - 0.33, 0]].slice(0, n);
   for (const [lx, lz, r] of pts) {
     const x = table.x + lx * c + lz * s, z = table.z - lx * s + lz * c;
-    if (fits(B, null, x, z, 0.42, 0.42, { h: 0.9 })) B.put(id, x, z, table.rot + r, { force: true, pf: true });
+    const back = ['chair','chair_cushion','office_chair'].includes(id) ? PI : 0;
+    if (fits(B, null, x, z, 0.42, 0.42, { h: 0.9 })) B.put(id, x, z, table.rot + r + back, { force: true, pf: true });
+  }
+}
+
+// стойка с бухлом (автор 2026-12-02): пустой стеллаж bar_shelf, на полках — отдельные бутылки и банки, у каждой своя этикетка.
+// В редакторе «Разобрать на части» — каждую можно сдвинуть, убрать или сменить ей картинку. mix — что на полках,
+// fill — доля занятых мест, neon — цвет подсветки полок
+const RACK = { mix: ['beer_can', 'liquor', 'liquor', 'liquor'], liquor: ['liquor', 'liquor', 'liquor', 'liquor'], beer: ['beer_can', 'beer_can', 'beer_can', 'beer_can'], soda: ['can', 'can', 'can', 'can'] };
+const RACK_SET = { liquor: 'liquor', beer_can: 'beer', can: 'can' };
+export function barRack(B, x, z, rot = 0, o = {}) {
+  const F = frame(B, x, z, rot), rows = RACK[o.mix] || RACK.mix, fill = o.fill ?? 0.85;
+  F.put('bar_shelf', 0, 0, 0, { neon: o.neon || B.pick(['pink', 'cyan', 'violet']) });
+  for (let i = 0; i < 4; i++) {
+    const y = 0.1 + i * 0.5 + 0.018;
+    for (let lx = -0.76; ;) {
+      // на полке спиртного попадается и банка
+      const id = rows[i] === 'liquor' && B.chance(0.15) ? 'beer_can' : rows[i], s = id === 'liquor' ? 0.7 : 0.9, w = PROPS[id].w * s;
+      if (lx + w > 0.78) break;
+      if (B.chance(fill)) F.put(id, lx + w / 2, B.R(-0.04, 0.04), 0, { on: true, y, s, pic: picOf({}, RACK_SET[id], () => B.R(0, 0.9999)) });
+      lx += w + 0.025;
+    }
   }
 }

@@ -1,6 +1,8 @@
 // Боссы: по одному на зону + финальный боевой модуль ДРЁМЫ (id 'architect' — исторический). Собраны из «приёмов» с телеграфом.
 import * as THREE from 'three';
 import { W, emit } from './state.js';
+import { gibEnemy } from './gibs.js';
+import { Guardian, GUARD_MOVES } from './guardian.js';
 import { Rig } from './character.js';
 import { ASSETS } from './assets.js';
 import { spawnProjectile, explode, hitscan } from './combat.js';
@@ -20,10 +22,13 @@ export const BOSSES = {
   necro: { nm: 'Некромант-диспетчер', hp: 1000, model: 'Relay', scale: 1.9, spd: 2.6, moves: ['raise', 'orbs', 'teleport', 'ring'], col: 0x8a6ac8 },
   overseer: { nm: 'Смотрящий', hp: 950, model: 'eye', size: 2.4, spd: 3, fly: true, moves: ['beam', 'fan', 'teleport', 'summonDrones', 'ring'], col: 0x7a5cc4 },
   artil: { nm: 'Артиллерист', hp: 1000, model: 'Hush', scale: 2.0, spd: 2.2, moves: ['mortar', 'snipe', 'mortar', 'fan'], col: 0x5a7a4a },
-  plague: { nm: 'Чумная Матерь', hp: 1050, model: 'Splice', scale: 2.4, spd: 2.8, moves: ['acid', 'summonCrawlers', 'spit', 'lunge'], aura: { r: 2.4, dps: 6 }, col: 0x7fae44 },
+  guardian: { nm: 'Гвардеец', hp: 1000, model: 'guardian', size: 2.62, spd: 4.0, moves: Object.keys(GUARD_MOVES), col: 0xff7554 },
   exec: { nm: 'Палач', hp: 980, model: 'Siren', scale: 1.85, spd: 5.5, moves: ['dash', 'combo', 'dash', 'ring'], col: 0xb04a2a },
   butcher: { nm: 'Мясник', hp: 1000, model: 'Warden', scale: 2.0, spd: 3.0, moves: ['hook', 'flame', 'summonHounds', 'stomp'], col: 0xa23a4a },
   foursome: { nm: 'Четверо', hp: 380, model: 'group', spd: 3.4, moves: ['quartet'], col: 0x4a7aa0 },
+  // мини-босс точки высадки «Клуб» (nav.js trial): Свободный, бой не насмерть — на 10% здоровья сдаётся (yieldAt, автор
+  // 2026-12-02). mute — без реплик злодея в приёмах и фазах. Имя и модель — черновик: кто это, решает автор
+  club_free: { nm: 'Свободный', hp: 520, model: 'Echo', scale: 1.3, spd: 5.2, moves: ['dash', 'combo', 'dash', 'ring'], mini: true, yieldAt: 0.1, mute: true, col: 0x5affd0 },
   architect: { nm: 'Боевой модуль ДРЁМЫ', hp: 2600, model: 'architect', size: 3.2, spd: 2.6, fly: true, moves: ['walls', 'ring', 'fan', 'teleport', 'stomp', 'beam', 'summonGuards'], phases: 3, final: true, col: 0xd0a02e },
 };
 
@@ -38,7 +43,9 @@ export function hazardCircle(pos, r, delay, onFire, col = 0xff3020) {
 export function shockwave(center, speed, maxR, dmg, col = 0xffb040) {
   const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
   m.rotation.x = -Math.PI / 2; m.position.set(center.x, 0.15, center.z); W.scene.add(m);
-  audio.syn('boom', { pos: center, vol: 0.8 }); W.shake = 0.35;
+  audio.syn('boom', { pos: center, vol: 0.8 });
+  if (audio.buffers.stand03) audio.impactBass(center, dmg, true);
+  W.shake = 0.35;
   W.hazards.push({ r: 0.5, hit: false, update(dt) { this.r += speed * dt; m.scale.setScalar(this.r); m.material.opacity = 0.9 * (1 - this.r / maxR); const p = W.player; if (p && !this.hit && !p.rolling) { const d = Math.hypot(p.pos.x - center.x, p.pos.z - center.z); if (Math.abs(d - this.r) < 0.45) { this.hit = true; p.damage(dmg, { dir: new THREE.Vector3(p.pos.x - center.x, 0, p.pos.z - center.z).normalize(), push: 9, kind: 'blast' }); } } if (this.r >= maxR) this.done = true; }, dispose() { W.scene.remove(m); } });
 }
 let acidFrame = -1;
@@ -89,6 +96,7 @@ function proceduralBoss(kind, col) {
 
 export class Boss {
   constructor(id, pos, o = {}) {
+    if (id==='plague') id='guardian';  // старые этажи
     const d = this.def = BOSSES[id]; this.id = id;
     const z = W.run ? W.run.zoneIdx : 1;
     this.dmgMul = 1 + 0.2 * (z - 1); this.maxHp = this.hp = d.hp * (1 + 0.15 * (z - 1)) * (o.hpMul || 1);
@@ -97,58 +105,108 @@ export class Boss {
     this.group.add(blobShadow(d.size ? d.size * .5 : (d.scale || 1) * .5));
     this.isBoss = true; this.aware = true; this.seesPlayer = true; this.def.role = 'boss';
     this.moveT = 2.5; this.queue = []; this.phase = 1; this.flash = 0; this.stun = 0;
-    if (ASSETS.enemies[d.model]) {
+    if (id==='guardian' && ASSETS.guardian) {
+      this.height=d.size; this.radius=.49;
+      this.guardian=new Guardian(this,ASSETS.guardian);
+    } else if (ASSETS.enemies[d.model]) {
       this.rig = new Rig(ASSETS.enemies[d.model], { ownMaterials: true }); this.rig.root.scale.setScalar(d.scale); this.group.add(this.rig.root);
       this.height = 1.55 * d.scale; this.radius = 0.35 * d.scale;
     } else if (d.model !== 'group') {
-      this.model = proceduralBoss(d.model, d.col); this.group.add(this.model);
+      this.model = proceduralBoss(id==='guardian'?'mech':d.model, d.col); this.group.add(this.model);
       this.height = d.size; this.radius = d.size * 0.28;
       if (d.fly) { this.pos.y = W.room && W.room.indoor ? Math.min(2.2, Math.max(1.2, W.room.H - this.height * 0.55)) : 2.2; }
     }
     if (d.model === 'group') this.initQuartet();
     if (!d.fly && d.model !== 'group') this.ch = W.phys.character(pos.x, 1, pos.z, Math.min(1, this.radius), Math.max(0.3, this.height / 2 - this.radius), GROUPS.char);
+    if (id==='guardian') {
+      if (!this.guardian) this.guardian=new Guardian(this,null);
+      W.phys.placeCharacter(this.ch,pos.x,pos.y+this.height/2+.03,pos.z);
+    }
     this.group.position.copy(this.pos);
     audio.syn('foghorn', { vol: 1 });   // тревога при появлении босса (без голоса)
   }
-  headPos() { return this.pos.clone().add(new THREE.Vector3(0, this.height * 0.9, 0)); }
-  chestPos() { return this.pos.clone().add(new THREE.Vector3(0, this.height * 0.62, 0)); }
+  headPos() {
+    if(this.guardian?.rig) return this.guardian.rig.head.localToWorld(new THREE.Vector3(0,.14,0));
+    return this.pos.clone().add(new THREE.Vector3(0, this.height * 0.9, 0)); }
+  chestPos() {
+    if(this.guardian?.rig) return this.guardian.rig.body.localToWorld(new THREE.Vector3(0,.21,0));
+    return this.pos.clone().add(new THREE.Vector3(0, this.height * 0.62, 0)); }
   forward() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   hitbox() {
     if (this.dead || this.untargetable) return null;
     if (this.def.model === 'group') return null;
     const base = this.pos.clone().setY(this.pos.y + (this.def.fly ? -this.height * .3 : this.radius));
+    if(this.guardian?.jump) base.y+=this.guardian.jump;
     return { head: this.headPos(), headR: this.radius * 0.6, caps: [[base, this.chestPos().add(new THREE.Vector3(0, this.height * .15, 0)), this.radius * 1.15]] };
   }
   damage(dmg, o = {}) {
     if (this.dead) return;
     const bm = (W.player && W.player.stats.bossDmg) || 1;
-    this.hp -= dmg * bm * (this.armorT > 0 ? 0.3 : 1); this.flash = 0.06;
+    if (this.guardian) {
+      if (this.guardian.shield>0) return;
+      if (o.kind==='train') {
+        if (o.speed>=9) dmg=this.hp;
+        else this.guardian.stagger();
+      } else if (o.dir) {
+        const facing=this.yaw+(this.guardian.spin||0);
+        if(o.dir.x*Math.sin(facing)+o.dir.z*Math.cos(facing)>1e-6) dmg*=1.5;
+      }
+    }
+    const dealt=this.guardian && o.kind==='train' ? dmg : dmg * bm * (this.armorT > 0 ? 0.3 : 1);
+    this.hp -= dealt; this.flash = 0.06;
     if (this.invincible) this.hp = Math.max(this.hp, this.maxHp * this.invincible);   // обучение: непобедимый босс
+    if(this.guardian && this.phase===1 && this.hp>0 && this.hp<=this.maxHp*.5){
+      this.phase=2;
+      this.guardian.enrage();
+    }
     emit('enemyHit', this, dmg, o);
     if (o.point && W.fx) W.fx.sparks(o.point, 6, o.dir);
     audio.syn('impact', { pos: o.point || this.chestPos(), mat: 'metal', vol: 0.7 });
     const pct = this.hp / this.maxHp;
     const ph = this.def.phases || 2;
     const want = pct < 0.33 && ph >= 3 ? 3 : pct < 0.5 ? 2 : 1;
-    if (want > this.phase) { this.phase = want; this.onPhase(); }
+    if (!this.guardian && want > this.phase) { this.phase = want; this.onPhase(); }
+    if (this.def.yieldAt && this.hp <= this.maxHp * this.def.yieldAt) { this.giveUp(); return; }
     if (this.hp <= 0) this.die(o);
   }
+  // бой не насмерть: на yieldAt здоровья противник останавливается и больше не цель (dead), но не падает — стоит, смотрит на Санко
+  giveUp() {
+    this.hp = Math.max(1, this.hp); this.dead = true; this.yielded = true; this.act = null; this.actDone = false; this.vel.set(0, 0, 0);
+    W.shake = 0.2; audio.syn('card', { f: 330 });
+    emit('bossYield', this);
+  }
   onPhase() {
-    emit('subtitle', this.def.nm, this.phase === 2 ? 'Достаточно игр.' : 'Я перестрою этот мир без тебя!');
+    if (!this.def.mute) emit('subtitle', this.def.nm, this.phase === 2 ? 'Достаточно игр.' : 'Я перестрою этот мир без тебя!');
     W.shake = 0.5; audio.syn('foghorn', { vol: 1 });
     shockwave(this.pos, 9, 16, 18 * this.dmgMul, this.def.col);
     this.armorT = 1.2; this.moveT = 1.5;
   }
-  die() {
+  die(o = {}) {
+    if(this.dead)return;
     this.dead = true; this.hp = 0;
     if (this.ch) { W.phys.removeCharacter(this.ch); this.ch = null; }
-    for (let i = 0; i < 6; i++) setTimeout(() => explode(this.chestPos().add(new THREE.Vector3(rand(-1.5, 1.5), rand(-1, 1), rand(-1.5, 1.5))), 2, 0, 'world'), i * 180);
+    if(this.guardian){
+      const center=this.chestPos();
+      try { this.gibbed=gibEnemy(this,o); } catch(err){ console.warn('Гвардеец',err); }
+      W.fx?.explosion(center,2);
+      audio.syn('boom',{pos:center,big:true,vol:.95});
+      audio.syn('metal',{pos:center,vol:.8,pitch:.65});
+      W.shake=Math.max(W.shake,.36);
+    } else for (let i = 0; i < 6; i++) setTimeout(() => explode(this.chestPos().add(new THREE.Vector3(rand(-1.5, 1.5), rand(-1, 1), rand(-1.5, 1.5))), 2, 0, 'world'), i * 180);
     if (this.rig) { this.rig.play('DeathBack', { hold: true }); this.rig.dead = true; }
     if (this.quartet) for (const m of this.quartet) if (!m.dead) m.die({});
     emit('bossKilled', this);
   }
   // --- ход
   update(dt) {
+    if (this.yielded) {
+      if (W.player) this.face(W.player.pos, dt, 3);
+      this.vel.set(0, 0, 0); this.group.position.copy(this.pos);
+      if (this.rig) { this.rig.root.rotation.y = this.yaw; this.rig.locomotion(dt, 0, 0, 0, this.rig.actions.Talk ? { pose: 'Talk' } : {}); this.rig.update(dt); }
+      else if (this.model) this.model.rotation.y = this.yaw;
+      return;
+    }
+    if (this.guardian) { this.guardian.update(dt); return; }
     if (this.dead) { if (this.rig) this.rig.update(dt); if (this.model) { this.model.position.y = Math.max(-this.height, this.model.position.y - dt * 0.8); this.model.rotation.z += dt * .2; } return; }
     if (this.quartet) { this.updateQuartet(dt); return; }
     this.flash -= dt; this.armorT -= dt; this.stun -= dt;
@@ -285,7 +343,7 @@ const MOVES = {
   acid(b) { acidPool(b.pos.clone(), 2.6, 4.5, 9 * b.dmgMul); MOVES.lunge(b); },
   lunge(b) { const p = W.player; b.act = makeDash(b, p.pos.clone(), 13, 0.5, 18); },
   dash(b) { const p = W.player; let n = 1 + b.phase; const go = () => { if (b.dead || n-- <= 0) return; b.act = makeDash(b, p.pos.clone().add(p.vel ? p.vel.clone().multiplyScalar(0.3) : new THREE.Vector3()), 16, 0.35, 13, () => setTimeout(go, 250)); }; go(); },
-  combo(b) { const p = W.player; b.act = makeDash(b, p.pos.clone(), 10, 0.3, 12, () => { if (b.dead) return; ringSlash(b, 2.6, 15 * b.dmgMul); }); if (p.hp < p.maxHp * 0.25) emit('subtitle', b.def.nm, 'Казнь.'); },
+  combo(b) { const p = W.player; b.act = makeDash(b, p.pos.clone(), 10, 0.3, 12, () => { if (b.dead) return; ringSlash(b, 2.6, 15 * b.dmgMul); }); if (p.hp < p.maxHp * 0.25 && !b.def.mute) emit('subtitle', b.def.nm, 'Казнь.'); },
   charge(b) { const p = W.player; emit('subtitle', b.def.nm, pick(['Стоять!', 'Ни шагу!'])); b.flash = 0.6; b.act = (dt) => { b.vel.multiplyScalar(0.8); b.face(p.pos, dt, 8); b._w = (b._w || 0) + dt; if (b._w > 0.6) { b._w = 0; b.act = makeDash(b, p.pos.clone(), 14, 1.2, 26, null, true); } }; },
   net(b) { const p = W.player; const pj = spawnProjectile('shock', b.chestPos(), p.chestPos().sub(b.chestPos()).normalize(), { team: 'enemy', dmg: 4, speed: 18, col: 0xd0d0d0 }); pj.net = true; setTimeout(() => { if (W.player && W.player.pos.distanceTo(pj.pos) < 2) W.player.slowT = 2.5; }, 600); emit('subtitle', b.def.nm, 'В сеть её!'); },
   teleport(b) { const at = teleportSpot(); W.fx.emit(b.pos.x, b.pos.y + 1, b.pos.z, 40, { col: b.def.col, speed: 4, life: .6, size: .1, grav: 0 }); audio.syn('veil', { pos: b.pos }); b.pos.set(at.x, b.pos.y, at.z); if (b.ch) b.ch.body.setTranslation({ x: at.x, y: 1.5, z: at.z }, true); W.fx.emit(at.x, b.pos.y + 1, at.z, 40, { col: b.def.col, speed: 4, life: .6, size: .1, grav: 0 }); },

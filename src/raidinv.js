@@ -1,21 +1,32 @@
-// Хабар в рейде: контейнеры в комнатах, останки андроидов, ящики наград, окно обыска (Tab — инвентарь).
-// На полу ничего не валяется: всё, что раньше выпадало ромбиками, лежит в контейнерах.
+// Хабар в рейде: тайники в комнатах, ящик босса, окно инвентаря (Tab).
+// Решение автора 2026-12-09: контейнеры не открываются. Тайник разбивают ногой (F), хабар высыпается на пол (floorloot.js);
+// с элит хабар сыплется сразу. Вещь можно выбросить: утащить её мышью за окно инвентаря.
 import * as THREE from 'three';
-import { PIX } from './pixui.js';
+import { PIX, setCell, fitCells, kitTabs, kitPanel, emojiIcon, panel as pixPanel, smallText, PAL, cv } from './pixui.js';
+import { BUFF_BY_ID } from './roguelite.js';
 import { W } from './state.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 import { hud } from './hud.js';
-import { GUNS, newGun } from './weapons.js';
+import { GUNS, newGun, RARITY } from './weapons.js';
 import { buildProp } from './props.js';
 import { makeRng } from './util.js';
-import { Inv } from './invui.js';
-import { CONTAINERS, rollLoot, grid, autoPlace, newUid, ITEMS, isGun, isImp, itemName, itemPrice, gridValue, dims, implantLine, IMPL_TIER } from './loot.js';
-import { gunToItem, loadRaid, saveRaid } from './raid.js';
+import { gearPanels, gearSlot, Inv } from './invui.js';
+import { setHints, HINT } from './hints.js';
+import { inspectPanel } from './inspect.js';
+let rInsp = null;   // панель осмотра справа (inspect.js)
+import { CONTAINERS, rollLoot, grid, autoPlace, newUid, ITEMS, isGun, isImp, itemName, itemPrice, gridValue, dims, implantLine, IMPL_TIER, setIcon, itemColor } from './loot.js';
+import { gunToItem, loadRaid, saveRaid, implantText } from './raid.js';
+import { FRESH_MUL } from './fresh.js';
+import { applyItemUse } from './itemuse.js';
+import { floorPropGone, spill, dropItem } from './floorloot.js';
+import { isAmmo } from './ammo.js';
+import { destroyProp } from './combat.js';
+import { MATS } from './props.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-const item = (id) => ({ uid: newUid(), id, x: 0, y: 0, r: 0 });
+const item = (id) => { const it = { uid: newUid(), id, x: 0, y: 0, r: 0 }; if (id === 'ammo') it.n = 10 + Math.floor(Math.random() * 25); return it; };
 // вероятность, что предмет мебели вообще можно обыскать
 const CHANCE = { wardrobe: .9, dresser: .9, safe: 1, filing: .85, locker: .85, server: .7, console: .6, fridge: .8, fridge_small: .7, mil_crate: .8, ammo_box: .7, crate: .45, crate_small: .35, dumpster: .6, trash_bag: .3, kcab: .5, side_table: .6, nightstand: .6, bookcase: .4, checkout: .8, kiosk: .8, generator: .5, shelf_metal: .5, gondola: .4, box: .3, cart_wood: .6, tent: .8, car: .55, car_burnt: .3, truck: .8, container: .5, fish_crate: .3 };
 
@@ -37,6 +48,7 @@ export function setupContainers(room) {
     if (rng() >= pr.chest) continue;
     const L = { kind: pr.id, nm: CONTAINERS[pr.id].nm, prop: pr, key: 'p' + idx, rich: true, get pos() { const o = pr.obj; return o ? new THREE.Vector3(o.position.x, 0, o.position.z) : new THREE.Vector3(pr.x, 0, pr.z); } };
     if (st.pl[L.key]) { L.G = st.pl[L.key]; L.searched = true; }
+    if (st.spilled && st.spilled[L.key]) L.spilled = true;
     L.glint = makeGlint(); L.glint.position.set(pr.x, (pr.def.h || 1) * (pr.s || 1) + 0.35, pr.z); room.group.add(L.glint);
     room.loot.push(L);
   }
@@ -48,12 +60,13 @@ export function setupContainers(room) {
       const [pr, idx] = pick, kind = pr.id;
       const L = { kind, nm: CONTAINERS[kind].nm, prop: pr, key: 'p' + idx, rich: true, get pos() { const o = pr.obj; return o ? new THREE.Vector3(o.position.x, 0, o.position.z) : new THREE.Vector3(pr.x, 0, pr.z); } };
       if (st.pl[L.key]) { L.G = st.pl[L.key]; L.searched = true; }
+      if (st.spilled && st.spilled[L.key]) L.spilled = true;
       L.glint = makeGlint(); L.glint.position.set(pr.x, (pr.def.h || 1) * (pr.s || 1) + 0.35, pr.z); room.group.add(L.glint);
       room.loot.push(L);
     }
   }
-  // останки элит, тайники боссов — из прошлых посещений
-  for (const e of st.extra) addExtraMesh(room, e);
+  // тайники боссов — из прошлых посещений (разбитые уже высыпались)
+  for (const e of st.extra) if (!e.spilled && e.kind !== 'body') addExtraMesh(room, e);
 }
 // отблеск над тайником: крестик-звёздочка, мигает, пока внутри что-то есть
 let glintTex = null;
@@ -102,12 +115,14 @@ function addExtra(e) {
   room.cell.state.extra.push(e);
   return addExtraMesh(room, e);
 }
-// убитый андроид оставляет детали + то, что раньше выпадало на пол
+// убитая элита: детали и припасы сыплются на пол сразу
 export function addBody(enemy, extras = []) {
   const p = enemy.pos;
   const G = rollLoot('body', W.zoneId, W.run.zoneIdx, Math.random, true);
-  for (const id of extras) { const it = item(id); it.hid = true; autoPlace(G, it); }
-  return addExtra({ kind: 'body', nm: `Останки: ${enemy.def?.nm || 'андроид'}`, x: p.x, z: p.z, rot: Math.random() * 6, G });
+  const items = G.items.splice(0); for (const id of extras) items.push(item(id));
+  const at = new THREE.Vector3(p.x, (p.y || 0) + 0.9, p.z), dir = W.player ? new THREE.Vector3(p.x - W.player.pos.x, 0, p.z - W.player.pos.z).normalize() : null;
+  const room = W.room;
+  setTimeout(() => { if (W.room === room) spill(items, at, dir, true); }, 220);
 }
 // награда за зачистку / за босса — ящик посреди комнаты
 export function rewardCrate(pos, kind, extras = [], nm) {
@@ -116,14 +131,11 @@ export function rewardCrate(pos, kind, extras = [], nm) {
   for (const it of extras) { it.hid = true; if (!autoPlace(G, it)) { G.h += 2; autoPlace(G, it); } }
   return addExtra({ kind, nm: nm || (kind === 'boss' ? 'Тайник босса' : 'Ящик с припасами'), x: pos.x, z: pos.z, rot: 0, G });
 }
-// реквизит с «лутом» разбили — содержимое остаётся кучкой обломков
+// реквизит с «лутом» разбили — содержимое высыпается на пол
 export function propLoot(pos, kindHint) {
   const id = kindHint === 'food' ? (Math.random() < .5 ? 'tushonka' : 'water') : kindHint === 'ammo' ? 'ammo' : kindHint === 'coins' ? 'cash' : null;
-  const G = grid(3, 2);
-  if (id) autoPlace(G, item(id)); else { const R = rollLoot('crate_small', W.zoneId, W.run.zoneIdx); for (const it of R.items) autoPlace(G, it); }
-  if (!G.items.length) return;
-  for (const it of G.items) it.hid = true;
-  addExtra({ kind: 'body', nm: 'Обломки', x: pos.x, z: pos.z, rot: Math.random() * 6, G });
+  const items = id ? [item(id)] : rollLoot('crate_small', W.zoneId, W.run.zoneIdx).items.splice(0);
+  if (items.length) spill(items, pos, null);
 }
 // монеты больше не катаются по полу — сразу в кошелёк
 export function creditCoins(n, pos) {
@@ -132,18 +144,15 @@ export function creditCoins(n, pos) {
   if (pos && hud.coinNum) hud.coinNum(pos, n);
   audio.play('take', { vol: 0.25, rate: 1.6, pos });
 }
-// перевод старых выпадений в предметы: hp → бинт, ammo → патроны, bomb → граната, repair → аптечка
+// перевод старых выпадений в предметы: hp → изолента, ammo → патроны, bomb → граната, repair → аптечка
 export function dropToItems(kind = 'any') {
   const r = Math.random(), S = W.player.stats, out = [];
   if (kind === 'food') out.push('tushonka'); else if (kind === 'ammo') out.push('ammo');
-  else if (r < 0.14) out.push('bandage'); else if (r < 0.36) out.push('ammo'); else if (r < 0.40) out.push('grenade'); else if (r < 0.42 + (S.luck || 0)) out.push('medkit');
+  else if (r < 0.14) out.push('tape'); else if (r < 0.36) out.push('ammo'); else if (r < 0.40) out.push('grenade'); else if (r < 0.42 + (S.luck || 0)) out.push('medkit');
   return out;
 }
-export function nearestLoot(p, maxD = 1.7) {
-  let best = null, bd = maxD;
-  for (const L of W.room?.loot || []) { const d = Math.hypot(L.pos.x - p.x, L.pos.z - p.z); if (d < bd) { bd = d; best = L; } }
-  return best;
-}
+// тайники больше не открываются (их разбивают): E на них не реагирует
+export function nearestLoot() { return null; }
 export function lootText(L) {
   const E = '<kbd>[E]</kbd>';
   if (L.G && L.searched && !L.G.items.length) return `${E} ${L.nm} <span style="color:#7f8f98">(пусто)</span>`;
@@ -151,7 +160,68 @@ export function lootText(L) {
 }
 export function updateLootFx(t) {
   for (const L of W.room?.loot || []) {
-    if (L.glint) { const full = !L.searched || (L.G && L.G.items.length); L.glint.visible = !!full && (Math.sin(t * 2.2 + L.pos.x) > -0.3); L.glint.material.opacity = 0.55 + Math.sin(t * 6) * 0.35; L.glint.scale.setScalar(0.38 + Math.sin(t * 4) * 0.08); } const e = L.extra; if (!e) continue; if (e._glow) e._glow.material.opacity = (L.G && L.G.items.length ? .3 : .06) + Math.sin(t * 3) * .12; if (e._eye) e._eye.visible = (t * 1.3 + e.x) % 1 < .5; }
+    // пнули, но не разбили — ящик вздрагивает
+    if (L.wob > 0) { L.wob = Math.max(0, L.wob - 1 / 60); const o = L.prop ? L.prop.obj : L.extra && L.extra._mesh; if (o) { o.rotation.z = Math.sin(L.wob * 60) * L.wob * 0.25; if (!L.wob) o.rotation.z = 0; } }
+    if (L.glint) { const full = !L.spilled && (!L.searched || (L.G && L.G.items.length)); L.glint.visible = !!full && (Math.sin(t * 2.2 + L.pos.x) > -0.3); L.glint.material.opacity = 0.55 + Math.sin(t * 6) * 0.35; L.glint.scale.setScalar(0.38 + Math.sin(t * 4) * 0.08); } const e = L.extra; if (!e) continue; if (e._glow) e._glow.material.opacity = (L.G && L.G.items.length ? .3 : .06) + Math.sin(t * 3) * .12; if (e._eye) e._eye.visible = (t * 1.3 + e.x) % 1 < .5; }
+}
+
+// ---------------------------------------------------------------- разбить тайник
+// пинков до вскрытия: хлипкое — с одного, мебель — с двух, тяжёлое (сейф, машина, контейнер) — с трёх-четырёх; тяжёлое не ломается, а распахивается
+const HEAVY = new Set(['car', 'car_burnt', 'truck', 'container', 'safe', 'server', 'console', 'fridge', 'fridge_small', 'generator', 'kiosk', 'checkout', 'dumpster', 'wardrobe', 'locker', 'shelf_metal', 'gondola', 'ws_toolchest', 'ws_shop_bench', 'filing', 'tent', 'bookcase']);
+const FLIMSY = new Set(['crate_small', 'box', 'trash_bag', 'fish_crate', 'ammo_box', 'nightstand']);
+const kicksFor = (L) => (L.extra ? 2 : L.kind === 'safe' ? 4 : HEAVY.has(L.kind) ? 3 : FLIMSY.has(L.kind) ? 1 : 2);
+// расстояние от точки пинка до площади тайника (повёрнутый прямоугольник реквизита или круг ящика)
+function kickDist(L, c) {
+  const pr = L.prop;
+  if (!pr) return Math.max(0, Math.hypot(L.pos.x - c.x, L.pos.z - c.z) - 0.55);
+  // физический реквизит (машину) пинок сдвигает: берём, где он сейчас
+  const o = pr.rec && pr.obj ? pr.obj : null, px = o ? o.position.x : pr.x, pz = o ? o.position.z : pr.z, rot = o ? o.rotation.y : pr.rot || 0;
+  const d = pr.def, s = pr.s || 1, co = Math.cos(rot), sn = Math.sin(rot), dx = c.x - px, dz = c.z - pz;
+  const lx = Math.abs(dx * co - dz * sn) - d.w / 2 * s, lz = Math.abs(dx * sn + dz * co) - d.d / 2 * s;
+  return Math.hypot(Math.max(0, lx), Math.max(0, lz));
+}
+export function kickLoot(c, dir) {
+  for (const L of W.room?.loot || []) {
+    if (L.spilled || (L.prop && !L.prop.alive) || kickDist(L, c) > 0.6) continue;
+    if (L.prop) floorPropGone(L.prop, dir);
+    L.hits = (L.hits || 0) + 1; L.wob = 0.25;
+    const mat = L.prop ? L.prop.def.mat : 'wood', M = MATS[mat] || MATS.wood;
+    if (W.fx) W.fx.chips(c, dir ? dir.clone().negate() : null, M.chips, 5);
+    audio.syn(M.snd, { pos: c, vol: 0.7 });
+    W.shake = Math.max(W.shake, 0.12);
+    if (L.hits >= kicksFor(L)) bust(L, dir, c);
+  }
+}
+// вскрыть: хабар — на пол, хлипкое разлетается в щепки, тяжёлое остаётся стоять пустым
+function bust(L, dir, at) {
+  const st = W.room.cell.state;
+  L.spilled = true; (st.spilled ||= {})[L.key || 'x'] = 1;
+  const G = ensureGrid(L), items = G.items.splice(0);
+  const pr = L.prop, e = L.extra;
+  const breaks = pr && pr.alive && pr.def.hp && !pr.nobreak && !HEAVY.has(L.kind);
+  let pos = new THREE.Vector3(L.pos.x, pr ? (pr.y || 0) + Math.min(0.9, (pr.def.top ?? pr.def.h ?? 1) * (pr.s || 1)) : 0.7, L.pos.z);
+  // тяжёлое остаётся стоять: хабар вываливается из него наружу, со стороны пинка (иначе застрял бы внутри или на крыше)
+  if (pr && pr.alive && !breaks && at) {
+    const d = pr.def, s = pr.s || 1, v = new THREE.Vector3(at.x - pr.x, 0, at.z - pr.z); if (v.lengthSq() < 1e-4) v.set(1, 0, 0); v.normalize();
+    const co = Math.cos(pr.rot || 0), sn = Math.sin(pr.rot || 0), lx = v.x * co - v.z * sn, lz = v.x * sn + v.z * co;
+    const k = Math.min(Math.abs(lx) > 1e-3 ? d.w / 2 * s / Math.abs(lx) : 99, Math.abs(lz) > 1e-3 ? d.d / 2 * s / Math.abs(lz) : 99) + 0.2;
+    pos = new THREE.Vector3(pr.x + v.x * k, (pr.y || 0) + 0.7, pr.z + v.z * k);
+  }
+  if (L.glint) L.glint.visible = false;
+  if (pr) { if (breaks) destroyProp(pr, dir, at || pos); else { if (W.fx) W.fx.dust(pos, 10, (MATS[pr.def.mat] || MATS.wood).chips); audio.syn('metal', { pos, vol: 0.9 }); } }
+  if (e) {
+    e.spilled = true;
+    if (e._mesh) { W.room.group.remove(e._mesh); e._mesh = null; }
+    if (W.fx) { W.fx.dust(pos, 16, MATS.wood.chips); W.fx.sparks(pos, 10); }
+    audio.syn('wood', { pos, vol: 1.2 }); W.shake = Math.max(W.shake, 0.22);
+    W.room.loot.splice(W.room.loot.indexOf(L), 1);
+  }
+  spill(items, pos, dir);
+}
+// тайник прострелили или взорвали — тоже высыпается
+export function lootPropGone(pr, dir) {
+  const L = (W.room?.loot || []).find((q) => q.prop === pr && !q.spilled);
+  if (L) bust(L, dir, null);
 }
 
 // ---------------------------------------------------------------- окно инвентаря
@@ -166,7 +236,7 @@ export function openInv(L = null) {
   W.mode = 'inv'; input.unlock(); hud.prompt(null);
   cur = L; if (L) L.opened = true; if (run) run.invOpens = (run.invOpens || 0) + 1;   // обучение: «открыть ящик», «инвентарь»
   const cell = Math.max(28, Math.min(46, Math.floor((innerWidth - 260) / (5 + 7 + (L ? 7 : 0) + 3))));
-  document.documentElement.style.setProperty('--cell', Math.max(PIX.S * 13, Math.floor(cell / PIX.S) * PIX.S) + 'px');
+  setCell(Math.max(PIX.S * 13, Math.floor(cell / PIX.S) * PIX.S));
   slotIt = { primary: wrapGun(p.slots.primary), secondary: wrapGun(p.slots.secondary), electro: wrapGun(p.slots.electro) };
   const setGun = (k) => (it) => {
     slotIt[k] = it; p.slots[k] = gunOf(it);
@@ -174,31 +244,35 @@ export function openInv(L = null) {
     p.equip(p.active, true); hud.update();
   };
   const panels = {
+    ...gearPanels(run.gear ||= {},'ri_'),
     primary: { kind: 'slot', el: $('ri_primary'), get: () => slotIt.primary, set: setGun('primary'), accept: gunAccept('primary'), label: 'основной', keep: true },
     secondary: { kind: 'slot', el: $('ri_secondary'), get: () => slotIt.secondary, set: setGun('secondary'), accept: gunAccept('secondary'), label: 'запасной' },
     electro: { kind: 'slot', el: $('ri_electro'), get: () => slotIt.electro, set: setGun('electro'), accept: gunAccept('electro'), label: 'электро', keep: true },
     pockets: { kind: 'grid', el: $('ri_pockets'), G: run.inv.pockets, accept: (it) => !isGun(it) },
+    rig: { kind: 'grid', el: $('ri_rig'), G: run.inv.rig || (run.inv.rig = grid(0, 0)), accept: (it) => isAmmo(it) },
     backpack: { kind: 'grid', el: $('ri_backpack'), G: run.inv.backpack },
     secure: { kind: 'grid', el: $('ri_secure'), G: run.inv.secure, accept: (it) => !isGun(it) },
   };
-  // импланты в рейде не снимаются — просто показываем
-  const ie = $('ri_imps'); ie.innerHTML = '';
-  (run.implants || []).forEach((im, i) => { const d = document.createElement('div'); d.className = 'slotimp'; ie.appendChild(d); panels['imp' + i] = { kind: 'slot', el: d, get: () => im, set: () => { }, accept: () => false, locked: true }; });
-  if (!(run.implants || []).length) ie.innerHTML = '<span class="small">нет</span>';
   // нет рюкзака или подсумка (комната снаряги не построена) — их полей не показываем
-  for (const k of ['backpack', 'secure']) { const el = $('ri_' + k), on = run.inv[k] && run.inv[k].w > 0; el.style.display = on ? '' : 'none'; if (el.previousElementSibling) el.previousElementSibling.style.display = on ? '' : 'none'; }
+  for (const k of ['backpack', 'secure', 'rig']) { const el = $('ri_' + k), on = run.inv[k] && run.inv[k].w > 0; el.style.display = on ? '' : 'none'; if (el.previousElementSibling) el.previousElementSibling.style.display = on ? '' : 'none'; }
   const lc = $('ri_lootcol');
   if (L) {
     const G = ensureGrid(L);
     lc.style.display = 'flex'; $('ri_lootnm').textContent = L.nm.toUpperCase();
     panels.loot = { kind: 'grid', el: $('ri_loot'), G, accept: () => true };
   } else lc.style.display = 'none';
+  if (!rInsp) rInsp = inspectPanel($('ri_inspCol'));
+  rInsp.show(null);
+  tabsSetup(); implList(); buffCells();
   inv = new Inv({
     panels,
-    sound: (k) => { if (k === 'pick') audio.play(['swap0', 'swap1'], { vol: .35, rev: 0 }); else if (k === 'drop') audio.play('take', { vol: .35, rev: 0, rate: 1.1 }); else if (k === 'deny') audio.play('empty', { vol: .4, rev: 0 }); else if (k === 'rot') audio.play('btn0', { vol: .25, rev: 0 }); },
+    sound: (k) => { if (k === 'pick') audio.cue('equip', ['swap0', 'swap1'], { vol: .35, rev: 0 }); else if (k === 'drop') audio.play('take', { vol: .35, rev: 0, rate: 1.1 }); else if (k === 'deny') audio.play('empty', { vol: .4, rev: 0 }); else if (k === 'rot') audio.cue('tick', 'btn0', { vol: .25, rev: 0 }); },
     onUse: (it, key) => useItem(it, panels[key]),
-    quick: (it, key) => (key === 'loot' ? (isGun(it) ? ['secondary', 'backpack'] : ['pockets', 'backpack', 'secure']) : panels.loot ? ['loot'] : key === 'backpack' ? ['pockets', 'secure'] : ['backpack']),
+    quick: (it, key) => gearSlot(it) && key !== gearSlot(it) ? [gearSlot(it),'backpack','pockets'] : (key === 'loot' ? (isGun(it) ? ['secondary', 'backpack'] : ['pockets', 'backpack', 'secure']) : panels.loot ? ['loot'] : isAmmo(it) && key !== 'rig' && run.inv.rig.w ? ['rig', key === 'backpack' ? 'pockets' : 'backpack'] : key === 'backpack' ? ['pockets', 'secure'] : ['backpack']),
+    // утащила вещь за окно — выбросить на пол (в Убежище нельзя)
+    onDrop: run.hub ? null : (it) => { if (it.g && it.g.base) return false; if (it.g) { const g = it.g; delete it.g; it.gun = g.id; it.mods = { affixes: (g.affixes || []).slice(), defects: (g.defects || []).slice() }; } return dropItem(it); },
     info: (it) => (isGun(it) ? gunInfo(it) : ''),
+    inspect: (it, x) => rInsp.show(it, x),
     onChange: () => valLine(),
   });
   valLine();
@@ -208,10 +282,115 @@ export function openInv(L = null) {
     inv.reveal(L.G, (it) => audio.play(itemPrice(it) >= 600 ? 'jewel' : 'btn0', { vol: itemPrice(it) >= 600 ? .5 : .3, rev: .1 }));
   }
   $('invScr').classList.add('on');
+  fitInv();
+  const current = inv;
+  document.fonts.ready.then(() => { if (inv === current) fitInv(); });
+  setHints(W.run && W.run.hub ? [HINT.back, HINT.drag, HINT.quick, HINT.rotate] : [HINT.back, HINT.use, HINT.drag, HINT.quick, HINT.rotate]);
   $('bTakeAll').onclick = () => takeAll();
 }
+// клетки под экран по ширине и высоте (автор 2026-12-09: «растяжение инвентаря по размеру экрана», как в Deus Ex); вещь в руке — не трогаем
+addEventListener('resize', fitInv);
+function fitInv() {
+  if (!inv || inv.drag) return; const sc = $('invScr'), was = inv.C;
+  const grids = Object.values(inv.m.panels).filter((P) => P.kind === 'grid').map((P) => ({ el: P.el, w: P.G.w, h: P.G.h }));
+  const rack = $('ri_gunRack').getBoundingClientRect();
+  const bottom = rack.height ? Math.ceil((innerHeight - rack.top + 8) / PIX.S) : 70;
+  const c = fitCells(sc, grids, { cols: [$('ri_invPanel'), $('ri_lootcol')], bottom });
+  if (c && c !== was) { inv.render(); buffCells(); }
+  kitPanel($('ri_invPanel'));   // ушки — под новую ширину панели
+  if ($('ri_invPanel').dataset.view === 'imp') drawSilhouette();
+}
+// ---------------------------------------------------------------- вкладки панели инвентаря (автор 2026-12-09, как в Deus Ex):
+// ушки «Инвентарь», «Импланты», «Бафы» (pixui.js kitTabs). Размер панели задаёт инвентарь, остальные виды лежат поверх
+let tabsOn = false;
+function tabsSetup() {
+  const P = $('ri_invPanel'), view = (t) => { for (const v of P.querySelectorAll('.kview')) v.classList.toggle('on', v.dataset.v === t); };
+  if (!tabsOn) { tabsOn = true; kitTabs(P, (t) => { view(t); hideBuffTip(); if (t === 'imp') drawSilhouette(); audio.cue('tick', 'btn0', { vol: .25, rev: 0 }); }); }
+  // открыла инвентарь — снова на вкладке «Инвентарь» (обыск ящика, перетаскивание)
+  const first = P.querySelector('.ktab[data-t="inv"]');
+  if (!first.classList.contains('on')) { for (const x of first.parentNode.children) x.classList.toggle('on', x === first); P.dataset.view = 'inv'; view('inv'); kitPanel(P); }
+}
+// импланты: силуэт Санко (картинка автора) и пока просто список поставленных имплантов
+function implList() {
+  const L = $('ri_implist'); L.innerHTML = '';
+  const its = (W.run && W.run.implants) || [];
+  if (!its.length) { L.innerHTML = '<span class="small">нет</span>'; return; }
+  for (const it of its) {
+    const d = document.createElement('div'); d.className = 'kir';
+    d.innerHTML = `<img><span style="color:${itemColor(it)}">${implantText(it.im)}</span>`;   // редкость — цветом
+    setIcon(d.firstElementChild,it); L.appendChild(d);
+  }
+}
+// силуэт: тёмное на картинке — фигура; сводим к пикселям арта и красим голограммой: тусклая заливка, светлый контур.
+// Файла нет — вкладка показывает только список
+const SIL_URL = 'assets/ui/sanko_silhouette.png';
+let silImg = null, silKey = '';
+function drawSilhouette() {
+  if (!silImg) { silImg = new Image(); silImg.onload = drawSilhouette; silImg.src = SIL_URL; return; }
+  if (!silImg.naturalWidth) return;
+  // высота — во весь свободный кусок вкладки, в пикселях арта: на экране ровно ×PIX.S, без дробного растяжения
+  const c = $('ri_sil'), box = c.parentNode, S = PIX.S, img = silImg, IW = img.naturalWidth, IH = img.naturalHeight;
+  const bw = box.clientWidth, bh = box.clientHeight; if (bh < 24 * S) return;
+  let Wd, H, k;
+  const b = silBlock(img);
+  if (b > 1) { Wd = Math.round(IW / b); H = Math.round(IH / b); k = Math.max(1, Math.floor(Math.min(bw / Wd, bh / H))); }   // картинка — пиксель-арт: её пиксели целым множителем
+  else { k = S; H = Math.floor(bh / S); Wd = Math.max(1, Math.round(IW * H / IH)); const maxW = Math.floor(bw / S); if (Wd > maxW) { Wd = maxW; H = Math.round(IH * Wd / IW); } }
+  const key = Wd + 'x' + H + '@' + k; if (key === silKey) return; silKey = key;
+  c.style.width = Wd * k + 'px'; c.style.height = H * k + 'px';
+  // сведение со сглаживанием (доля покрытия), потом порог: край ровный, без рваных пикселей
+  const src = cv(Wd, H), sg = src.getContext('2d'); sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high';
+  sg.fillStyle = '#fff'; sg.fillRect(0, 0, Wd, H); sg.drawImage(img, 0, 0, Wd, H); const D = sg.getImageData(0, 0, Wd, H).data;
+  const on = new Uint8Array(Wd * H); for (let i = 0; i < Wd * H; i++) on[i] = D[i * 4] + D[i * 4 + 1] + D[i * 4 + 2] < 384 ? 1 : 0;
+  c.width = Wd; c.height = H; const g = c.getContext('2d'), o = g.createImageData(Wd, H), A = o.data;
+  const at = (x, y) => x >= 0 && y >= 0 && x < Wd && y < H && on[y * Wd + x];
+  for (let y = 0; y < H; y++) for (let x = 0; x < Wd; x++) {
+    if (!at(x, y)) continue;
+    const edge = !at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1), col = edge ? [168, 150, 143] : (x + y) % 2 ? [60, 53, 57] : [52, 46, 50], i = (y * Wd + x) * 4;
+    A[i] = col[0]; A[i + 1] = col[1]; A[i + 2] = col[2]; A[i + 3] = 255;
+  }
+  g.putImageData(o, 0, 0);
+}
+// размер «пикселя» картинки: НОД длин всех полос тёмное/светлое по строкам и столбцам (увеличенный пиксель-арт даёт кратные)
+let silB = 0;
+function silBlock(img) {
+  if (silB) return silB;
+  const IW = img.naturalWidth, IH = img.naturalHeight, g = cv(IW, IH).getContext('2d'); g.drawImage(img, 0, 0);
+  const D = g.getImageData(0, 0, IW, IH).data, dark = (x, y) => { const i = (y * IW + x) * 4; return D[i + 3] > 128 && D[i] + D[i + 1] + D[i + 2] < 384; };
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a); let G = 0;
+  // только полосы между двумя сменами: крайние могут быть обрезаны
+  const run = (n, at) => { let l = 0, seen = false; for (let i = 1; i < n; i++) { if (at(i) === at(i - 1)) { l++; continue; } if (seen) G = gcd(G, l + 1); seen = true; l = 0; } };
+  for (let y = 0; y < IH && G !== 1; y += 3) run(IW, (x) => dark(x, y));
+  for (let x = 0; x < IW && G !== 1; x += 3) run(IH, (y) => dark(x, y));
+  return (silB = G || 1);
+}
+// бафы за забег (W.run.owned) — столбиком клеток 1×1 в порядке подбора; наведение — окно с описанием
+function buffCells() {
+  const box = $('ri_buffs'); box.innerHTML = ''; hideBuffTip();
+  // клетка рисуется в пикселях арта под текущий размер клетки инвентаря (fitInv перерисует)
+  const S = PIX.S, N = Math.max(16, Math.round((parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cell')) || 40) / S));
+  for (const [id, n] of Object.entries((W.run && W.run.owned) || {})) {
+    const b = BUFF_BY_ID[id]; if (!b) continue;
+    const c = cv(N, N), g = c.getContext('2d'), ic = N - 8;
+    g.drawImage(pixPanel(N, N, { c: 4, ol: 1, bv: 2, seed: id.length }), 0, 0);
+    g.drawImage(emojiIcon(b.ic, ic), 4, 4);
+    if (n > 1) { const t = smallText(String(n), PAL.gold_); g.drawImage(t, N - t.width - 2, N - t.height - 1); }
+    const d = document.createElement('div'); d.className = 'kbuff'; d.appendChild(c);
+    d.onpointerenter = () => showBuffTip(d, b, n); d.onpointerleave = hideBuffTip;
+    box.appendChild(d);
+  }
+}
+let buffTip = null;
+function showBuffTip(el, b, n) {
+  if (!buffTip) { buffTip = document.createElement('div'); buffTip.className = 'itip'; document.body.appendChild(buffTip); }
+  const R = RARITY[b.rr] || RARITY.common;
+  buffTip.innerHTML = `<b style="color:${b.cursed ? '#ff6a6a' : R.col}">${b.nm}</b><small>${R.nm}${n > 1 ? ' · ×' + n : ''}</small><div class="iuse">${b.ds}</div>`;
+  buffTip.style.display = 'block';
+  const r = el.getBoundingClientRect(), tw = buffTip.offsetWidth, th = buffTip.offsetHeight;
+  buffTip.style.left = (r.right + 8 + tw > innerWidth ? r.left - 8 - tw : r.right + 8) + 'px'; buffTip.style.top = Math.max(4, Math.min(innerHeight - th - 4, r.top)) + 'px';
+}
+function hideBuffTip() { if (buffTip) buffTip.style.display = 'none'; }
 function gunInfo(it) { const d = GUNS[it.gun]; const mods = [...(it.mods?.affixes || []), ...(it.mods?.defects || [])]; return `<div>маг. ${d.mag || '∞'} · ${d.rate}/с${mods.length ? ' · модов: ' + mods.length : ''}</div>`; }
-function valLine() { const v = gridValue(W.run.inv.backpack) + gridValue(W.run.inv.pockets) + gridValue(W.run.inv.secure); $('ri_invTitle').innerHTML = `ИНВЕНТАРЬ <span class="krv">${fmt(v)}<i class="kr"></i></span>`; $('riVal').innerHTML = ''; }
+function valLine() { const v = gridValue(W.run.inv.backpack) + gridValue(W.run.inv.pockets) + gridValue(W.run.inv.secure); $('ri_invTitle').textContent = 'ИНВЕНТАРЬ'; $('riVal').innerHTML = `<span class="krv">${fmt(v)}<i class="kr"></i></span>`; }   // стоимость под сетками: три ушка с ней не влезают
 function takeAll() {
   if (!inv || !cur || !cur.G) return;
   const G = cur.G; let moved = 0;
@@ -226,21 +405,14 @@ function takeAll() {
 function useItem(it, P) {
   const d = ITEMS[it.id]; if (!d || !d.use || P.kind !== 'grid') return;
   if (W.run && W.run.hub) { audio.play('empty', { vol: .4 }); return; }
-  const S = W.player.stats, u = d.use;
-  if (u.hp && S.hp >= S.maxHp && !u.regen) { hud.toast('Здоровье и так полное'); audio.play('empty', { vol: .4 }); return; }
-  if (u.ammo && S.ammo >= S.ammoMax) { hud.toast('Патронов под завязку'); audio.play('empty', { vol: .4 }); return; }
+  const r = applyItemUse(d, it); if (!r.ok) return;
   P.G.items.splice(P.G.items.indexOf(it), 1);
-  if (u.hp) W.player.heal(u.hp);
-  if (u.regen) { W.player.regenBoost = (W.player.regenBoost || 0) + u.regen; const pl = W.player; setTimeout(() => { pl.regenBoost = Math.max(0, (pl.regenBoost || 0) - u.regen); }, (u.t || 10) * 1000); }
-  if (u.ammo) S.ammo = Math.min(S.ammoMax, S.ammo + u.ammo);
-  if (u.bomb) S.bombs = (S.bombs || 0) + u.bomb;
-  audio.play(u.ammo ? 'bulletin' : u.bomb ? 'gun_draw' : 'repair', { vol: .7 });
-  if (W.run) W.run.itemsUsed = (W.run.itemsUsed || 0) + 1;   // обучение: «вылечиться из инвентаря»
-  hud.toast(`${d.use.nm}: ${d.nm}`); hud.update(); valLine();
+  hud.toast(`${d.use.nm}: ${d.nm}${r.fresh ? ` · ${r.fresh.ic} ${r.fresh.nm} на минуту` : ''}`); hud.update(); valLine();
 }
 // Убежище: инвентарь Санко — это её снаряжение на складе (с ним она уйдёт в рейд)
 function saveHubGear() {
   const m = loadRaid(), E = m.equip, run = W.run, p = W.player;
+  E.melee = run.gear?.melee || null; E.gadget = run.gear?.gadget || null;
   E.pockets = run.inv.pockets; E.backpack = run.inv.backpack; E.secure = run.inv.secure;
   for (const k of ['primary', 'secondary', 'electro']) { const g = p.slots[k]; E[k] = g && !g.base ? gunToItem(g) : null; }
   saveRaid(m); run.meta = m;
@@ -248,31 +420,37 @@ function saveHubGear() {
 export function closeInv() {
   if (!inv) return;
   if (W.run && W.run.hub) saveHubGear();
-  inv.destroy(); inv = null; cur = null;
-  $('invScr').classList.remove('on');
+  inv.destroy(); inv = null; cur = null; hideBuffTip();
+  $('invScr').classList.remove('on'); setHints(null);
   W.mode = 'play'; input.lock($('gl'));
   audio.play('swap1', { vol: .3, rev: 0, rate: .8 });
 }
 addEventListener('keydown', (e) => { if (!inv) return; if (e.code === 'Tab' || e.code === 'KeyI' || e.code === 'Escape' || e.code === 'KeyE' && !e.repeat && performance.now() - (inv.t0 || 0) > 250) { e.preventDefault(); closeInv(); input.hit.delete(e.code); input.down.delete(e.code); } });
-// патроны кончились, а в рюкзаке есть пачка — распечатать при перезарядке
-export function autoAmmo(th = 1) {
-  const S = W.player.stats; if (S.ammo >= th || !W.run.inv || W.run.hub) return false;
-  for (const G of [W.run.inv.pockets, W.run.inv.backpack, W.run.inv.secure]) {
-    const it = G.items.find((i) => i.id === 'ammo');
-    if (it) { G.items.splice(G.items.indexOf(it), 1); S.ammo = Math.min(S.ammoMax, S.ammo + ITEMS.ammo.use.ammo); hud.toast('Распечатала пачку патронов'); audio.play('bulletin', { vol: .7 }); hud.update(); return true; }
-  }
-  return false;
+// лечилка из инвентаря под недостачу miss: сначала медицина, потом еда; среди них — самая слабая, что закрывает недостачу, иначе самая сильная
+function healPick(miss) {
+  const cand = [];
+  for (const G of [W.run.inv.pockets, W.run.inv.backpack, W.run.inv.secure]) for (const it of G.items) { const d = ITEMS[it.id]; if (d && d.use && d.use.hp && !d.use.spd) cand.push({ it, G, d, med: d.cat === 'med' ? 0 : 1 }); }
+  if (!cand.length) return null;
+  cand.sort((a, b) => a.med - b.med || ((a.d.use.hp >= miss ? 0 : 1) - (b.d.use.hp >= miss ? 0 : 1)) || (a.d.use.hp >= miss ? a.d.use.hp - b.d.use.hp : b.d.use.hp - a.d.use.hp));
+  return cand[0];
 }
-// H без ремкомплектов: лечение из инвентаря — сначала медицина (подходящая по силе), потом еда
+// H без ремкомплектов: лечение из инвентаря
 export function healFromInv() {
   const S = W.player.stats; if (!W.run || !W.run.inv || W.run.hub) return false;
   if (S.hp >= S.maxHp) { hud.toast('Здоровье и так полное'); return true; }
-  const miss = S.maxHp - S.hp, cand = [];
-  for (const G of [W.run.inv.pockets, W.run.inv.backpack, W.run.inv.secure]) for (const it of G.items) { const d = ITEMS[it.id]; if (d && d.use && d.use.hp) cand.push({ it, G, d, med: d.cat === 'med' ? 0 : 1 }); }
-  if (!cand.length) { hud.toast('Нечем лечиться: ни ремкомплектов, ни аптечек'); audio.play('empty', { vol: .4 }); return true; }
-  // медицина раньше еды; среди них — самая слабая, что закрывает недостачу, иначе самая сильная
-  cand.sort((a, b) => a.med - b.med || ((a.d.use.hp >= miss ? 0 : 1) - (b.d.use.hp >= miss ? 0 : 1)) || (a.d.use.hp >= miss ? a.d.use.hp - b.d.use.hp : b.d.use.hp - a.d.use.hp));
-  const { it, G } = cand[0];
-  useItem(it, { kind: 'grid', G });
+  const c = healPick(S.maxHp - S.hp);
+  if (!c) { hud.toast('Нечем лечиться: ни ремкомплектов, ни аптечек'); audio.play('empty', { vol: .4 }); return true; }
+  useItem(c.it, { kind: 'grid', G: c.G });
   return true;
+}
+// спутница: предмет лечит её на ту же долю здоровья, что Санко с базовыми 100 HP (аптечка — 35%)
+export function healItemFor(a) {
+  if (!W.run || !W.run.inv || W.run.hub) return null;
+  return healPick((a.maxHp - a.hp) / a.maxHp * 100);
+}
+export function healAllyWith(a, c) {
+  c.G.items.splice(c.G.items.indexOf(c.it), 1);
+  a.heal(a.maxHp * c.d.use.hp * (c.it.fresh ? FRESH_MUL : 1) / 100);
+  if (W.run) W.run.itemsUsed = (W.run.itemsUsed || 0) + 1;
+  hud.update();
 }

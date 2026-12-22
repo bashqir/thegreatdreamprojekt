@@ -9,16 +9,19 @@ import { BUFF_BY_ID } from './roguelite.js';
 import { ZONES } from './zones.js';
 import { DIRS } from './floorgen.js';
 import { iconURL } from './loot.js';
+import { freshList } from './fresh.js';
 import { PIX, PAL, cv, fit, panel, tabPanel, weaponPanel, segment, SEGP, smallText, bigText, gunIcon, emojiIcon, onScaleChange } from './pixui.js';
 
 const $ = (id) => document.getElementById(id);
+// кружок редкости: 7×7 пикселей, по строке [сдвиг, ширина]
+const DOT7 = [[2, 3], [1, 5], [0, 7], [0, 7], [0, 7], [1, 5], [2, 3]];
 const SP = () => PIX.sprites;
 const css = (c) => (typeof c === 'string' ? c : `rgb(${c[0]},${c[1]},${c[2]})`);
 
 // ---------------------------------------------------------------- мелкие иконки счётчиков
 const ICONS = {
   bomb: ['....yo.....', '...o..y....', '.....#.....', '....###....', '..#######..', '.##hh#####.', '.#hh######.', '.#h#######.', '.#########.', '..#######..', '...#####...'],
-  kit: ['.hh....hh..', 'h##h..h##h.', 'h#rrrrrr#h.', '.#rwwwwr#..', '.#rwwrwr#..', '.#rrrrrr#..', '.#rwrwwr#..', '.#rwwwwr#..', '.#rrrrrr#..', '..######...', '...........'],
+  kit: ['...hhhhh...', '...h...h...', 'hhhhhhhhhhh', '#h#######h#', '###########', '#hoooowwoh#', '#hooowwooh#', '#hoowwoooh#', '#howwooooh#', '###########', '...........'],
   coin: ['...####....', '..#yyyy#...', '.#yYYyyy#..', '#yYyyyyyo#.', '#yYyyyyyo#.', '#yyyyyyyo#.', '#yyyyyooo#.', '.#yyoooo#..', '..#oooo#...', '...####....', '...........'],
   dash: ['...........', '....hhh....', '...h###h...', '..h#####h..', '.h###w###h.', '.h##www##h.', '.h###w###h.', '..h#####h..', '...h###h...', '....hhh....', '...........'],
 };
@@ -59,15 +62,19 @@ export const hud = {
     const hpK = Math.max(0, S.hp / S.maxHp), shK = nSh ? Math.max(0, S.armorShield / S.armorShieldMax) : 0;
     const dashK = S.dashMax ? Math.min(1, (p.dashCharges + (p.dashCharges < S.dashMax ? Math.max(0, 1 - (p.dashT || 0) / 3) : 0)) / S.dashMax) : 0;
     const coins = W.run ? W.run.coins : 0;
-    const lk = [nH, nSh, rr(hpK * nH * 2), rr(shK * nSh * 2), Math.round(dashK * 16), S.bombs, S.repair, S.repairMax, coins, blink, PIX.S].join(':');
-    if (lk !== H.lk) { H.lk = lk; drawLeft({ nH, nSh, hpK, shK, dashK, blink, bombs: S.bombs, kits: `${S.repair}/${S.repairMax}`, coins }); }
+    const bombs = S.bombs + (W.run?.gear?.gadget?.id === 'grenade' ? 1 : 0);
+    const lk = [nH, nSh, rr(hpK * nH * 2), rr(shK * nSh * 2), Math.round(dashK * 16), bombs, S.repair, S.repairMax, coins, blink, PIX.S].join(':');
+    if (lk !== H.lk) { H.lk = lk; drawLeft({ nH, nSh, hpK, shK, dashK, blink, bombs, kits: `${S.repair}/${S.repairMax}`, coins }); }
     // ------------------------------------------------ правый блок: оружие
     const g = p.gun(); if (!g) return;
     const d = GUNS[g.id], P = PROJ[d.proj], mag = d.mag > 0 ? effMag(S, g) : 0;
-    const ic = gunIcon(g.id, iconURL({ gun: g.id }), 50, 22, !!P.electro);
-    const res = Math.floor(S.ammo), resK = P.electro ? 1 : S.ammoMax ? S.ammo / S.ammoMax : 0;
-    const rk = [g.id, g.loaded, mag, res, P.electro ? 1 : 0, g.reloading ? 1 : 0, !!ic, p.active, ['primary', 'secondary', 'electro'].map((k) => (p.slots[k] ? p.slots[k].id : '-')).join(','), PIX.S].join(':');
-    if (rk !== H.rk) { H.rk = rk; drawRight({ g, d, P, mag, res, resK, ic, p }); }
+    const ic = gunIcon(g.id, iconURL({ id: 'gun', gun: g.id }), 50, 22, !!P.electro);
+    // патроны — стеки в инвентаре (ammo.js): запас считаем в выстрелах этого ствола (ракета тратит больше патронов) и в полных магазинах
+    const shotW = Math.max(1, P.weight || 1), res = Math.floor(S.ammo / shotW), mags = mag > 0 ? Math.floor(res / mag) : 0, resK = P.electro ? 1 : Math.min(1, res / Math.max(1, mag * 3 || 60));
+    const practice=p.inRange;
+    $('hud').classList.toggle('inrange',practice);
+    const rk = [practice,g.id, g.loaded, mag, res, mags, P.electro ? 1 : 0, g.reloading ? 1 : 0, !!ic, p.active, ['primary', 'secondary', 'electro'].map((k) => (p.slots[k] ? p.slots[k].id : '-')).join(','), PIX.S].join(':');
+    if (rk !== H.rk) { H.rk = rk; drawRight({ practice, g, d, P, mag, res, mags, resK, ic, p }); }
     if (H.gun !== g) {
       // имя ствола и модификации — над панелью, гаснет через пару секунд
       H.gun = g; H.tagT = t;
@@ -88,6 +95,14 @@ export const hud = {
       if (n > 1) { const t = smallText(String(n), PAL.gold_); g.drawImage(t, 20 - t.width, 20 - t.height + 1); }
       fit(c); c.title = `${b.nm}: ${b.ds}`; el.appendChild(c);
     }
+    // бонусы свежих напитков (fresh.js): иконка и секунды до конца
+    for (const f of freshList()) {
+      const c = cv(20, 20), g = c.getContext('2d');
+      g.drawImage(panel(20, 20, { c: 4, ol: 1, bv: 2, seed: f.key.length + 3 }), 0, 0);
+      g.drawImage(emojiIcon(f.ic, 14), 3, 3);
+      const t = smallText(String(Math.ceil(f.left)), PAL.gold_); g.drawImage(t, 20 - t.width, 20 - t.height + 1);
+      fit(c); c.title = `${f.nm}: ${f.ds}`; el.appendChild(c);
+    }
   },
   zone() {
     const r = W.run; if (!r) return;
@@ -107,7 +122,7 @@ export const hud = {
     g.drawImage(panel(MW, MH, { c: 5, seed: 9 }), 0, 0);
     g.save(); g.beginPath(); g.rect(5, 5, MW - 10, MH - 10); g.clip();
     const ox = Math.floor(MW / 2 - (cur.x + 0.5) * CS), oy = Math.floor(MH / 2 - (cur.y + 0.5) * CS);
-    const col = { boss: '#c83a2a', shop: '#d8b030', treasure: '#ffd060', secret: '#8a6ac8', start: '#6a8a5a', wshop: '#d8a050', forge: '#d8a050', augment: '#60d0c0', vending: '#c8a040', mystery: '#c8a2ff', sacrifice: '#a02020', quiet: '#60a0d0' };
+    const col = { boss: '#c83a2a', shop: '#d8b030', treasure: '#ffd060', secret: '#8a6ac8', start: '#6a8a5a', wshop: '#d8a050', forge: '#d8a050', augment: '#60d0c0', vending: '#c8a040', mystery: '#c8a2ff', sacrifice: '#a02020', quiet: '#60a0d0', point: '#5affd0' };
     const cells = [...f.cells.values()];
     for (const c2 of cells) {
       const known = c2.visited || c2.mapped || (c2.type !== 'secret' && cells.some((n) => n.visited && Math.abs(n.x - c2.x) + Math.abs(n.y - c2.y) === 1 && n.doors[DIRS.findIndex((d) => d[0] === c2.x - n.x && d[1] === c2.y - n.y)]));
@@ -145,9 +160,26 @@ export const hud = {
   },
   prompt(html) { const el = $('prompt'); if (!html) { el.style.display = 'none'; return; } el.style.display = 'block'; if (el._h !== html) { el.innerHTML = html; el._h = html; } },
   toast(t, ms = 2400) { const d = document.createElement('div'); d.className = 'pf'; d.textContent = t; $('toasts').appendChild(d); setTimeout(() => d.remove(), ms); while ($('toasts').children.length > 4) $('toasts').firstChild.remove(); },
-  subtitle(who, line) {
+  // поднятая вещь: «+ Название» над портретом; кружок — цвет редкости (itemColor)
+  pickup(nm, col) {
+    const box = $('pickups'), L = $('hudL'); if (!box || !L || !nm) return;
+    const r = L.getBoundingClientRect(), B = $('buffs'), br = B && B.children.length ? B.getBoundingClientRect() : null;
+    box.style.left = Math.round(r.left) + 'px';
+    box.style.bottom = Math.round(innerHeight - (br && br.top < r.top ? br.top : r.top) + 8) + 'px';
+    const d = document.createElement('div'); d.className = 'pk';
+    const i = document.createElement('canvas'); i.width = 7; i.height = 7; i.className = 'pkd';
+    const g = i.getContext('2d'); g.fillStyle = col || '#c8c0a8';
+    DOT7.forEach(([x, w], y) => g.fillRect(x, y, w, 1));
+    const s = document.createElement('span'); s.textContent = '+ ' + nm;
+    d.append(i, s); box.appendChild(d);
+    while (box.children.length > 5) box.firstChild.remove();
+    setTimeout(() => d.classList.add('out'), 1500);
+    setTimeout(() => d.remove(), 1900);
+  },
+  // ms — сколько висит (длинной реплике спутницы нужно больше времени на чтение)
+  subtitle(who, line, ms = 2600) {
     const d = document.createElement('div'); d.innerHTML = `<b>${who}:</b> ${line}`; $('subs').appendChild(d);
-    setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 450); }, 2600);
+    setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 450); }, ms);
     while ($('subs').children.length > 3) $('subs').firstChild.remove();
   },
   hit(kill) { H.hitT = performance.now(); H.kill = !!kill; },
@@ -160,7 +192,7 @@ export const hud = {
     const gap = 3 + Math.min(12, Math.round(st.spread * 90));
     const empty = st.mag > 0 && st.loaded <= 0, blink = Math.floor(now / 250) % 2;
     const rel = st.reloadK != null ? Math.round(st.reloadK * 15) : -1;
-    const key = [gap, H.enemy, hitOn ? (H.kill ? 2 : 1) : 0, rel, empty ? blink : -1, PIX.S].join(':');
+    const key = [gap, H.enemy, hitOn ? (H.kill ? 2 : 1) : 0, rel, st.electro, empty ? blink : -1, PIX.S].join(':');
     if (key === H.xk) return; H.xk = key;
     const N = 41, c0 = 20, g = setCanvasSize($('hudX'), N, N);
     const col = H.enemy ? [232, 80, 66] : [236, 228, 218];
@@ -174,7 +206,7 @@ export const hud = {
       for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let k = 4; k <= 7; k++) { g.fillStyle = css(PAL.ink2); g.fillRect(c0 + sx * k - 1, c0 + sy * k - 1, 3, 3); }
       for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let k = 4; k <= 7; k++) { g.fillStyle = css(hc); g.fillRect(c0 + sx * k, c0 + sy * k, 1, 1); }
     }
-    if (rel >= 0) { g.fillStyle = css(PAL.ink2); g.fillRect(c0 - 9, c0 + 12, 19, 5); g.fillStyle = '#3a3234'; g.fillRect(c0 - 8, c0 + 13, 17, 3); g.fillStyle = PAL.gold_; g.fillRect(c0 - 8, c0 + 13, Math.round(17 * rel / 15), 3); }
+    if (rel >= 0) { g.fillStyle = css(PAL.ink2); g.fillRect(c0 - 9, c0 + 12, 19, 5); g.fillStyle = '#3a3234'; g.fillRect(c0 - 8, c0 + 13, 17, 3); g.fillStyle = st.electro ? PAL.blue_ : PAL.gold_; g.fillRect(c0 - 8, c0 + 13, Math.round(17 * rel / 15), 3); }
     else if (empty && blink) { const t = smallText('R', PAL.red_); g.drawImage(t, c0 - Math.floor(t.width / 2), c0 + 11); }
   },
 
@@ -248,19 +280,27 @@ function drawRight(s) {
   if (s.ic) g.drawImage(s.ic, Math.floor(26 + (PW - 30 - s.ic.width) / 2), Math.floor(4 + (split - 4 - s.ic.height) / 2));
   // патроны: в магазине крупно, запас мелко; при перезарядке — полоска
   const by = split + 2, bh = PH - split - 6;
-  if (s.P.electro && s.d.mag <= 0) g.drawImage(smallText('∞', PAL.blue_), 24, by + 6);
+  if ((s.P.electro || s.practice) && s.d.mag <= 0) g.drawImage(smallText('∞', PAL.blue_), 24, by + 6);
   else if (s.d.mag > 0) {
     const low = s.g.loaded <= Math.max(1, Math.floor(s.mag * 0.25));
     const big = bigText(String(s.g.loaded), s.g.reloading ? '#7a6a6a' : low ? '#ff6a58' : null);
-    const res = smallText('/' + (s.P.electro ? '∞' : String(s.res).padStart(3, '0')), s.P.electro ? PAL.blue_ : PAL.dim);
+    const res = smallText('/' + (s.P.electro || s.practice ? '∞' : String(s.res).padStart(3, '0')), s.P.electro ? PAL.blue_ : PAL.dim);
     const tw = big.width + res.width, x0 = Math.max(16, Math.floor(16 + (PW - box - 22 - tw) / 2));
     g.drawImage(big, x0, by + Math.floor((bh - big.height) / 2) + 1);
     g.drawImage(res, x0 + big.width + 1, by + Math.floor((bh - big.height) / 2) + big.height - res.height + 1);
   } else g.drawImage(smallText(String(s.res), PAL.txt), 30, by + 6);
-  // окошко с патронами: три, два, один или пусто — по запасу
-  const am = s.resK > 0.66 ? sp.b_ammo3 : s.resK > 0.33 ? sp.b_ammo2 : s.resK > 0 ? sp.b_ammo1 : null;
-  if (am) g.drawImage(am, PW - box + Math.floor((box - 6 - am.width) / 2) + 2, by + Math.floor((bh - am.height) / 2) + 1);
-  else { const t = smallText('0', PAL.red_); g.drawImage(t, PW - box / 2 - 3, by + 6); }
+  // окошко с патронами: сколько полных магазинов в запасе (x3); у ствола без магазина — значок по запасу
+  if (s.P.electro || s.practice) { const am = sp.b_ammo3; if (am) g.drawImage(am, PW - box + Math.floor((box - 6 - am.width) / 2) + 2, by + Math.floor((bh - am.height) / 2) + 1); }
+  else if (s.res <= 0) { const t = smallText('0', PAL.red_); g.drawImage(t, PW - box / 2 - 3, by + 6); }
+  else if (s.d.mag > 0) {
+    const am = sp.b_ammo1, t = smallText('x' + s.mags, s.mags ? PAL.txt : PAL.gold_);
+    const tw = (am ? am.width - 2 : 0) + t.width, x0 = PW - box + Math.floor((box - 4 - tw) / 2) + 1;
+    if (am) g.drawImage(am, x0, by + Math.floor((bh - am.height) / 2) + 1);
+    g.drawImage(t, x0 + (am ? am.width - 2 : 0), by + Math.floor((bh - t.height) / 2) + 2);
+  } else {
+    const am = s.resK > 0.66 ? sp.b_ammo3 : s.resK > 0.33 ? sp.b_ammo2 : sp.b_ammo1;
+    if (am) g.drawImage(am, PW - box + Math.floor((box - 6 - am.width) / 2) + 2, by + Math.floor((bh - am.height) / 2) + 1);
+  }
   // слоты 1–3
   ['primary', 'secondary', 'electro'].forEach((k, i) => {
     const on = s.p.active === k, has = !!s.p.slots[k], x = PW - 3 * 19 + i * 19, y = PH + 1, w = 18, h = 14;

@@ -20,7 +20,7 @@ export const ZONES = {
     surf: 'concrete', acoustics: { size: 1, decay: 1.8, wet: 0.2, damp: 4000 },
     amb_: { layers: [{ kind: 'noise', f: 400, v: 0.06, lfo: 0.05, lfoAmt: 250 }], events: ['bark', 'crow', 'creak', 'clank', 'wind', 'bark'], gap: [2, 7] },
     music: { bpm: 92, root: 49, scale: [0, 2, 3, 7, 8], bass: [0, null, 0, null, null, 0, null, 7, 0, null, 0, null, null, 3, null, null], lead: [null, null, null, 3, null, 2, null, 0, null, null, null, null, 7, null, null, null], kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], prog: [0, 0, -4, -2] },
-    enemies: ['Relay', 'Warden', 'Splice', 'Siren', 'Hush', 'hound', 'drone', 'Bastion'], boss: 'warden',
+    enemies: ['Relay', 'Warden', 'Splice', 'Siren', 'Hush', 'hound', 'drone', 'Bastion', 'Granit'], boss: 'warden',
     exitSign: 'ГОРОД',
   },
   construction: {
@@ -30,7 +30,7 @@ export const ZONES = {
     surf: 'gravel', acoustics: { size: 1, decay: 1.6, wet: 0.18, damp: 4500 },
     amb_: { layers: [{ kind: 'noise', f: 600, v: 0.07, lfo: 0.06, lfoAmt: 400 }], events: ['clank', 'hammer', 'creak', 'wind', 'clank'], gap: [2, 6] },
     music: { bpm: 104, root: 46, scale: [0, 1, 5, 7, 8], bass: [0, 0, null, 0, null, 0, 1, null, 0, 0, null, 0, null, 5, null, 1], lead: [null, null, null, null, 7, null, 8, null, null, null, null, null, 5, null, null, null], kick: [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], prog: [0, 1, 0, -2] },
-    enemies: ['Relay', 'Warden', 'Siren', 'Siren', 'Splice', 'drone', 'turret', 'Bastion'], boss: 'colossus',
+    enemies: ['Relay', 'Warden', 'Siren', 'Siren', 'Splice', 'drone', 'turret', 'Bastion', 'Granit'], boss: 'colossus',
     exitSign: 'СТРОЙКА',
   },
   bunker: {
@@ -40,7 +40,7 @@ export const ZONES = {
     surf: 'concrete', acoustics: { size: 0.5, decay: 2.2, wet: 0.45, damp: 3500 },
     amb_: { layers: [{ kind: 'hum', partials: [[50, 0.3], [100, 0.15], [150, 0.06]], v: 0.12 }, { kind: 'noise', f: 300, v: 0.05 }], events: ['drip', 'drip', 'clank', 'creak', 'drip'], gap: [1, 4] },
     music: { bpm: 78, root: 41, scale: [0, 1, 3, 6, 7], bass: [0, null, null, null, 0, null, null, 1, 0, null, null, null, 0, null, 6, null], lead: [null, null, null, null, null, null, 6, null, null, null, null, null, null, null, 7, null], kick: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], prog: [0, 0, 1, -1] },
-    enemies: ['Relay', 'Warden', 'Warden', 'Hush', 'Splice', 'turret', 'drone', 'Bastion'], boss: 'necro',
+    enemies: ['Relay', 'Warden', 'Warden', 'Hush', 'Splice', 'turret', 'drone', 'Bastion', 'Granit'], boss: 'necro',
     exitSign: 'ГЕРМОДВЕРЬ',
   },
   office: {
@@ -70,7 +70,7 @@ export const ZONES = {
     surf: 'tile', acoustics: { size: 1, decay: 3.2, wet: 0.5, damp: 3000 },
     amb_: { layers: [{ kind: 'noise', f: 120, v: 0.12 }, { kind: 'hum', partials: [[42, 0.3], [84, 0.1]], v: 0.08 }], events: ['drip', 'train', 'creak', 'drip', 'clank'], gap: [2, 8] },
     music: { bpm: 88, root: 43, scale: [0, 1, 3, 5, 7, 8, 11], bass: [0, null, null, null, 0, null, 1, null, 0, null, null, null, 0, null, 11, null], lead: [null, null, null, 7, null, null, 8, null, null, null, null, 7, null, 5, null, null], kick: [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], prog: [0, 1, 0, -1] },
-    enemies: ['Relay', 'Splice', 'Splice', 'Siren', 'Siren', 'Hush', 'hound'], boss: 'plague',
+    enemies: ['Relay', 'Splice', 'Splice', 'Siren', 'Siren', 'Hush', 'hound'], boss: 'guardian',
     exitSign: 'МЕТРО',
   },
   highway: {
@@ -80,7 +80,7 @@ export const ZONES = {
     surf: 'concrete', acoustics: { size: 1, decay: 1.2, wet: 0.08, damp: 4000 },
     amb_: { layers: [{ kind: 'noise', f: 350, v: 0.08, lfo: 0.04, lfoAmt: 200 }], events: ['wind', 'car', 'crow', 'thunder', 'creak'], gap: [3, 9] },
     music: { bpm: 112, root: 49, scale: [0, 3, 5, 7, 10], bass: [0, null, 0, 0, null, 0, null, 3, 0, null, 0, 0, null, 5, null, 3], lead: [null, null, null, null, 7, null, null, 10, null, null, null, null, 7, null, 5, null], kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], prog: [0, -2, -4, -2] },
-    enemies: ['Relay', 'Warden', 'Warden', 'Hush', 'hound', 'drone', 'turret', 'Bastion'], boss: 'exec',
+    enemies: ['Relay', 'Warden', 'Warden', 'Hush', 'hound', 'drone', 'turret', 'Bastion', 'Granit'], boss: 'exec',
     exitSign: 'ТРАССА М-11',
   },
   port: {
@@ -90,7 +90,7 @@ export const ZONES = {
     surf: 'concrete', acoustics: { size: 1, decay: 1.5, wet: 0.15, damp: 4000 },
     amb_: { layers: [{ kind: 'noise', f: 300, v: 0.1, lfo: 0.11, lfoAmt: 250 }], events: ['gull', 'wave', 'gull', 'foghorn', 'creak', 'clank', 'wave'], gap: [1.5, 6] },
     music: { bpm: 90, root: 46, scale: [0, 2, 3, 7, 8], bass: [0, null, null, 0, null, null, 7, null, 0, null, null, 0, null, null, 8, null], lead: [null, null, 3, null, 2, null, 0, null, null, null, null, null, 7, null, null, null], kick: [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1], prog: [0, -4, -2, 0] },
-    enemies: ['Relay', 'Hush', 'Splice', 'Warden', 'Siren', 'drone', 'hound', 'Bastion'], boss: 'butcher',
+    enemies: ['Relay', 'Hush', 'Splice', 'Warden', 'Siren', 'drone', 'hound', 'Bastion', 'Granit'], boss: 'butcher',
     exitSign: 'ПОРТ',
   },
   mall: {
@@ -132,7 +132,7 @@ export const LINKS = {
 // Зоны без точки высадки — для тестов и катсцен из редактора
 LINKS.depot = {
   metro: 'на поезде по линии до соседней станции', town: 'на поезде по тоннелю к клубу', highway: 'на поезде по тоннелю к автомастерской у шоссе',
-  forest: 'на поезде по старому тоннелю к лесу', office: 'на поезде по тоннелю до станции «Деловая»', construction: 'на поезде по тоннелю к котловану новой станции',
+  forest: 'на поезде по старому тоннелю к лесу', office: 'на поезде до подземной парковки', construction: 'на поезде по тоннелю к котловану новой станции',
   bunker: 'на поезде по служебному тоннелю к бункеру', skyscraper: 'на поезде по тоннелю к шахте небоскрёбов', port: 'на поезде по тоннелю до конечной «Морская»',
   mall: 'на поезде по тоннелю к переходу в ТЦ',
 };

@@ -21,6 +21,7 @@
   <div id="dmg"></div>
   <div id="subs"></div>
   <div id="toasts"></div>
+  <div id="pickups"></div>
   <div id="boss"><div class="nm" id="bossnm"></div><canvas id="bossbar" class="pxc"></canvas></div>
   <div id="prompt"></div>
   <div id="clickhint">КЛИКНИ ПО ЭКРАНУ, ЧТОБЫ ЗАХВАТИТЬ МЫШЬ</div>
@@ -40,8 +41,12 @@
   <div class="ranks" id="rankLine"></div>
 </div>
 <div class="scr" id="routeScr">
-  <div class="navgrid" id="routeView"></div>
-  <button class="navgo" id="bGo">В РЕЙД</button>
+  <div id="navPin"><span id="navLabel"></span></div>
+  <div id="navSide">
+    <h1>НАВИГАЦИЯ</h1>
+    <div id="routeView"></div>
+    <button class="navgo" id="bGo">В РЕЙД</button>
+  </div>
 </div>
 <div class="scr side" id="keysScr">
   <h1 class="px">УПРАВЛЕНИЕ</h1>
@@ -49,8 +54,8 @@
     <div><b>WASD</b> движение</div><div><b>Мышь</b> обзор</div><div><b>ЛКМ</b> огонь</div><div><b>ПКМ</b> прицел</div>
     <div><b>Shift</b> спринт</div><div><b>Пробел</b> кувырок</div><div><b>F</b> пинок</div><div><b>R</b> перезарядка</div>
     <div><b>1 2 3 / Q</b> оружие</div><div><b>Колесо</b> смена</div><div><b>G</b> бомба</div><div><b>H</b> ремкомплект</div>
-    <div><b>E</b> взаимодействие</div><div><b>Tab</b> инвентарь и хабар</div><div><b>M</b> карта</div><div><b>Esc</b> пауза</div><div><b>Бомба</b> вскрывает треснувшие стены</div>
-    <div><b>R</b> повернуть вещь</div><div><b>ПКМ</b> переложить вещь</div><div><b>Shift+клик</b> продать</div><div><b>2×клик</b> использовать</div><div><b>Alt+Enter</b> полный экран</div>
+    <div><b>E</b> взаимодействие</div><div><b>T</b> спутница: за мной / стой</div><div><b>T</b> с прицелом на враге: бей его</div><div><b>Tab</b> инвентарь и хабар</div><div><b>M</b> карта</div><div><b>Esc</b> пауза</div><div><b>Бомба</b> вскрывает треснувшие стены</div>
+    <div><b>R</b> повернуть вещь</div><div><b>ПКМ</b> переложить вещь</div><div><b>Shift+клик</b> продать</div><div><b>2×клик</b> использовать</div><div><b>F10</b> полный экран</div>
   </div>
   <button class="btn" id="bKeysBack">Назад</button>
 </div>
@@ -82,47 +87,61 @@
   <div class="invcol eqcol">
     <h1 class="px">СКЛАД</h1>
     <h2 class="px" id="stashMoney"></h2>
-    <h3>ОСНОВНОЙ</h3><div id="sl_primary" class="slotgun"></div>
-    <h3>ЗАПАСНОЙ</h3><div id="sl_secondary" class="slotgun"></div>
-    <h3>ЭЛЕКТРО</h3><div id="sl_electro" class="slotgun"></div>
+    <div class="kpanel kcol" id="stashGear"><div class="ktitle">СНАРЯЖЕНИЕ</div>
+    <div id="sl_primary" class="slotgun"></div>
+    <div id="sl_secondary" class="slotgun"></div>
+    <div id="sl_electro" class="slotgun"></div>
+    <div id="sl_melee" class="slotgun gearslot"></div><div id="sl_gadget" class="slotgun gearslot"></div>
     <h3 id="impTitle">ИМПЛАНТЫ</h3><div id="sl_imps" class="improw"></div>
+    </div>
     <button class="btn" id="bStashBack">‹ Назад</button>
   </div>
-  <div class="invcol">
-    <h3 class="colhead" id="invTitle">ИНВЕНТАРЬ</h3>
+  <div class="invcol kpanel">
+    <div class="ktitle" id="invTitle">ИНВЕНТАРЬ</div>
     <h3>КАРМАНЫ</h3><div id="g_pockets"></div>
     <h3 id="bagTitle">РЮКЗАК</h3><div id="g_backpack"></div>
     <h3>ПОДСУМОК</h3><div id="g_secure"></div>
   </div>
-  <div class="invcol">
-    <h3 class="colhead" id="stashTitle">СКЛАД</h3><div class="stashwrap"><div id="g_stash"></div></div>
+  <div class="invcol kpanel">
+    <div class="ktitle" id="stashTitle">СКЛАД</div><div class="stashwrap"><div id="g_stash"></div></div>
     <div id="sellZone"></div>
     <button class="btn" id="bSellAll">Продать весь хабар</button>
   </div>
-  <div class="invcol shopcol">
+  <div class="invcol inspcol" id="inspCol"></div>
+  <div id="stashPop" class="inspop"></div>
+  <div class="invcol shopcol kpanel">
+    <div class="ktitle" id="shopTitle"></div>
     <div class="tabs"><button class="tab on" data-t="shop">Лавка</button><button class="tab" data-t="up">Апгрейды</button></div>
     <div class="stashbody" id="stashBody"></div>
     <div class="small" id="stashNote"></div>
   </div>
 </div>
 <div class="scr invscr" id="invScr">
-  <div class="invcol eqcol">
-    <h1 class="px">СНАРЯЖЕНИЕ</h1>
-    <h3>ОСНОВНОЙ</h3><div id="ri_primary" class="slotgun"></div>
-    <h3>ЗАПАСНОЙ</h3><div id="ri_secondary" class="slotgun"></div>
-    <h3>ЭЛЕКТРО</h3><div id="ri_electro" class="slotgun"></div>
-    <h3>ИМПЛАНТЫ</h3><div id="ri_imps" class="improw"></div>
-  </div>
-  <div class="invcol">
-    <h3 class="colhead" id="ri_invTitle">ИНВЕНТАРЬ</h3>
+  <div class="invcol kpanel" id="ri_invPanel">
+    <div class="ktabs"><button class="ktab on" data-t="inv"><span id="ri_invTitle">ИНВЕНТАРЬ</span></button><button class="ktab" data-t="imp"><span>ИМПЛАНТЫ</span></button><button class="ktab" data-t="buffs"><span>БАФЫ</span></button></div>
+    <div class="kviews">
+    <div class="kview on" data-v="inv">
     <h3>КАРМАНЫ</h3><div id="ri_pockets"></div>
+    <h3>РАЗГРУЗКА</h3><div id="ri_rig"></div>
     <h3>РЮКЗАК</h3><div id="ri_backpack"></div>
     <h3>ПОДСУМОК</h3><div id="ri_secure"></div>
     <div class="small" id="riVal"></div>
+    </div>
+    <div class="kview kimp" data-v="imp"><div class="ksil"><canvas id="ri_sil"></canvas></div><div class="kimplist" id="ri_implist"></div></div>
+    <div class="kview" data-v="buffs"><div class="kbuffs" id="ri_buffs"></div></div>
+    </div>
   </div>
-  <div class="invcol" id="ri_lootcol">
-    <h3 id="ri_lootnm">ЯЩИК</h3><div id="ri_loot"></div>
+  <div class="invcol kpanel" id="ri_lootcol">
+    <div class="ktitle" id="ri_lootnm">ЯЩИК</div><div id="ri_loot"></div>
     <button class="btn" id="bTakeAll">Забрать всё</button>
+  </div>
+  <div class="invcol inspcol" id="ri_inspCol"></div>
+  <div id="ri_gunRack" aria-label="Слоты снаряжения">
+    <div class="rk"><i>1</i><div id="ri_primary" class="slotgun"></div></div>
+    <div class="rk"><i>2</i><div id="ri_secondary" class="slotgun"></div></div>
+    <div class="rk"><i>3</i><div id="ri_electro" class="slotgun"></div></div>
+    <div class="rk"><i>F</i><div id="ri_melee" class="slotgun gearslot"></div></div>
+    <div class="rk"><i>G</i><div id="ri_gadget" class="slotgun gearslot"></div></div>
   </div>
 </div>
 <div class="scr side" id="settingsScr">
@@ -134,6 +153,7 @@
   <div class="setrow"><span>Гул техники</span><input type="range" id="sHum" min="0" max="1" step="0.05"></div>
   <div class="setrow"><span>Размер интерфейса</span><select id="sUi"><option value="0">авто</option><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option></select></div>
   <div class="setrow"><span>Во весь экран</span><input type="checkbox" id="sFs"></div>
+  <div class="setrow"><span>Без мерцания и вспышек</span><input type="checkbox" id="sNoFlash"></div>
   <div class="setrow"><span>Дымка</span><select id="sFog"><option value="1">густая (Silent Hill)</option><option value="0.6">лёгкая</option></select></div>
   <button class="btn" id="bSetBack">Назад</button>
 </div>
@@ -144,7 +164,6 @@
   <div class="shopleft">
     <div class="shopplate"><span id="shopName">РЯБЬ</span><small id="shopRole">торговка</small></div>
     <div id="shopLine"></div>
-    <div class="shophint">Клик по лоту — купить · Esc / E — уйти</div>
   </div>
   <div class="shopright">
     <div class="shophead">ТОВАР <span id="shopCoins"></span></div>

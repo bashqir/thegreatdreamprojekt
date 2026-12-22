@@ -23,6 +23,10 @@ export const GROUPS = {
 };
 
 export async function initPhysics() { await RAPIER.init(); R = RAPIER; }
+// точная проверка по модели: у реквизита — его объект в сцене, у моделей из редактора — их треугольники (owner.fine)
+const FRC = new THREE.Raycaster(), FO = new THREE.Vector3(), FD = new THREE.Vector3();
+export const FINE_CAM = { cam: null };   // спрайтам в модели лучу нужна камера (game.js ставит W.camera)
+const fineOf = (ow) => (!ow ? null : ow.fine ? ow.fine : ow.obj && ow.def ? ow.obj : null);
 
 export class Physics {
   constructor() {
@@ -42,6 +46,16 @@ export class Physics {
     const body = this.world.createRigidBody(bd);
     const c = this.world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setCollisionGroups(GROUPS.static).setFriction(friction), body);
     if (owner) this.colliderOwner.set(c.handle, owner);
+    return { body, collider: c };
+  }
+  // наклонённый неподвижный блок (скаты крыш): поворот по осям Y, затем X и Z
+  riverMesh(vertices,indices) {
+    this.world.createCollider(R.ColliderDesc.trimesh(vertices,indices,R.TriMeshFlags.FIX_INTERNAL_EDGES).setCollisionGroups(GROUPS.static));
+  }
+  staticBoxR(x, y, z, hx, hy, hz, ry = 0, rx = 0, rz = 0) {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ'));
+    const body = this.world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x, y, z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
+    const c = this.world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setCollisionGroups(GROUPS.static).setFriction(0.9), body);
     return { body, collider: c };
   }
   staticCyl(x, y, z, hh, r, owner = null) {
@@ -116,9 +130,9 @@ export class Physics {
     }
   }
   // луч: вернёт {point, normal, toi, collider, owner} или null
-  ray(o, d, max, groups = GROUPS.rayWorld, excludeCollider = null) {
+  ray(o, d, max, groups = GROUPS.rayWorld, excludeCollider = null, pred = null) {
     const ray = new R.Ray(o, d);
-    const hit = this.world.castRayAndGetNormal(ray, max, true, undefined, groups, excludeCollider || undefined);
+    const hit = this.world.castRayAndGetNormal(ray, max, true, undefined, groups, excludeCollider || undefined, undefined, pred || undefined);
     if (!hit) return null;
     const t = hit.timeOfImpact ?? hit.toi;
     return {
@@ -127,10 +141,31 @@ export class Physics {
       owner: this.colliderOwner.get(hit.collider.handle) || null,
     };
   }
+  // луч для пуль и взгляда (автор 2026-12-02: «хитбоксы автомобилей всё ещё квадратные — невозможно вести перестрелки на шоссе»):
+  // коробка столкновения предмета — только первый отбор. Попал в коробку машины, автобуса, мебели, модели из редактора —
+  // проверяем треугольники самой модели; мимо модели (над капотом, под днищем, в окно без стекла) — летит дальше
+  rayFine(o, d, max, groups = GROUPS.rayWorld) {
+    let skip = null;
+    for (let k = 0; k < 6; k++) {
+      const h = this.ray(o, d, max, groups, null, skip ? (c) => !skip.has(c.handle) : null);
+      if (!h) return null;
+      const fine = fineOf(h.owner);
+      if (!fine) return h;
+      FRC.set(FO.set(o.x, o.y, o.z), FD.set(d.x, d.y, d.z)); FRC.near = Math.max(0, h.toi - 0.08); FRC.far = max; FRC.camera = FINE_CAM.cam;
+      fine.updateMatrixWorld(true);
+      let m = null; try { m = FRC.intersectObject(fine, true).find((x) => x.face && !(x.object.material && x.object.material.userData && x.object.material.userData.noHit)); } catch (e) { m = null; }
+      if (m) {
+        const n = m.face.normal.clone().transformDirection(m.object.matrixWorld); if (n.dot(FD) > 0) n.negate();
+        return { toi: m.distance, point: m.point.clone(), normal: n, collider: h.collider, owner: h.owner };
+      }
+      (skip ||= new Set()).add(h.collider.handle);
+    }
+    return null;
+  }
   los(a, b, groups = GROUPS.rayWorld) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; const L = Math.hypot(dx, dy, dz);
     if (L < 1e-3) return true;
-    const h = this.ray(a, { x: dx / L, y: dy / L, z: dz / L }, L - 0.05, groups);
+    const h = this.rayFine(a, { x: dx / L, y: dy / L, z: dz / L }, L - 0.05, groups);
     return !h;
   }
   // всё, что в шаре — для взрывов и пинков
@@ -178,6 +213,8 @@ export class Physics {
     ch.grounded = ch.ctl.computedGrounded();
     return n;
   }
+  // поставить персонажа в точку без проверки столкновений (паркур ведёт тело по своей траектории)
+  placeCharacter(ch, x, y, z) { const n = { x, y, z }; ch.body.setNextKinematicTranslation(n); ch.body.setTranslation(n, true); ch.grounded = false; }
   removeCharacter(ch) {
     this.world.removeCharacterController(ch.ctl);
     this.world.removeRigidBody(ch.body);

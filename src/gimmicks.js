@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { W, emit, later } from './state.js';
+import { buildProp } from './props.js';
 import { mat, tessellate } from './ps1.js';
 import { audio } from './audio.js';
 import { explode, damageProp, spawnLoose } from './combat.js';
@@ -12,6 +13,7 @@ import { GROUPS, R } from './physics.js';
 import { labelTex } from './textures.js';
 import { rand, pick, clamp, chance } from './util.js';
 
+import { flock } from './forest-birds.js';
 let G = null;   // состояние фишек текущей комнаты
 const V = new THREE.Vector3();
 
@@ -82,22 +84,29 @@ function buildTrain() {
 }
 
 // ================================================================== звук движущегося поезда
+// все живые гулы поездов: при смене комнаты и пересборке депо их глушат (stopTrainLoops). Раньше гул поезда, который ехал
+// в момент пересборки депо, оставался висеть навсегда, такие копились и гудели и в рейде (автор: гул растёт)
+const LOOPS = new Set();
+export function stopTrainLoops() { for (const l of [...LOOPS]) l.stop(); }
+export const trainLoopCount = () => LOOPS.size;
 function movingLoop() {
   const A = audio; if (!A.ready) return null;
   const ctx = A.ctx;
   const n = ctx.createBufferSource(); n.buffer = A.noiseBuf; n.loop = true;
   const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300;
-  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 42; const og = ctx.createGain(); og.gain.value = 0.25;
+  const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 42; const og = ctx.createGain(); og.gain.value = 0.12;   // была «пила» — гудела на весь депо
   const m = ctx.createGain(); m.gain.value = 0;
   n.connect(f).connect(m); o.connect(og).connect(m);
   const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 4; p.rolloffFactor = 0.9;
-  m.connect(p); const out = ctx.createGain(); out.gain.value = 1.2; p.connect(out); out.connect(A.deaf);
+  m.connect(p); const out = ctx.createGain(); out.gain.value = 0.75; p.connect(out); out.connect(A.deaf);
   const send = ctx.createGain(); send.gain.value = 0.8; out.connect(send); send.connect(A.revSend);
   n.start(); o.start();
-  return {
+  const L = {
     set(pos, vol, speed) { const t = ctx.currentTime; p.positionX.setTargetAtTime(pos.x, t, 0.03); p.positionY.setTargetAtTime(pos.y, t, 0.03); p.positionZ.setTargetAtTime(pos.z, t, 0.03); m.gain.setTargetAtTime(vol, t, 0.1); f.frequency.setTargetAtTime(200 + speed * 60, t, 0.1); o.frequency.setTargetAtTime(30 + speed * 1.5, t, 0.1); },
-    stop() { try { m.gain.setTargetAtTime(0, ctx.currentTime, 0.2); setTimeout(() => { n.stop(); o.stop(); out.disconnect(); }, 1200); } catch (e) { } },
+    stop() { if (!LOOPS.has(this)) return; LOOPS.delete(this); try { m.gain.setTargetAtTime(0, ctx.currentTime, 0.2); setTimeout(() => { try { n.stop(); o.stop(); } catch (e) { } out.disconnect(); }, 1200); } catch (e) { } },
   };
+  LOOPS.add(L);
+  return L;
 }
 function horn(pos) {
   const A = audio; if (!A.ready) return; const t = A.ctx.currentTime;
@@ -109,12 +118,13 @@ function brakes(pos) { const A = audio; if (!A.ready) return; const t = A.ctx.cu
 // ================================================================== твёрдый поезд
 // подвижный коллайдер состава (кинематическое тело в группе «статика»): сквозь вагоны не пройти ни Санко, ни врагам,
 // пули и камера в них упираются. Пока поезд не виден (в тоннеле, ушёл) — тело под полом. len — длина состава, axis — ось пути
-export function trainCollider(len, axis) {
+export function trainCollider(len, axis, width=2.8, height=3.8, yaw=0) {
   const ph = W.phys; if (!ph || !R) return { set() { }, dispose() { } };
   const world = ph.world;
   const body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -60, 0));
-  const hx = axis === 'x' ? len / 2 : 1.4, hz = axis === 'x' ? 1.4 : len / 2;
-  world.createCollider(R.ColliderDesc.cuboid(hx, 1.9, hz).setTranslation(0, 1.9, 0).setCollisionGroups(GROUPS.static), body);
+  const hx = axis === 'x' ? len / 2 : width/2, hz = axis === 'x' ? width/2 : len / 2;
+  if(yaw) body.setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw),true);
+  world.createCollider(R.ColliderDesc.cuboid(hx, height/2, hz).setTranslation(0, height/2, 0).setCollisionGroups(GROUPS.static), body);
   return {
     set(p, on) { if (ph !== W.phys) return; body.setNextKinematicTranslation(on && p ? { x: p.x, y: p.y, z: p.z } : { x: 0, y: -60, z: 0 }); },
     dispose() { if (ph === W.phys) { try { world.removeRigidBody(body); } catch (e) { } } },
@@ -122,9 +132,26 @@ export function trainCollider(len, axis) {
 }
 
 // ================================================================== линия поезда
-const STATIONS = ['Морская', 'Деловая', 'Заводская', 'Парковая', 'Площадь Труда', 'Северный вокзал'];
+// Порядок картинок metro_signs. A01..A11 и B01..B11, пересадка A06/B06.
+const STATIONS = [
+  'Кита-Наги', 'Сакурагаока', 'Аобадай', 'Токиватё', 'Сиякусё-маэ', 'Нагихама-Тюо',
+  'Хатимантё', 'Кюсигай', 'Минамитё', 'Конан', 'Минами-Футо',
+  'Нисихама', 'Синмати', 'Когёданти', 'Хигаси-Кодзё-маэ', 'Синтосин', 'Нагихама-Тюо',
+  'Хигасигути', 'Сироканэмати', 'Юмэмигаока', 'Дзинкодзима-гути', 'Хигаси-Футо',
+];
+function platformSign(tr) {
+  let index, best = Infinity;
+  for (const p of W.room.props) {
+    if (p.id !== 'station_sign') continue;
+    const n = p.obj?.userData.stationIndex;
+    const distance = Math.abs((tr.axis === 'x' ? p.z : p.x) - tr.off);
+    if (STATIONS[n] && distance < best) { index = n; best = distance; }
+  }
+  return index ?? Math.abs(Math.trunc(W.room.cell.seed || 0)) % STATIONS.length;
+}
 class TrainLine {
   constructor(tr) {
+    this.station = platformSign(tr);
     this.tr = tr; this.train = buildTrain(); this.train.visible = false; W.room.group.add(this.train);
     if (tr.axis === 'z') this.train.rotation.y = -Math.PI / 2;
     this.state = 'idle'; this.t = rand(5, 11); this.s = 0; this.v = 0; this.dir = 1; this.hitSet = new Set();
@@ -145,7 +172,12 @@ class TrainLine {
         this.state = 'warn'; this.t = 4.5; this.dir = chance(0.5) ? 1 : -1;
         this.stopHere = tr.stop && chance(0.4); this.hitSet.clear();
         audio.syn('train', { pos: this.mouth(), vol: 1.1, noOcc: true });
-        if (tr.stop) { chime(); emit('subtitle', 'Динамики', this.stopHere ? 'Поезд прибывает на станцию. Отойдите от края платформы.' : 'Поезд проследует без остановки. Отойдите от края платформы!'); }
+        if (this.stopHere) {
+          if (this.station % 11 === 0) this.dir = 1;
+          if (this.station % 11 === 10) this.dir = -1;
+          chime();
+          emit('subtitle', 'Динамики', 'Поезд прибывает на станцию. Отойдите от края платформы.');
+        }
         // без подсказок (автор): о поезде говорят гул, ветер из тоннеля, свет фар и гудок
       }
       return;
@@ -174,7 +206,7 @@ class TrainLine {
       if (Math.abs(this.s) > this.far + 1 && Math.sign(this.s) === this.dir) this.finish();
     } else if (this.state === 'stopped') {
       this.t -= dt; this.place();
-      if (this.t < 1.5 && !this.closing) { this.closing = true; chime(); emit('subtitle', 'Динамики', `Осторожно, двери закрываются. Следующая станция — «${pick(STATIONS)}».`); }
+      if (this.t < 1.5 && !this.closing) { this.closing = true; chime(); emit('subtitle', 'Динамики', `Осторожно, двери закрываются. Следующая станция «${STATIONS[this.station + this.dir]}».`); }
       if (this.t <= 0) { this.state = 'leave'; this.closing = false; this.braked = false; }
     }
   }
@@ -209,7 +241,7 @@ class TrainLine {
       this.hitSet.add(e);
       const side = Math.sign(this.lat(e.pos)) || 1;
       const dir = this.P(0, side).sub(this.P(0, 0)).normalize().add(this.P(this.dir, 0).sub(this.P(0, 0)).multiplyScalar(1.5)).normalize();
-      e.damage(e.isBoss ? 220 : 9999, { dir, point: e.chestPos(), push: 18, kind: 'train', source: 'train' });
+      e.damage(e.isBoss ? 220 : 9999, { dir, point: e.chestPos(), push: 18, kind: 'train', source: 'train', speed: this.v });
       W.fx.sparks(e.chestPos(), 30); audio.syn('metal', { pos: e.pos, pitch: 0.6, vol: 1.2 });
       if (!e.isBoss) emit('subtitle', e.def.nm, pick(['...!', 'Поезд!!', 'Нет-нет-нет—']));
     }
@@ -222,7 +254,7 @@ class TrainLine {
   }
   openDoors() {
     audio.syn('shutter', { pos: this.P(0, 0, 1), vol: 0.5 });
-    emit('subtitle', 'Динамики', 'Станция. Двери открываются.');
+    emit('subtitle', 'Динамики', `Станция «${STATIONS[this.station]}». Двери открываются.`);
     // из вагона выходят — если на станции идёт бой
     if (W.room.locked && this.tr.edge && W.enemies.filter((e) => !e.dead).length < 7) {   // без платформы — некуда выходить
       const side = -Math.sign(this.tr.edge || 1) * -1;
@@ -240,7 +272,58 @@ const randi2 = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
 export { buildTrain, carMesh, movingLoop, horn, brakes, chime };   // + trainCollider (выше)
 
 // ================================================================== прочие зоны
+// Движение по локальной оси +Z префаба. Один удар на персонажа за проезд.
+function traffic(room, pr) {
+  const {yaw,half,speed,pause}=pr.o.route, truck=pr.id==='fleet_semi';
+  const car=buildProp(pr.id,{},pr); if(!car) return;
+  const dir=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)), mid=new THREE.Vector3(pr.x,pr.y,pr.z);
+  const length=truck?14.4:4.22, width=truck?2.68:1.81, h=truck?3.96:1.18;
+  const col=trainCollider(length,'z',width,h,yaw), hit=new Set();
+  car.rotation.y=pr.rot; car.visible=false; room.group.add(car);
+  let wait=1, dist=-half, honked=false;
+  return {dispose:()=>col.dispose(),update(dt){
+    if(wait>0){wait-=dt;return;}
+    if(!honked){
+      audio.play(truck?'truck-horn-pls':'car-horn-beep',{pos:mid.clone().addScaledVector(dir,-Math.min(half,room.hw*.8)),vol:.72});
+      honked=true; wait=.85;return;
+    }
+    dist+=dt*speed;
+    if(dist>half){
+      car.visible=false; col.set(null,false); wait=pause; dist=-half; hit.clear(); honked=false; return;
+    }
+    car.visible=true; car.position.copy(mid).addScaledVector(dir,dist); col.set(car.position,true);
+    for(const a of [W.player,...W.enemies]){
+      if(!a || a.dead || hit.has(a) || a.pos.y>pr.y+h-.05 || a.pos.y<pr.y-1.6) continue;
+      const dx=a.pos.x-car.position.x, dz=a.pos.z-car.position.z;
+      if(Math.abs(dx*dir.z-dz*dir.x)>width/2+.34 || Math.abs(dx*dir.x+dz*dir.z)>length/2+.36) continue;
+      hit.add(a);
+      a.damage(a===W.player?(truck?35:18):(truck?90:48),{dir:dir.clone(),point:a.chestPos?.()||a.pos.clone(),push:10,kind:'crush'});
+    }
+  }};
+}
 function initForest(room) {
+  const birds=flock(room,room.props.filter(p=>p.id.startsWith('tree_')&&p.id!=='tree_dead'));
+  G.lines.push(birds);
+  room.flushBirds=origin=>birds.flush(origin);
+  const trees=room.props.filter(p=>['tree_momiji','tree_sugi','tree_matsu','tree_birch'].includes(p.id));
+  if(trees.length){
+    const leaves=new THREE.InstancedMesh(new THREE.PlaneGeometry(.105,.065),mat(null,0xffffff,{side:'double'}),Math.min(96,trees.length*9));
+    leaves.frustumCulled=false; leaves.count=Math.min(96,trees.length*9);
+    const dummy=new THREE.Object3D();
+    for(let i=0;i<leaves.count;i++) leaves.setColorAt(i,new THREE.Color(trees[i%trees.length].id==='tree_momiji'?0xc1713e:0x929858));
+    room.group.add(leaves);
+    G.lines.push({dispose(){leaves.geometry.dispose();leaves.dispose();},update(dt){
+      const t=W.time, p=W.player.pos;
+      for(let i=0;i<leaves.count;i++){
+        const tree=trees[i%trees.length], a=i*2.39, phase=(i*.618+t*.12)%1;
+        const x=tree.x+Math.sin(a)*1.25+phase*1.6+.38*Math.cos(a+t*2), z=tree.z+Math.cos(a)*1.35+.3*Math.sin(t*3+a);
+        const flutter=Math.max(0,1-Math.hypot(p.x-x,p.z-z)/1.6)*Math.min(1,Math.hypot(W.player.vel.x,W.player.vel.z)/4);
+        dummy.position.set(x,tree.y+.035+Math.max(0,1-phase*1.5)*4+flutter*.5,z);
+        dummy.rotation.set(phase>.67?Math.PI/2:a+t*4,a+t,0);dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);
+      }
+      leaves.instanceMatrix.needsUpdate=true;
+    }});
+  }
   G.bushes = room.props.filter((p) => p.id === 'bush');
   for (const p of room.props) if (p.id === 'tree_dead') { p.hp = 40; p.def = { ...p.def, hp: 40 }; p.fallTree = true; }
 }
@@ -291,18 +374,19 @@ function fuelFire(pos, r = 2.4, t = 8) {
 }
 // стройка: грузы на тросах
 function initConstruction(room) {
-  if (!room.indoor) {
-    const n = room.w * room.d > 300 ? 2 : 1;
+  if (!room.indoor || room.craneLoads) {
+    const n = room.craneLoads?.length || (room.w * room.d > 300 ? 2 : 1);
     G.loads = [];
     for (let i = 0; i < n; i++) {
-      const at = W.nav.randomFree(room.entry, 6);
-      const g = new THREE.Group(); g.position.set(at.x, 6.5, at.z);
+      const marker=room.craneLoads?.[i];
+      const at = marker ? new THREE.Vector3(marker.x,marker.y-5.1,marker.z) : W.nav.randomFree(room.entry, 6);
+      const g = new THREE.Group(); g.position.set(at.x, at.y+6.5, at.z);
       const cable = new THREE.Mesh(tessellate(new THREE.BoxGeometry(0.04, 12, 0.04), 3), mat('metal_dark')); cable.position.y = 6; g.add(cable);
       const hook = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.1), mat('metal', 0xd8a020)); hook.position.y = -0.2; g.add(hook);
       const load = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 1.3), mat('brick', 0xffffff)); load.position.y = -0.9; g.add(load);
       const pal = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 1.4), mat('wood', 0xc0a070)); pal.position.y = -1.4; g.add(pal);
       room.group.add(g);
-      const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.9, 12), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.35, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.set(at.x, 0.03, at.z); room.group.add(shadow);
+      const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.9, 12), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.35, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.set(at.x, at.y+0.03, at.z); room.group.add(shadow);
       G.loads.push({ g, shadow, pos: at.clone(), hp: 25, falling: false, vy: 0, ph: rand(0, 6) });
     }
   }
@@ -312,13 +396,13 @@ function updateConstruction(dt) {
     if (L.done) continue;
     if (!L.falling) { L.g.rotation.z = Math.sin(W.time * 0.7 + L.ph) * 0.05; L.g.rotation.x = Math.cos(W.time * 0.5 + L.ph) * 0.04; continue; }
     L.vy -= 22 * dt; L.g.position.y += L.vy * dt;
-    if (L.g.position.y <= 1.45) {
-      L.done = true; L.g.position.y = 1.45;
-      const c = L.pos.clone().setY(0.5);
+    if (L.g.position.y <= L.pos.y+1.45) {
+      L.done = true; L.g.position.y = L.pos.y+1.45;
+      const c = L.pos.clone().setY(L.pos.y+.5);
       audio.syn('concrete', { pos: c, vol: 1.5 }); W.shake = 0.5; W.fx.dust(c, 40, 0xa89070);
       for (const e of W.enemies) if (!e.dead && Math.hypot(e.pos.x - c.x, e.pos.z - c.z) < 2.2) e.damage(150, { dir: new THREE.Vector3(0, -1, 0), point: e.chestPos(), push: 4, kind: 'crush' });
       const p = W.player; if (p && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2) p.damage(40, { dir: new THREE.Vector3(1, 0, 0), push: 6 });
-      for (let i = 0; i < 8; i++) spawnLoose('bricks' in {} ? 'crate_small' : 'cblock', c.x + rand(-1, 1), 0.4, c.z + rand(-1, 1));
+      for (let i = 0; i < 8; i++) spawnLoose('cblock', c.x + rand(-1, 1), L.pos.y+0.4, c.z + rand(-1, 1));
       L.g.visible = false; L.shadow.visible = false;
     }
   }
@@ -374,7 +458,7 @@ function updateWind(dt) {
 }
 // порт: накаты волн на кромку
 function updatePort(dt) {
-  const R = W.room; const sea = R.water.filter((w) => w.block);
+  const R = W.room; const sea = R.water.filter((w) => w.shore || w.block);
   if (!sea.length) return;
   G.vt = (G.vt ?? rand(8, 14)) - dt;
   if (G.vt <= 0) {
@@ -412,13 +496,51 @@ function updateMall(dt) {
 }
 
 // ================================================================== интерфейс
+// Плита держит до первого шага. Трещины и просадка предупреждают об обрыве.
+function weakFloor(room,tile,index) {
+  const state=room.cell.state, broken=(state.brokenSlabs ||= {});
+  if(broken[index]) return;
+  const {x,z,w,d}=tile, group=new THREE.Group();
+  group.position.set(x,0,z); room.group.add(group);
+  const slab=new THREE.Mesh(new THREE.BoxGeometry(w,.2,d),mat('concrete',0x907b69));
+  slab.position.y=-.1;group.add(slab);
+  const crack=new THREE.BufferGeometry(),pts=[];
+  for(let i=0;i<9;i++){
+    const u=i/8-.5;
+    pts.push(new THREE.Vector3(u*w,.012,.26*Math.sin(i*4)+u*.8));
+  }
+  crack.setFromPoints(pts);
+  const line=new THREE.Line(crack,new THREE.LineBasicMaterial({color:0x241d19}));group.add(line);
+  const col=W.phys.staticBox(x,-.1,z,w/2,.1,d/2);
+  let t=-1;
+  G.lines.push({dispose(){line.material.dispose();},update(dt){
+    if(t>2) return;
+    if(t<0){
+      const p=W.player.pos;
+      if(Math.abs(p.x-x)>w/2 || Math.abs(p.z-z)>d/2 || p.y<-.12 || p.y>.14) return;
+      t=0; audio.syn('creak',{pos:group.position.clone(),vol:.85});
+      W.fx.dust(group.position.clone(),6,0xb7aa9c);
+    }
+    t+=dt;
+    if(t<.68){group.rotation.x=.014*Math.sin(t*35);group.position.y=-.065*t;return;}
+    if(!broken[index]){
+      broken[index]=true;W.phys.removeBody(col.body,col.collider);
+      audio.syn('concrete',{pos:group.position.clone(),vol:1});
+      W.fx.dust(group.position.clone(),18,0x948778);
+    }
+    const fall=t-.68;group.position.y=-.04-10*fall*fall;group.rotation.x=fall*1.6;
+    if(t>2)group.visible=false;
+  }});
+}
 export function initGimmicks(room) {
   disposeGimmicks();
   G = { zone: W.zoneId, lines: [] };
+  room.weakFloors?.forEach((tile,i)=>weakFloor(room,tile,i));
   // поезда рейда по путям комнаты; в депо — свои линии (game.js hubLines), здесь не ездят
   if (!(W.run && W.run.hub)) for (const tr of room.tracks || []) if (tr.through) G.lines.push(new TrainLine(tr));
+  for (const pr of room.traffic || []) { const line=traffic(room,pr); if(line) G.lines.push(line); }
   if (W.zoneId === 'forest') initForest(room);
-  if (W.zoneId === 'construction') initConstruction(room);
+  if (W.zoneId === 'construction' || room.craneLoads) initConstruction(room);
   if (W.zoneId === 'mall') initMall(room);
   W.player.concealed = false;
 }
@@ -428,7 +550,7 @@ export function updateGimmicks(dt) {
   const z = G.zone;
   if (z === 'forest') updateForest(dt);
   if (z === 'town' || z === 'highway') updateAlarms(dt);
-  if (z === 'construction') updateConstruction(dt);
+  if (G.loads) updateConstruction(dt);
   if (z === 'bunker') updateBunker(dt);
   if (z === 'skyscraper') updateWind(dt);
   if (z === 'port') updatePort(dt);

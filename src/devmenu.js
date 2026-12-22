@@ -71,7 +71,7 @@ const ACTS = {
   // ---- рейд
   god: () => { W.god = !W.god; say(W.god ? 'Бессмертие включено' : 'Бессмертие выключено'); },
   kill: () => { let n = 0; for (const e of W.enemies.slice()) if (!e.dead && e.damage) { e.damage(1e6, {}); n++; } say(n ? `Убито: ${n}` : 'Врагов нет'); },
-  heal: () => { const p = W.player; if (!p) return; p.stats.hp = p.stats.maxHp; p.stats.ammo = p.stats.ammoMax; emit('hud'); say('Здоровье и патроны полные'); },
+  heal: () => { const p = W.player; if (!p) return; p.stats.hp = p.stats.maxHp; p.stats.ammo = Math.min(p.stats.ammoMax, p.stats.ammo + 200); emit('hud'); say('Здоровье и патроны полные'); },
   map: () => { if (!W.floor) return; for (const c of W.floor.cells.values()) c.mapped = true; hud.minimap(); say('Карта этажа открыта'); },
   boss: () => {
     if (!W.floor || (W.run && W.run.hub)) return say('Только в рейде');

@@ -6,12 +6,15 @@ import * as THREE from 'three';
 import { W } from './state.js';
 import { audio } from './audio.js';
 import { mat } from './ps1.js';
+import { reloadMotion, syncPlan } from './viewmotion.js';
+import { pistolHand } from './sidearms.js';
+import { CIVAR } from './civar-motion.js';
 import { clamp } from './util.js';
 
 const sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 // какой ствол как заряжается
 const STYLE = {
-  pistol: 'grip', ricochet: 'cyl', epistol: 'cell', eshotgun: 'cell', railgun: 'cell',
+  pistol: 'grip', ricochet: 'cyl', vanquish: 'cyl', epistol: 'cell', eshotgun: 'cell', railgun: 'cell',
   smg: 'mag', carbine: 'mag', sniper: 'mag', lmg: 'box', xbow: 'clip',
   shotgun: 'shell', dbl: 'break', rocket: 'rocket', chicken: 'chicken',
 };
@@ -52,7 +55,7 @@ function item(kind) {
 // ---------------------------------------------------------------- упавшее на пол
 const dropped = [];
 function drop(kind, at, vel, spin = 6) {
-  const o = item(kind); o.position.copy(at); W.scene.add(o);
+  const o = typeof kind === 'string' ? item(kind) : kind; o.position.copy(at); W.scene.add(o);
   dropped.push({ o, v: vel.clone(), w: new THREE.Vector3((Math.random() - 0.5) * spin, (Math.random() - 0.5) * spin, (Math.random() - 0.5) * spin), t: 0, floor: (W.player ? W.player.pos.y : 0) + 0.02, rest: false });
   while (dropped.length > 24) { const d = dropped.shift(); W.scene.remove(d.o); }
 }
@@ -79,6 +82,7 @@ export function clearDropped() { for (const d of dropped) W.scene.remove(d.o); d
 // pump (цевьё), breech (казённик двустволки), cyl (барабан), back (за плечом), muzF (перед дулом), muz (дуло)
 const PLAN = {
   grip: { roll: 0.35, up: 0.1, keys: [[0, 'sup'], [0.12, 'well'], [0.22, 'well', -0.07], [0.42, 'belt'], [0.52, 'belt'], [0.68, 'well', -0.06], [0.74, 'well'], [0.84, 'slide'], [0.9, 'slide', 0, -0.05], [1, 'sup']], ev: [[0.22, 'drop'], [0.48, 'grab'], [0.74, 'insert'], [0.89, 'rack']] },
+  civar: { ev:[[3/98,'lift'],[19/98,'release'],[43/98,'insert'],[63/98,'rack'],[69/98,'snap']] },
   mag: { roll: 0.45, up: 0.15, keys: [[0, 'sup'], [0.12, 'well'], [0.22, 'well', -0.09], [0.42, 'belt'], [0.52, 'belt'], [0.68, 'well', -0.07], [0.75, 'well'], [0.85, 'slide'], [0.91, 'slide', 0, -0.06], [1, 'sup']], ev: [[0.22, 'drop'], [0.48, 'grab'], [0.75, 'insert'], [0.9, 'rack']] },
   box: { roll: 0.3, up: 0.05, keys: [[0, 'sup'], [0.14, 'well'], [0.26, 'well', -0.1], [0.46, 'belt'], [0.56, 'belt'], [0.72, 'well', -0.08], [0.8, 'well'], [0.88, 'slide'], [0.93, 'slide', 0, -0.06], [1, 'sup']], ev: [[0.26, 'drop'], [0.52, 'grab'], [0.8, 'insert'], [0.92, 'rack']] },
   clip: { roll: -0.25, up: 0.1, keys: [[0, 'sup'], [0.14, 'well'], [0.24, 'well', 0.08], [0.44, 'belt'], [0.54, 'belt'], [0.7, 'well', 0.07], [0.78, 'well'], [1, 'sup']], ev: [[0.24, 'drop'], [0.5, 'grab'], [0.78, 'insert']] },
@@ -92,19 +96,117 @@ const PLAN = {
 const HELD = { grip: 'grip', mag: 'mag', box: 'box', clip: 'clip', cell: 'cell', shell: 'shell', break: 'shell2', cyl: 'loader', rocket: 'rocket', chicken: 'chicken' };
 const OLD = { grip: 'grip', mag: 'mag', box: 'box', clip: 'clip', cell: 'cell' };
 
+// Масса задаёт запаздывание, размах задаёт дугу движения в кадре.
+// Фазы зависят только от времени клипа: повторная постановка рук после камеры идемпотентна.
+const MOTION = {
+  pistol: [0.20, 0.84], epistol: [0.14, 0.72], ricochet: [0.34, 1.08], vanquish: [0.61, 0.95],
+  smg: [0.38, 1.12], civar: [0.61, 1.06], carbine: [0.52, 0.98], sniper: [0.83, 0.75], lmg: [1, 0.88],
+  shotgun: [0.62, 0.92], dbl: [0.67, 1.06], xbow: [0.45, 1.12], eshotgun: [0.48, 1.02],
+  railgun: [0.85, 0.78], rocket: [0.96, 0.73], chicken: [0.25, 1.3],
+};
+const pulse = (u, center, span) => sm(1 - Math.abs(u - center) / span);
+const travel = k => 16 * k * k * (1 - k) * (1 - k);
+
+// Отдельный клип Mk1. Все кривые зависят от фазы, а не от количества вызовов IK.
+const phase = (u,a,b) => sm((u-a)/(b-a));
+// Два прохода IK за кадр читают один и тот же сэмпл. Кватернионы при экспорте
+// приведены к согласованным знакам, после кубической интерполяции нормализуем.
+function civarSample(st,u) {
+  if (st.frameU===u) return st.frame;
+  const f=u*98, i=Math.floor(f), t=f-i;
+  const a=CIVAR[Math.max(0,i-1)], b=CIVAR[i], c=CIVAR[Math.min(98,i+1)], d=CIVAR[Math.min(98,i+2)];
+  const v=st.frame ??= new Float32Array(b.length);
+  for (let j=0;j<v.length;j++) {
+    const m=(c[j]-a[j])*.5, n=(d[j]-b[j])*.5, delta=c[j]-b[j];
+    v[j]=b[j]+t*(m+t*(3*delta-2*m-n+t*(m+n-2*delta)));
+  }
+  st.frameU=u;
+  return v;
+}
+function civarPose(st,u,fp,aim) {
+  const v=civarSample(st,u), f=u*98;
+  const lift=phase(f,0,16)*(1-phase(f,68,85)), ads=fp?aim:0;
+  return {
+    down: -(fp?1:.7)*(v[1]+(.13-.01*ads)*lift),
+    inward: v[0]+(.095-.07*ads)*lift,
+    pull: -v[2]-(.04+.06*ads)*lift-.09*phase(f,51,61)*(1-phase(f,67,77)),
+    rotation: new THREE.Quaternion().fromArray(v,3).normalize()
+  };
+}
+
 export class Reloader {
   constructor(player) { this.p = player; this.st = null; this.held = null; }
   start(g) {
     const style = reloadStyle(g.id); this.cancel();
-    this.st = { style, plan: PLAN[style], id: g.id, done: new Set(), tot: g.reloadT || 1 };
+    const [mass, arc] = MOTION[g.id] || [0.5, 1];
+    this.st = { style, mass, arc, plan: g.id === 'civar' ? PLAN.civar : PLAN[style], id: g.id, done: new Set(), tot: g.reloadDuration || g.reloadT || 1 };
+    if (this.p.fp) {
+      this.st.plan=syncPlan(g.id,this.st.plan);
+      if(g.id==='xbow'){
+        const clip=this.st.plan;
+        this.st.plan={...clip, keys:[...clip.keys.slice(0,-1),[.85,'slide'],[.925,'slide',0,-.085],[1,'sup']],
+          ev:[...clip.ev,[.925,'rack']]};
+      }
+    }
+    // Возврат в активный слот: восстановить предмет в руке без повтора звуков и эффектов.
+    const u = 1 - g.reloadT / this.st.tot;
+    let carrying = false;
+    for (const [t, cue] of this.st.plan.ev) {
+      if (t > u) continue;
+      this.st.done.add(t);
+      if (cue === 'grab' || cue === 'insert') carrying = cue === 'grab';
+    }
+    if(g.id==='pistol'){
+      this.st.empty=!g.loaded;
+      this.st.lastFrame=u*60;
+      return;
+    }
+    if(g.id==='smg')return;
+    if (g.id==='railgun') { this.st.released=u>=.37; return; }
+    if (carrying && g.id !== 'civar') { this.held = item(HELD[style]); W.scene.add(this.held); }
   }
-  cancel() { if (this.held) { this.held.parent && this.held.parent.remove(this.held); this.held = null; } this.st = null; }
+  cancel() {
+    this.cancelHeld();
+    if (this.st?.part) this.st.part.visible = this.st.visible;
+    if(this.st?.pipe){
+      const {pipe,seat,slide,home}=this.st;
+      pipe.position.copy(seat); pipe.visible=true; pipe.rotation.set(0,0,0); slide.position.z=home;
+    }
+    if (this.st?.cell) {
+      const cell=this.st.cell;
+      cell.position.copy(this.st.seat); cell.rotation.z=0; cell.visible=true;
+    }
+    this.st?.old?.removeFromParent();
+    if (this.st?.mag) { this.st.mag.position.copy(this.st.seat); this.st.mag.rotation.set(0,0,0); this.st.mag.visible=true; }
+    if (this.st?.bolt) this.st.bolt.position.z = this.st.restZ;
+    this.st = null;
+  }
   active() { return !!this.st; }
   // u 0..1 — доля перезарядки. Возвращает добавки к позе ствола
   gunPose(u) {
+    if (this.st.id === 'civar') return civarPose(this.st,u,this.p.fp,this.p.aimBlend);
     const P = this.st.plan, e = sm(Math.min(u / 0.12, (1 - u) / 0.14, 1));
     const o = { roll: (P.roll || 0) * e, pitch: 0, up: (P.up || 0) * e, down: 0.07 * e, inward: 0.05 * e };
     if (P.open) { const [a, b] = P.open; const k = u < a ? sm(u / a) : u < b ? 1 : 1 - sm((u - b) / 0.06); o.pitch = P.pitch * k; o.up = 0; }
+    if (!this.p.fp) return o;
+    const { mass, arc } = this.st;
+    const lead = pulse(u, 0.055, 0.055);
+    const lift = sm(u / (0.13 + mass * 0.08)) * sm((1 - u) / (0.16 + mass * 0.05));
+    const settle = pulse(u, 0.956, 0.044);
+    let bump = 0;
+    for (const [t, cue] of P.ev) {
+      if (cue === 'grab') continue;
+      const amp = cue === 'drop' || cue.startsWith('eject') ? -0.5 : 1;
+      const width = 0.033 + mass * 0.018;
+      bump += amp * (pulse(u, t, width) - 0.42 * pulse(u, t + width, width));
+    }
+    const sway = Math.sin(2 * Math.PI * u) * lift;
+    o.down = (0.049 + mass * 0.023) * lift + 0.012 * lead - 0.009 * bump - 0.005 * settle;
+    o.inward = arc * (0.047 * lift + 0.014 * sway - 0.008 * lead);
+    o.pull = (0.023 + 0.018 * mass) * lift + 0.009 * bump;
+    o.roll = (P.roll ?? 0.21) * (lift - 0.064 * settle) + arc * (0.067 * sway - 0.035 * lead + 0.027 * bump);
+    o.up = (P.up || 0) * lift + 0.038 * sway + 0.032 * bump - 0.026 * lead - 0.016 * settle;
+    reloadMotion(this.st,u,o,this.p.aimBlend);
     return o;
   }
   // точки в мире для текущей позы ствола
@@ -112,14 +214,22 @@ export class Reloader {
     const p = this.p, rig = p.rig, up = new THREE.Vector3(0, 1, 0), fw = p.forward();
     const L = (x, y, z) => g.localToWorld(new THREE.Vector3(x, y, z));
     const s = info.sup, bot = info.bot ?? -0.06, top = info.top ?? 0.05, sx = sideOff === 'L' ? 1 : -1;   // +X ствола — влево от героини
+    if (p.fp && this.st.motion && name==='belt') {
+      // Нижняя граница кадра вместо таза за камерой.
+      const forward=p.aimDir;
+      const side=new THREE.Vector3(-Math.cos(p.camYaw),0,Math.sin(p.camYaw));
+      const up=side.clone().cross(forward).normalize();
+      return p.camPos.clone().addScaledVector(forward,.37).addScaledVector(side,-sx*.18).addScaledVector(up,-.24);
+    }
     switch (name) {
       case 'sup': return L(s.x, s.y - 0.03, s.z - 0.07);
       case 'well': { const st = this.st.style; if (st === 'grip') return L(0, bot - 0.02, -0.02); if (st === 'clip') return L(0, top + 0.03, s.z * 0.45); if (st === 'box') return L(sx * 0.05, bot * 0.5, s.z * 0.35); return L(0, bot * 0.6 - 0.02, s.z * 0.35); }
-      case 'slide': return this.st.style === 'grip' ? L(sx * 0.01, top + 0.01, -0.02) : L(sx * 0.04, top * 0.6, s.z * 0.15);
+      case 'slide': return this.st.style === 'grip' ? (p.fp ? L(sx*.065,top-.036,.018) : L(sx * 0.01, top + 0.01, -0.02)) : L(sx * 0.04, top * 0.6, s.z * 0.15);
       case 'port': return L(sx * 0.02, bot * 0.4, s.z * 0.55);
       case 'pump': return L(s.x, s.y - 0.03, s.z - 0.05);
       case 'breech': return L(0, top * 0.6 + 0.02, 0.07);
-      case 'cyl': return L(sx * 0.04, top * 0.5, 0.05);
+      // у модели с барабаном-узлом (Vanquish, weapons.js craneCylinder) — казённый торец настоящего барабана, в том числе откинутого
+      case 'cyl': { const C = g.userData.cyl; if (C) return C.cyl.localToWorld(new THREE.Vector3(0, 0, C.rear)); return L(sx * 0.04, top * 0.5, 0.05); }
       case 'muz': return L(sx * 0.03, 0, info.muz.z - 0.05);
       case 'muzF': return L(sx * 0.05, 0.05, info.muz.z + 0.25);
       case 'belt': { const h = rig.bones.hips.getWorldPosition(new THREE.Vector3()); const r = new THREE.Vector3(-fw.z, 0, fw.x); return h.addScaledVector(r, -sx * 0.17).addScaledVector(fw, 0.06).addScaledVector(up, 0.06); }   // r — вправо от героини
@@ -128,13 +238,154 @@ export class Reloader {
     return L(s.x, s.y, s.z);
   }
   // цель второй руки и события (выпал магазин, взят новый, вставлен…)
-  offHand(u, g, info, off, gunDir) {
+  // У ПП цевьё остаётся в опорной руке. Ведущая кисть и боковой
+  // магазин используют одну траекторию в системе координат модели.
+  pipeHand(u,g,grip) {
+    const st=this.st;
+    if(!st.pipe) {
+      st.pipe=g.getObjectByName('pipe_mag');
+      st.slide=g.getObjectByName('pipe_slide');
+      st.seat=st.pipe.position.clone();
+      st.home=st.slide.userData.restZ ?? st.slide.position.z;
+    }
+    const mag=st.pipe;
+    const reach=phase(u,.015,.165), out=phase(u,.17,.315)-phase(u,.635,.765);
+    const low=phase(u,.295,.46)-phase(u,.48,.635);
+    const seat=pulse(u,.769,.026)-.4*pulse(u,.797,.025);
+    mag.position.copy(st.seat);
+    mag.position.x+=-.125*out-.035*low+.005*seat;
+    mag.position.y-=.50*low;
+    mag.position.z-=.105*low;
+    mag.rotation.z=.58*low;
+    mag.rotation.y=-.28*low;
+    mag.visible=u<.45||u>=.485;
+    const rack=phase(u,.84,.886)*(1-phase(u,.89,.928));
+    if(u>.75)st.slide.position.z=st.home-.05*rack;
+    const hand=new THREE.Vector3(-.028,-.022,-.061).applyQuaternion(mag.quaternion).add(mag.position);
+    const catchSlide=phase(u,.777,.84);
+    hand.lerp(st.slide.position.clone().add(new THREE.Vector3(-.053,-.022,-.04)),catchSlide);
+    hand.y-=.047*travel(catchSlide);
+    const weight=reach*(1-phase(u,.902,.995));
+    st.handWeight=weight;
+    st.handRoll=weight*(.4+.55*low-.2*catchSlide);
+    const target=mag.parent.localToWorld(hand).lerp(grip,1-weight);
+    const arc=travel(weight);
+    return target.add(new THREE.Vector3((this.p.shBlend<0?1:-1)*.067,-.062,0).applyQuaternion(g.quaternion).multiplyScalar(arc));
+  }
+  railHand(u,g,off,support) {
+    const st=this.st, sign=off==='L'?1:-1;
+    if (!st.cell) {
+      st.cell=g.getObjectByName('rail_cell');
+      st.seat=st.cell.position.clone();
+    }
+    const cell=st.cell;
+    const take=phase(u,.13,.31), away=phase(u,.31,.43);
+    const bring=phase(u,.46,.66), seat=phase(u,.66,.804);
+    const out=take-seat, low=away-bring;
+    cell.visible=u<.37 || u>=.46;
+    cell.position.copy(st.seat);
+    cell.position.y-=.14*out+.16*low;
+    // Новая батарея появляется ниже рамки, затем входит в кадр вместе с кистью.
+    if (this.p.fp) cell.position.y-=.21*phase(u,.36,.46)*(1-phase(u,.46,.63));
+    cell.position.x+=sign*(.045*out+.145*low);
+    cell.position.z+=.038*out;
+    cell.rotation.z=-sign*(.14*out+.35*low);
+    if(u>=.37 && !st.released) {
+      st.released=true;
+      const old=cell.clone();
+      old.visible=true;
+      old.quaternion.copy(cell.getWorldQuaternion(new THREE.Quaternion()));
+      const velocity=new THREE.Vector3(sign*.45,-1.05,.14).applyQuaternion(g.quaternion);
+      drop(old,cell.getWorldPosition(new THREE.Vector3()),velocity,6);
+    }
+    const hand=new THREE.Vector3(sign*.04,-.023,-.026).applyQuaternion(cell.quaternion).add(cell.position);
+    const blend=phase(u,0,.13)*(1-phase(u,.804,1));
+    this.twist=.25*out;
+    return g.localToWorld(hand).lerp(support,1-blend);
+  }
+  civarHand(u,g,off,support) {
+    const st=this.st, v=civarSample(st,u), sign=off==='L'?1:-1, f=u*98;
+    const place=(mesh,k,visible)=>{
+      mesh.visible=visible;
+      if (!visible) return;
+      mesh.position.set(sign*v[k],v[k+1],v[k+2]).add(st.seat);
+      mesh.quaternion.set(v[k+3],sign*v[k+4],sign*v[k+5],v[k+6]).normalize();
+    };
+    place(st.mag,11,f>=8);
+    place(st.old,18,f<41);
+    st.bolt.position.z=st.restZ+v[10];
+    const hand=new THREE.Vector3(sign*v[7],v[8],v[9]);
+    // Компенсация разницы в размере ладони и длине модели вдоль её локальной оси.
+    const contact=phase(f,12,18)*(1-phase(f,49,54));
+    if (contact>0) {
+      const grip=new THREE.Vector3(sign*.034,-.068,-.022).applyQuaternion(st.mag.quaternion);
+      grip.add(g.worldToLocal(st.mag.getWorldPosition(new THREE.Vector3())));
+      hand.lerp(grip,contact);
+    }
+    const rack=phase(f,53,60)*(1-phase(f,67,73));
+    const lever=g.worldToLocal(st.bolt.getWorldPosition(new THREE.Vector3()));
+    lever.x-=.041; lever.y-=.052; lever.z-=.018;
+    hand.lerp(lever,rack);
+    const reach=phase(f,0,4)*(1-phase(f,75,84));
+    st.wrist ??= new THREE.Quaternion();
+    st.wrist.set(v[25],sign*v[26],sign*v[27],v[28]).normalize();
+    st.wrist.slerp(new THREE.Quaternion(),1-reach);
+    for (const [t,cue] of st.plan.ev) if(u>=t&&!st.done.has(t)){
+      st.done.add(t);
+      this.event(cue,g,this.p.gunInfo,off);
+    }
+    return g.localToWorld(hand).lerp(support,1-reach);
+  }
+  offHand(u, g, info, off, gunDir, support) {
     const st = this.st, P = st.plan, K = P.keys;
+    if (st.id==='pistol') {
+      const target=pistolHand(st,u,g,off,support,this.p.fp);
+      for(const [frame,clip] of [[9,'bulletout'],[25,'bulletin'],[this.p.fp?44:38,'gun_draw']]){
+        if(u*60<frame || st.lastFrame>=frame)continue;
+        if(frame!==38 || st.empty) audio.play(clip,{vol:frame>=38 ? .28 : .72,rate:frame>=38 ? 1.55 : 1.08});
+      }
+      st.lastFrame=u*60;
+      return target;
+    }
+    if (st.id==='railgun') return this.railHand(u,g,off,support);
+    if (st.id === 'civar' && !st.mag) {
+      this.cancelHeld();
+      st.mag = g.getObjectByName('civar_mag'); st.bolt = g.getObjectByName('civar_bolt');
+      st.seat = st.mag.position.clone(); st.restZ = st.bolt.position.z;
+      st.old=st.mag.clone(); st.old.name='civar_old'; st.mag.parent.add(st.old);
+    }
+    if (st.mag) return this.civarHand(u,g,off,support);
     let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++;
     const a = K[i], b = K[i + 1], k = sm((u - a[0]) / Math.max(1e-3, b[0] - a[0]));
     const pt = (key) => { const v = this.anchor(key[1], g, info, off); if (key[2]) v.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(g.getWorldQuaternion(new THREE.Quaternion())), key[2]); if (key[3]) v.addScaledVector(gunDir, key[3]); return v; };
-    const tgt = pt(a).lerp(pt(b), k);
+    const from = pt(a), to = pt(b);
+    const tgt = from.clone().lerp(to, k);
+    if (this.p.fp) {
+      const sign = off === 'L' ? 1 : -1;
+      const reach = Math.min(1, from.distanceTo(to) / 0.38);
+      const arc = travel(k) * reach * st.arc;
+      const q = g.getWorldQuaternion(new THREE.Quaternion());
+      tgt.add(new THREE.Vector3(sign * 0.078, -0.031, 0.046).applyQuaternion(q).multiplyScalar(arc));
+      const blend = sm(u / K[1][0]) * sm((1 - u) / (1 - K[K.length - 2][0]));
+      // Между точками контакта повторяем дугу запястья оригинала.
+      // В самих точках ведущими остаются размеры игровой модели.
+      if (st.motion && st.id!=='sniper') {
+        const v=st.motion;
+        const wrist=g.localToWorld(new THREE.Vector3(sign*v[6],v[7],v[8]));
+        tgt.lerp(wrist,arc*.48);
+      }
+      tgt.lerp(support, 1 - blend);
+      this.twist = sign * arc * 0.4;
+    } else this.twist = 0;
     for (const [eu, what] of P.ev) if (u >= eu && !st.done.has(eu)) { st.done.add(eu); this.event(what, g, info, off); }
+    // В weapons.glb у этой модели есть отдельный видимый узел. Сохраняем видимость экземпляра.
+    if (st.id === 'lmg' && st.owner !== g) {
+      if (st.part) st.part.visible = st.visible;
+      st.owner = g;
+      st.part = g.getObjectByName('rifle_mag');
+      st.visible = st.part?.visible;
+    }
+    if (st.part) st.part.visible = st.visible && !(this.p.fp && P.ev.some(([t,c]) => c === 'drop' && u >= t) && !P.ev.some(([t,c]) => c === 'insert' && u >= t));
     return tgt;
   }
   // предмет в руке — у ладони; звать после IK руки (до него кисть ещё в позе клипа)
@@ -144,12 +395,20 @@ export class Reloader {
     const kid = h.children.find((c) => c.isBone), along = kid ? kid.getWorldPosition(new THREE.Vector3()).sub(hp).normalize() : gunDir;
     this.held.position.copy(hp).addScaledVector(along, 0.06).add(new THREE.Vector3(0, -0.02, 0));
     this.held.quaternion.copy(g.getWorldQuaternion(new THREE.Quaternion()));
+    if (this.twist) this.held.rotateZ(this.twist).rotateX(-Math.abs(this.twist) * 0.6);
   }
   event(what, g, info, off) {
     const st = this.st, sx = off === 'L' ? 1 : -1;
     const at = (name) => this.anchor(name, g, info, off);
     const fw = this.p.forward(), r = new THREE.Vector3(-fw.z, 0, fw.x).multiplyScalar(-sx);   // r — в сторону второй руки
     const vol = 0.35;
+    if (st.mag) {
+      if (what === 'lift') { audio.play('dw_carbine',{vol:.33,rate:1.16}); return; }
+      if (what === 'release') { audio.play('rifleout',{vol:.75,rate:1.08}); return; }
+      if (what === 'insert') { audio.play('riflein',{vol:.82,rate:1.1}); return; }
+      if (what === 'rack') { audio.syn('metal',{pos:this.p.pos.clone(),vol:.35,pitch:1.55}); return; }
+      if (what === 'snap') { audio.play('bulletin',{vol:.56,rate:1.32}); return; }
+    }
     if (what === 'drop' && OLD[st.style]) drop(OLD[st.style], at('well'), new THREE.Vector3(0, st.style === 'clip' ? 1.2 : -0.5, 0).addScaledVector(r, 0.4));
     else if (what === 'grab') { this.cancelHeld(); this.held = item(HELD[st.style]); W.scene.add(this.held); }
     else if (what === 'insert') { this.cancelHeld(); if (audio.ready) audio.play(st.style === 'shell' ? 'sg_ri' : 'bulletin', { vol, rate: 1.15 }); }

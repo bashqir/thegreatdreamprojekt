@@ -58,10 +58,13 @@ function shipHull(B, s, dist, len, o = {}) {
   const d = DV[s], along = s % 2 === 0;
   const cx = d[0] * (dist + 7), cz = d[1] * (dist + 7);
   const W_ = along ? len : 14, D_ = along ? 14 : len;
-  B.solidBox(cx, -0.7, cz, W_, 2.3, D_, 'metal', 0x34424e, { noNav: true, noCol: true, tile: 3 });
+  B.solidBox(cx, -0.94, cz, W_, 1.86, D_, 'metal', 0x34424e, { noNav: true, noCol: true, tile: 3 });
   B.solidBox(cx, -1.55, cz, W_ + 0.1, 0.4, D_ + 0.1, 'metal', 0x7a2a20, { noNav: true, noCol: true });
   const rx = d[0] * (dist + 0.25), rz = d[1] * (dist + 0.25);
-  for (const hy of [1.0, 1.45]) B.solidBox(rx, hy, rz, along ? len : 0.05, 0.05, along ? 0.05 : len, null, 0xd8d8d0, { noNav: true, noCol: true });
+  for (const hy of [.55,1.05]) for (const k of [-1,1]) {
+    const run=(len-DOOR_W-.4)/2, u=k*(run/2+DOOR_W/2+.2);
+    B.solidBox(rx+(along?u:0),hy,rz+(along?0:u),along?run:.05,.05,along?.05:run,null,0xd8d8d0,{noNav:true,noCol:true});
+  }
   const ax = along ? 1 : 0, az = along ? 0 : 1, end = len / 2 - 6;
   const sx = cx + ax * end, sz = cz + az * end;
   B.solidBox(sx, 4.2, sz, along ? 8 : 10, 7.6, along ? 10 : 8, 'white', 0xe8e8e0, { noNav: true, noCol: true });
@@ -100,10 +103,10 @@ export function registerPort({ add, guards, clutter, neon }) {
     const ship = B.cell.shipSide === s;
     B.floorTex = 'concrete';
     const o = DV[s], along = s % 2 === 0, half = along ? B.hd : B.hw, len = along ? B.w : B.d;
-    const sb = Math.max(5, Math.min(12, snap(half * 0.8))), e = half - sb, sign = along ? o[1] : o[0];
+    const sb = Math.max(3, Math.min(9, snap(half * 0.55), half-4)), e = half - sb, sign = along ? o[1] : o[0];
     B.floorClip = { side: s, at: sign * e };
     B.edgeNone = [s];
-    B.water_(along ? 0 : sign * (e + 80), along ? sign * (e + 80) : 0, along ? 320 : 160, along ? 160 : 320, { tex: 'sea', block: true, y: -1.8 });
+    B.water_(along ? 0 : sign * (e + 80), along ? sign * (e + 80) : 0, along ? 320 : 160, along ? 160 : 320, { tex: 'sea', block: false, shore:true, y: -1.8 });
     const P = (u, v) => (along ? [u, sign * v] : [sign * v, u]);
     // морская полоса: занята, непроходима, и в ней никто не появляется
     { const [x, z] = P(0, e + sb / 2); B.mark(x, z, along ? B.w : sb, along ? sb : B.d, true);
@@ -115,8 +118,16 @@ export function registerPort({ add, guards, clutter, neon }) {
     const gap = ship ? DOOR_W / 2 + 0.05 : 0;
     for (const [a, b] of gap ? [[-len / 2 - 15, -gap], [gap, len / 2 + 15]] : [[-len / 2 - 15, len / 2 + 15]]) { const [x, z] = P((a + b) / 2, e + 0.1); B.colliders.push([x, 1, z, along ? (b - a) / 2 : 0.15, 1.2, along ? 0.15 : (b - a) / 2]); }
     if (ship) {
-      { const [x, z] = P(0, e + sb / 2); (B.floorPatches ||= []).push({ x, z, w: along ? DOOR_W : sb + 0.4, d: along ? sb + 0.4 : DOOR_W, tex: 'wood', y: 0.04 }); B.rect(x, z, along ? DOOR_W : sb, along ? sb : DOOR_W, (k) => { B.occ[k] = 2; B.block[k] = 0; }); }
+      { const [x, z] = P(0, e + sb / 2); (B.floorPatches ||= []).push({ x, z, w: along ? DOOR_W : sb + 1.8, d: along ? sb + 1.8 : DOOR_W, tex: 'wood', y: 0.04 }); B.rect(x, z, along ? DOOR_W : sb, along ? sb : DOOR_W, (k) => { B.occ[k] = 2; B.block[k] = 0; }); }
       for (const k of [-1, 1]) { const [x, z] = P(k * (DOOR_W / 2 + 0.06), e + sb / 2); B.solidBox(x, 0.95, z, along ? 0.05 : sb, 0.05, along ? sb : 0.05, null, 0xd8d8d0, { noNav: true, noCol: true }); B.colliders.push([x, 1, z, along ? 0.06 : sb / 2, 1.2, along ? sb / 2 : 0.06]); for (let v = 0; v <= sb; v += 1.6) { const [px, pz] = P(k * (DOOR_W / 2 + 0.06), e + v); B.solidBox(px, 0.5, pz, 0.05, 1, 0.05, null, 0xd8d8d0, { noNav: true, noCol: true }); } }
+      // Сплошной настил до порога и за линию перехода, огни у борта.
+      const [tx,tz]=P(0,e+(sb+1.6)/2);
+      B.solidBox(tx,-.12,tz,along?DOOR_W:sb+2,.28,along?sb+2:DOOR_W,'wood_dark',0x907750,{noNav:true,hide:true});
+      for(const k of [-1,1]){
+        const [px,pz]=P(k*1.5,e-.5);
+        B.solidBox(px,.6,pz,.16,1.2,.16,'hazard',0xdfc79a,{noNav:true,noCol:true});
+        B.light(px,pz,{y:1.3,col:k<0?0xff8352:0x79efd5,i:1.35,d:5,fixture:false,flicker:0});
+      }
       shipHull(B, s, half + 0.3, len + 26, { name: B.pick(['«ЗАРЯ»', '«ВОЛНА-3»', '«СЕВЕРЯНКА»', '«КАПИТАН ГРЕЙ»']) });
     } else {
       const [fx, fz] = P(snap(B.R(-len / 4, len / 4)), half + 38);
@@ -173,15 +184,47 @@ export function registerPort({ add, guards, clutter, neon }) {
   add('port', 'plan', function terminal(B) { terminalLayout(B); });
   // ------------------------------------------------------------ палуба: люки по оси, контейнеры у бортов, кнехты парами, лебёдки, мачта, шлюпка
   add('port', 'plan', function deck(B) {
-    B.floorTex = 'metal'; B.floorCol = 0x9a7464; B.noMargin = true; B.edgeStyle = 'rail'; B.hullDepth = 5.5; B.hullCol = 0x34424e;
-    B.water_(0, 0, 320, 320, { tex: 'sea', block: true, y: -5.5 });
+    B.surf='metal'; B.floorTex = 'metal'; B.floorCol = 0x9a7464; B.noMargin = true; B.edgeStyle = 'rail'; B.hullDepth = 5.5; B.hullCol = 0x34424e;
+    B.water_(0, 0, 320, 320, { tex: 'sea', block: false, y: -5.5 });
     const nb = B.cell.nbIn || [], longX = B.w >= B.d, L = longX ? B.hw : B.hd, Wd = longX ? B.hd : B.hw;
     const P = (u, v) => (longX ? [u, v] : [v, u]);
-    lanes(B);
+    lanes(B,3);
+    // Две свободные дорожки вдоль бортов и поперечная полоса от сходней.
+    for(const k of [-1,1]){
+      const [x,z]=P(0,k*(Wd-1.6));
+      B.rect(x,z,longX?B.w:2.6,longX?2.6:B.d,i=>{B.occ[i]=2;});
+      for(const v of [Wd-2.85,1.45]){
+        const [px,pz]=P(0,k*v);
+        (B.floorPatches ||= []).push({x:px,z:pz,w:longX?L*2-1:.1,d:longX?.1:L*2-1,tex:'white',col:0xc9a65a,y:.018});
+      }
+    }
+    // Ходовые огни на крайних стойках и полосы у сходней.
+    for(const k of [-1,1]) {
+      const [x,z]=P(0,k*(Wd-.3)),col=k<0?0xc45541:0x50ac91;
+      for(const end of [-1,1]){
+        const [px,pz]=P(end*(L-1),k*(Wd-.35));
+        B.solidBox(px,.74,pz,.12,1.48,.12,'metal_dark',0x635e58,{noCol:true,noNav:true});
+        const lamp=new THREE.BoxGeometry(.2,.2,.2);lamp.translate(px,1.53,pz);
+        B.addStatic(lamp,mat(null,col,{basic:true}));
+      }
+      if(B.cell.quaySide!=null && (longX?DV[B.cell.quaySide][1]:DV[B.cell.quaySide][0])===k)
+        B.floorPatches.push({x,z,w:longX?DOOR_W:.42,d:longX?.42:DOOR_W,tex:'hazard',y:.025});
+    }
+    const cargoDeck=B.chance(.5);
     // трюмные люки — по продольной оси, в стороне от поперечных проходов
     for (const t of [-0.45, 0.45]) { const [hx, hz] = P(snap(t * L), 0); const [hw, hd] = longX ? [4.4, 3.4] : [3.4, 4.4]; if (fits(B, null, hx, hz, hw, hd, { h: 0.8 })) { B.solidBox(hx, 0.4, hz, hw, 0.8, hd, 'metal_dark', 0x6a6a5a); B.solidBox(hx, 0.82, hz, hw - 0.2, 0.05, hd - 0.2, 'metal', 0x8a3a2a, { noNav: true, noCol: true }); (B.wallRects ||= []).push({ x0: hx - hw / 2, x1: hx + hw / 2, z0: hz - hd / 2, z1: hz + hd / 2 }); } }
     // контейнеры принайтовлены у бортов, вдоль корпуса
-    for (const k of [-1, 1]) { const [cx, cz] = P(0, k * (Wd - 3.4)); containerRow(B, cx, cz, longX ? 0 : 90, Math.max(0, Math.floor((L * 2 - 4) / 2.6)), 2); }
+    for(const k of [-1,1])for(const end of [-1,1]){
+      const [x,z]=P(end*snap(L*.56),k*4.5);
+      if (cargoDeck || k===end) {
+        const rot=longX?90:0;
+        if(fits(B,null,x,z,longX?6.2:2.5,longX?2.5:6.2)) stack(B,x,z,rot,cargoDeck?2:1);
+      } else {
+        if(fits(B,null,x,z,3,3)) cargo(B,x,z,longX?0:90);
+        const [fx,fz]=P(end*4.5,k*4.5);
+        B.put('forklift',fx,fz,longX?HP:0);
+      }
+    }
     // кнехты парами и бухты троса — у бортов с шагом 6 м
     for (const k of [-1, 1]) for (let u = -L + 2; u < L - 1.5; u += 6) { const [x, z] = P(snap(u), k * (Wd - 0.6)); if (fits(B, null, x, z, 1.1, 0.5)) { B.put('bollard', x - (longX ? 0.3 : 0), z - (longX ? 0 : 0.3), 0, { force: true }); B.put('bollard', x + (longX ? 0.3 : 0), z + (longX ? 0 : 0.3), 0, { force: true }); } }
     // лебёдки у концов люков
@@ -212,6 +255,7 @@ export function registerPort({ add, guards, clutter, neon }) {
       const g = new THREE.PlaneGeometry(Ln - 1, 1.15); g.rotateY(ry); g.translate(d[0] * (B.hw - 0.03) * (al ? 0 : 1), 1.85, d[1] * (B.hd - 0.03) * (al ? 1 : 0)); B.addStatic(g, mat(null, 0xb8c4cc, { basic: true }));
       for (let t = -Ln / 2 + 0.5; t <= Ln / 2 - 0.5; t += 1.4) B.solidBox(al ? t : d[0] * (B.hw - 0.06), 1.85, al ? d[1] * (B.hd - 0.06) : t, al ? 0.08 : 0.06, 1.2, al ? 0.06 : 0.08, 'metal', 0x3a3a3a, { noNav: true, noCol: true });
     }
+    lanes(B,3);
     const front = freeSides(B)[0] ?? 0, half = front % 2 ? B.hw : B.hd;
     const F = frame(B, DV[front][0] * half, DV[front][1] * half, rotFacingIn(front));
     F.box(0, 0.5, 0.45, Math.min(6, (front % 2 ? B.d : B.w) - 2), 1, 0.8, 'metal_dark', 0x5a5e62);

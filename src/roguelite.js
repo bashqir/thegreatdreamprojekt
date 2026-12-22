@@ -1,8 +1,11 @@
 // Роглайт: бафы (49 из старой игры), редкости, карточки, подбор, лавки, мета-прогресс.
+import { rigGrow } from './ammo.js';
 import * as THREE from 'three';
+import { supplyCase, lootSurface, dropMark } from './loot-art.js';
 import { W, emit } from './state.js';
 import { rarityFallbackOrder, RARITY, GUNS, dropGunIds, newGun, gunPrice, rollAffix, rollDefect, AFFIXES, DEFECTS } from './weapons.js';
 import { audio } from './audio.js';
+import { GROUPS } from './physics.js';
 import { mat } from './ps1.js';
 import { gunModel } from './weapons.js';
 import { RNG, pick, shuffle, rand, randi } from './util.js';
@@ -35,7 +38,7 @@ export const BUFFS = [
   { id: 'thorns', ic: '🌵', nm: 'Шипы', ds: 'Урон атакующему в ближнем бою', base: 45 },
   { id: 'magnet', ic: '🧲', nm: 'Магнит', ds: 'Монеты и припасы тянутся к тебе', base: 25 },
   { id: 'lucky', ic: '🍀', nm: 'Удача', ds: '+4% к шансу вкусных дропов', base: 60, stack: true, max: 4 },
-  { id: 'pocket', ic: '🎒', nm: 'Большой карман', ds: '+40 к вместимости боезапаса', base: 35, stack: true, max: 10 },
+  { id: 'pocket', ic: '🎒', nm: 'Сумка для разгрузки', ds: '+2 ячейки только под патроны', base: 35, stack: true, max: 4 },
   { id: 'ebat', ic: '🔋', nm: 'Энергобатарейка', ds: '+1 к магазину электрооружия', base: 40, stack: true, max: 5 },
   { id: 'thick', ic: '🧱', nm: 'Очень толстая кожа', ds: '+40 HP, но −12% скорости бега', base: 55 },
   { id: 'patron', ic: '💼', nm: 'Меценат', ds: '−15% цены в магазинах', base: 55, stack: true, max: 3 },
@@ -72,7 +75,7 @@ export function applyBuff(id) {
     case 'pierce': S.pierce += 1; break; case 'crit': S.critChance += 0.08; break; case 'critd': S.critMult += 0.5; break;
     case 'life': S.lifesteal += 2; break; case 'armor': S.damageReduction = 1 - (1 - S.damageReduction) * 0.85; break; case 'dodge': S.dodge += 0.08; break;
     case 'coin': S.coinMult *= 1.3; break; case 'boss': S.bossDmg *= 1.3; break; case 'mag': S.magBonus += 4; break; case 'reload': S.reloadMul *= 0.8; break;
-    case 'range': S.range *= 1.3; break; case 'spread': S.spreadMul *= 0.7; break; case 'pocket': S.ammoMax += 40; break; case 'explos': S.explosive += 0.5; break;
+    case 'range': S.range *= 1.3; break; case 'spread': S.spreadMul *= 0.7; break; case 'pocket': rigGrow(2); break; case 'explos': S.explosive += 0.5; break;
     case 'adren': S.adrenaline = true; break; case 'bers': S.berserk = true; break; case 'streak': S.killstreak = true; break;
     case 'glass': S.damage *= 1.6; S.maxHp = Math.round(S.maxHp * 0.75); S.hp = Math.min(S.hp, S.maxHp); break;
     case 'revive': S.revive = true; break; case 'thorns': S.thorns = true; break; case 'magnet': S.magnet = true; break; case 'lucky': S.luck += 0.04; break;
@@ -114,15 +117,54 @@ export function makeLootGun(id) {
 const PICK = {
   coin: { col: 0xffd040, r: 0.11, snd: 'coin' }, hp: { col: 0xff4050, r: 0.15, snd: 'take' }, ammo: { col: 0xd8c070, r: 0.14, snd: 'take' },
   bomb: { col: 0x2a2a2a, r: 0.15, snd: 'take' }, repair: { col: 0x60ffb0, r: 0.15, snd: 'repair' }, buff: { col: 0xc8a2ff, r: 0.22, snd: 'jewel' }, gun: { col: 0xffffff, r: 0.3, snd: 'swap0' },
+  orb: { col: 0xc8a2ff, r: 0.3, snd: 'jewel' },
 };
 const pickGeo = { coin: new THREE.CylinderGeometry(1, 1, 0.3, 8).rotateX(Math.PI / 2), box: new THREE.BoxGeometry(1.4, 1, 1), ball: new THREE.OctahedronGeometry(1, 0) };
+const DOWN = new THREE.Vector3(0, -1, 0), _o = new THREE.Vector3();
+function floorUnder(p) {
+  if (!W.phys) return 0;
+  const h = W.phys.ray(_o.set(p.x, p.y + 0.6, p.z), DOWN, 5, GROUPS.rayStatic);
+  return h && h.normal.y > 0.6 ? Math.max(-20, h.point.y) : 0;
+}
+// «Шар» за зачистку комнаты (решение автора 2026-12-09): тумба-пилон с парящим шаром, E — выбор одного бафа из трёх
+function orbMesh() {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 0.12, 8), mat('metal_dark', 0x3a3e46)); base.position.y = 0.06; g.add(base);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.62, 6), mat('metal', 0x5a5e66)); col.position.y = 0.43; g.add(col);
+  const cup = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 4, 12), mat(null, 0xc8a2ff, { basic: true })); cup.rotation.x = Math.PI / 2; cup.position.y = 0.76; g.add(cup);
+  const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), mat(null, 0xd8b8ff, { basic: true })); ball.position.y = 1.02; g.add(ball);
+  const halo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 1), new THREE.MeshBasicMaterial({ color: 0xa070ff, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending })); ball.add(halo);
+  g.userData.ball = ball; g.userData.halo = halo;
+  return g;
+}
 export function spawnPickup(kind, pos, o = {}) {
   const P = PICK[kind]; let mesh;
-  if (kind === 'gun') { mesh = gunModel(o.gun.id).obj; mesh.scale.setScalar(1.1); }
-  else { mesh = new THREE.Mesh(kind === 'coin' ? pickGeo.coin : kind === 'buff' || kind === 'hp' || kind === 'repair' ? pickGeo.ball : pickGeo.box, mat(null, P.col, { basic: kind === 'buff', emissive: kind !== 'buff' ? P.col : undefined, ei: 0.35 })); mesh.scale.setScalar(P.r); }
-  mesh.position.copy(pos); mesh.position.y = Math.max(0.3, pos.y);
+  if (kind === 'orb') {
+    mesh = orbMesh(); mesh.position.set(pos.x, floorUnder(pos), pos.z); W.room.group.add(mesh);
+    const pk = { kind, mesh, pos: mesh.position, vel: new THREE.Vector3(), t: 0, still: true, ball: mesh.userData.ball, halo: mesh.userData.halo, ...o };
+    W.pickups.push(pk); return pk;
+  }
+  if (kind === 'gun') { mesh = gunModel(o.gun.id, { noRoll: true }).obj; mesh.scale.setScalar(1.1); }
+  else if (kind === 'repair' || kind === 'ammo') {
+    mesh = supplyCase(kind); mesh.scale.setScalar(kind === 'ammo' ? 2.8 : 2.2);
+  } else {
+    const geo = kind === 'coin' ? pickGeo.coin : kind === 'buff' || kind === 'hp' ? pickGeo.ball : pickGeo.box;
+    const m = kind === 'buff' ? mat(null, P.col, { basic: true }) : lootSurface('pickup', P.col);
+    if (kind !== 'buff') { m.emissive.setHex(P.col); m.emissiveIntensity = 0.35; }
+    mesh = new THREE.Mesh(geo, m); mesh.scale.setScalar(P.r);
+  }
+  if (!o.still && !o.price && kind !== 'buff') {
+    const marker = dropMark(kind, kind === 'coin' ? .24 : .37);
+    marker.scale.divideScalar(mesh.scale.x);
+    marker.position.y /= mesh.scale.y;
+    mesh.add(marker);
+  }
+  // gy — пол под предметом (луч вниз): раньше пол везде считался на нуле — добыча со второго этажа проваливалась
+  // на первый, на полу дома (он на фундаменте) тонула в нём и подпрыгивала под ним. Товар на постаменте — как был
+  const gy = o.still ? 0 : floorUnder(pos);
+  mesh.position.copy(pos); mesh.position.y = Math.max(gy + 0.3, pos.y);
   W.room.group.add(mesh);
-  const pk = { kind, mesh, pos: mesh.position, vel: new THREE.Vector3(rand(-2, 2), rand(2, 4), rand(-2, 2)), t: 0, ...o };
+  const pk = { kind, mesh, pos: mesh.position, vel: new THREE.Vector3(rand(-2, 2), rand(2, 4), rand(-2, 2)), t: 0, gy, gx: pos.x, gz: pos.z, ...o };
   if (o.still) pk.vel.set(0, 0, 0);
   if (kind === 'buff' || kind === 'gun') { pk.vel.set(0, 0, 0); pk.float = mesh.position.y; }
   W.pickups.push(pk);
@@ -145,10 +187,20 @@ export function updatePickups(dt) {
   const p = W.player; if (!p) return;
   for (let i = W.pickups.length - 1; i >= 0; i--) {
     const k = W.pickups[i]; k.t += dt;
+    if (k.kind === 'orb') { k.ball.position.y = 1.02 + Math.sin(k.t * 2) * 0.05; k.ball.rotation.y += dt * 1.4; k.halo.material.opacity = 0.18 + Math.sin(k.t * 3) * (W.noFlash ? 0.02 : 0.08); continue; }
     if (k.float !== undefined) { k.mesh.position.y = k.float + Math.sin(k.t * 2) * 0.1; k.mesh.rotation.y += dt * 1.5; }
     else {
       k.vel.y -= 14 * dt; k.pos.addScaledVector(k.vel, dt);
-      if (k.pos.y < 0.2) { k.pos.y = 0.2; k.vel.y = Math.abs(k.vel.y) * 0.35; k.vel.x *= 0.6; k.vel.z *= 0.6; }
+      // отъехал — пол под ним заново (сошёл с этажа, скатился с пола дома)
+      if (Math.abs(k.pos.x - k.gx) + Math.abs(k.pos.z - k.gz) > 0.4) { k.gx = k.pos.x; k.gz = k.pos.z; k.gy = floorUnder(k.pos); }
+      const fy = (k.gy || 0) + 0.2;
+      if (k.pos.y < fy) {
+        k.pos.y = fy;
+        if (!k.sounded) {
+          audio.lootImpact(k.kind==='gun'?'heavy':k.kind==='coin'?'small':'medium',k.pos,-k.vel.y);
+          k.sounded=true;
+        }
+        k.vel.y = Math.abs(k.vel.y) * 0.35; k.vel.x *= 0.6; k.vel.z *= 0.6; }
       k.pos.x = Math.max(-W.room.hw + .3, Math.min(W.room.hw - .3, k.pos.x)); k.pos.z = Math.max(-W.room.hd + .3, Math.min(W.room.hd - .3, k.pos.z));
       k.mesh.rotation.y += dt * 3;
     }
@@ -167,6 +219,7 @@ export function takePickup(k) {
   if (k.kind === 'repair') { if (S.repair >= S.repairMax) return false; S.repair++; audio.play('repair', { vol: 0.6 }); emit('hud'); return true; }
   if (k.kind === 'buff') { applyBuff(k.buff); audio.play('jewel', { vol: 0.8 }); emit('toast', `${BUFF_BY_ID[k.buff].ic} ${BUFF_BY_ID[k.buff].nm}: ${BUFF_BY_ID[k.buff].ds}`); return true; }
   if (k.kind === 'gun') { emit('takeGun', k.gun); return true; }
+  if (k.kind === 'orb') { audio.play('jewel', { vol: 0.8 }); emit('orb'); return true; }
   return false;
 }
 
@@ -175,7 +228,7 @@ const META_KEY = 'hood_meta_v1';
 export function loadMeta() { try { return JSON.parse(localStorage.getItem(META_KEY)) || { runs: 0, wins: 0, best: 0, shards: 0, unlocked: [] }; } catch (e) { return { runs: 0, wins: 0, best: 0, shards: 0, unlocked: [] }; } }
 export function saveMeta(m) { try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (e) { } }
 export const META_PERKS = [
-  { id: 'start_smg', nm: 'Стартовая «Оса»', ds: 'Начинать забег с автоматом «Оса»', cost: 30 },
+  { id: 'start_smg', nm: 'Самопальный ПП', ds: 'Начинать забег с самопальным ПП', cost: 30 },
   { id: 'start_hp', nm: 'Закалённый корпус', ds: '+20 макс. HP в начале забега', cost: 25 },
   { id: 'start_coins', nm: 'Заначка', ds: '+60 монет в начале забега', cost: 20 },
   { id: 'start_bombs', nm: 'Подрывник', ds: '+2 бомбы в начале забега', cost: 20 },

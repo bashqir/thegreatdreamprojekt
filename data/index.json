@@ -9,7 +9,7 @@
    "types": [
     "hub"
    ],
-   "w": 93,
+   "w": 145,
    "d": 35,
    "doors": [
     0,
@@ -19,6 +19,466 @@
    ],
    "indoor": true,
    "rotate": null
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_01_sugi",
+   "title": "Лес 01 · Врата Суги",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 72,
+   "d": 56,
+   "doors": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_02_timber",
+   "title": "Лес 02 · Сплав у старой лесопилки",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 62,
+   "d": 80,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_03_onsen",
+   "title": "Лес 03 · Купальни у каскада",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 74,
+   "d": 64,
+   "doors": [
+    true,
+    false,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_04_lookout",
+   "title": "Лес 04 · Дозор на двух берегах",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 58,
+   "d": 78,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_05_delta",
+   "title": "Лес 05 · Развилка Хотару",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 86,
+   "d": 70,
+   "doors": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_06_camp",
+   "title": "Лес 06 · Клёновый привал",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 58,
+   "d": 68,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_07_ryokan",
+   "title": "Лес 07 · Сады рёкана",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 84,
+   "d": 66,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_08_ravine",
+   "title": "Лес 08 · Каменное горло",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 60,
+   "d": 82,
+   "doors": [
+    true,
+    true,
+    false,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_09_island",
+   "title": "Лес 09 · Святилище трёх мостов",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 68,
+   "d": 76,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_10_village",
+   "title": "Лес 10 · Деревня у излучины",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 88,
+   "d": 72,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_11_cedars",
+   "title": "Лес 11 · Своды криптомерий",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 74,
+   "d": 68,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_12_scree",
+   "title": "Лес 12 · Каменная осыпь",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 86,
+   "d": 64,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_13_momiji",
+   "title": "Лес 13 · Красная прогалина",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 72,
+   "d": 72,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_14_snags",
+   "title": "Лес 14 · После грозы",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 80,
+   "d": 70,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "forest_trial_15_groves",
+   "title": "Лес 15 · Семь рощ",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 88,
+   "d": 76,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "forest",
+   "name": "gen_camp",
+   "title": "Генератор: camp",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 26,
+   "d": 25,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "forest",
+   "name": "gen_clearing",
+   "title": "Генератор: clearing",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 40,
+   "d": 40,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "forest",
+   "name": "gen_fair",
+   "title": "Генератор: fair",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 17,
+   "d": 16,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "forest",
+   "name": "gen_izba",
+   "title": "Генератор: izba",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 17,
+   "d": 21,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "forest",
+   "name": "gen_river",
+   "title": "Генератор: river",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 16,
+   "d": 19,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "forest",
+   "name": "gen_turbaza",
+   "title": "Генератор: turbaza",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "big"
+   ],
+   "w": 49,
+   "d": 42,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "forest",
+   "name": "gen_village",
+   "title": "Генератор: village",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "big"
+   ],
+   "w": 48,
+   "d": 46,
+   "doors": [
+    true,
+    false,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "forest",
+   "name": "novaya_komnata",
+   "title": "Новая комната",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "point"
+   ],
+   "w": 20,
+   "d": 20,
+   "doors": [
+    true,
+    true,
+    false,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
   },
   {
    "zone": "highway",
@@ -54,7 +514,7 @@
    "doors": [
     true,
     true,
-    false,
+    true,
     true
    ],
    "indoor": false,
@@ -93,7 +553,7 @@
     "boss",
     "champion"
    ],
-   "w": 24,
+   "w": 20,
    "d": 52,
    "doors": [
     true,
@@ -141,7 +601,7 @@
     "duel",
     "timedfight"
    ],
-   "w": 21,
+   "w": 12,
    "d": 200,
    "doors": [
     true,
@@ -166,12 +626,32 @@
     "trap"
    ],
    "w": 100,
-   "d": 40,
+   "d": 16,
    "doors": [
     false,
     true,
     false,
     true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "highway",
+   "name": "highway_start",
+   "title": "highway_start",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "start"
+   ],
+   "w": 80,
+   "d": 18,
+   "doors": [
+    false,
+    true,
+    false,
+    false
    ],
    "indoor": false,
    "rotate": true
@@ -185,12 +665,12 @@
    "types": [
     "normal"
    ],
-   "w": 100,
+   "w": 30,
    "d": 40,
    "doors": [
-    false,
     true,
     false,
+    true,
     true
    ],
    "indoor": false,
@@ -205,16 +685,56 @@
    "types": [
     "start"
    ],
-   "w": 100,
+   "w": 18,
    "d": 150,
    "doors": [
+    false,
+    false,
     true,
-    false,
-    false,
     false
    ],
    "indoor": false,
    "rotate": false
+  },
+  {
+   "zone": "metro",
+   "name": "boss_station",
+   "title": "Новая комната",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "boss"
+   ],
+   "w": 20,
+   "d": 40,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "foodcort",
+   "title": "Фудкорт",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "shop"
+   ],
+   "w": 25,
+   "d": 18,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
   },
   {
    "zone": "metro",
@@ -299,6 +819,51 @@
   },
   {
    "zone": "metro",
+   "name": "gen_platform_5",
+   "title": "platform · trap",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "trap",
+    "normal",
+    "arena",
+    "nest",
+    "timedfight",
+    "cross"
+   ],
+   "w": 20,
+   "d": 30,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "gen_platform_6",
+   "title": "platform · trap",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "quiet"
+   ],
+   "w": 6,
+   "d": 17,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
    "name": "gen_serviceroom",
    "title": "Генератор: serviceRoom",
    "weight": 1,
@@ -358,7 +923,8 @@
     "mutator",
     "duel",
     "columns",
-    "colonnade"
+    "colonnade",
+    "vending"
    ],
    "w": 23,
    "d": 15,
@@ -378,18 +944,70 @@
    "weight": 1,
    "on": true,
    "types": [
-    "forge"
+    "normal"
    ],
    "w": 20,
-   "d": 12,
+   "d": 40,
    "doors": [
-    false,
+    true,
     true,
     true,
     true
    ],
    "indoor": true,
    "rotate": true
+  },
+  {
+   "zone": "model",
+   "name": "burtger2",
+   "title": "burtger2",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 3,
+   "d": 0.04,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "burtger2_2",
+   "title": "burtger2",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 3.933,
+   "d": 0.04,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "honey",
+   "title": "honey",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.806,
+   "d": 0.12,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "honey1",
+   "title": "honey1",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 2.928,
+   "d": 0.04,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
   },
   {
    "zone": "model",
@@ -1172,6 +1790,321 @@
    "rotate": null
   },
   {
+   "zone": "model",
+   "name": "pelmenator",
+   "title": "pelmenator",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.778,
+   "d": 0.102,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "pelmenator2",
+   "title": "pelmenator2",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 5.846,
+   "d": 0.04,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "pelmenator2_2",
+   "title": "pelmenator2",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 5.846,
+   "d": 0.12,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "pelmenator_2",
+   "title": "pelmenator",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.779,
+   "d": 0.12,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "model",
+   "name": "untitled_1",
+   "title": "Untitled-1",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 2.498,
+   "d": 0.077,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "port",
+   "name": "bonded",
+   "title": "Таможня • опечатанный склад",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "treasure"
+   ],
+   "w": 20,
+   "d": 18,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "port",
+   "name": "engine_works",
+   "title": "Судоремонт • цех № 4",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "forge"
+   ],
+   "w": 22,
+   "d": 20,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "port",
+   "name": "ferry_queue",
+   "title": "Погрузка RO-RO • рейс 06",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "big",
+    "mutator"
+   ],
+   "w": 38,
+   "d": 28,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "port",
+   "name": "harumi_arrivals",
+   "title": "Харуми • последний паром",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "start"
+   ],
+   "w": 24,
+   "d": 20,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "port",
+   "name": "night_canteen",
+   "title": "Столовая ночной смены",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "shop"
+   ],
+   "w": 24,
+   "d": 20,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "port",
+   "name": "night_post",
+   "title": "Сортировка • потерянная посылка",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "mystery"
+   ],
+   "w": 22,
+   "d": 18,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "port",
+   "name": "north_hangar",
+   "title": "Ангар 8 • конвейер",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "arena",
+    "corridor"
+   ],
+   "w": 28,
+   "d": 22,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "port",
+   "name": "pier_19",
+   "title": "Пирс 19 • таможенный досмотр",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "columns",
+    "duel"
+   ],
+   "w": 32,
+   "d": 26,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "port",
+   "name": "quarantine",
+   "title": "Карантинный пост • шлюз 2",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "trap",
+    "timedfight"
+   ],
+   "w": 24,
+   "d": 22,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "port",
+   "name": "relay",
+   "title": "Релейная береговой связи",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "augment"
+   ],
+   "w": 20,
+   "d": 20,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "port",
+   "name": "tsukiji_dawn",
+   "title": "Цукидзи • утренний аукцион",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "arena",
+    "champion"
+   ],
+   "w": 30,
+   "d": 24,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "port",
+   "name": "watch",
+   "title": "Комната отдыха лоцманов",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "quiet"
+   ],
+   "w": 20,
+   "d": 18,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
    "zone": "prefab",
    "name": "moy_prefab",
    "title": "Мой префаб",
@@ -1211,6 +2144,104 @@
    "rotate": null
   },
   {
+   "zone": "prefab",
+   "name": "moy_prefab_3",
+   "title": "Мой префаб",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 7.5,
+   "d": 1,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "prefab",
+   "name": "moy_prefab_4",
+   "title": "Мой префаб",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1,
+   "d": 2.3,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "prefab",
+   "name": "moy_prefab_5",
+   "title": "Мой префаб",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 15.2,
+   "d": 1,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "prefab",
+   "name": "moy_prefab_6",
+   "title": "Мой префаб",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1,
+   "d": 5.2,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "prefab",
+   "name": "moy_prefab_7",
+   "title": "Мой префаб",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.65,
+   "d": 0.65,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "prefab",
+   "name": "moy_prefab_8",
+   "title": "Мой префаб",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1.85,
+   "d": 0.91,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "town",
+   "name": "altar",
+   "title": "Алтарь",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "sacrifice"
+   ],
+   "w": 10,
+   "d": 10,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
    "zone": "town",
    "name": "city_start",
    "title": "Город-старт",
@@ -1240,8 +2271,28 @@
     "corridor",
     "normal"
    ],
-   "w": 10,
+   "w": 6,
    "d": 36,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "gen_basement",
+   "title": "Генератор: basement",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 24,
+   "d": 24,
    "doors": [
     true,
     true,
@@ -1272,6 +2323,26 @@
     true
    ],
    "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "gen_club",
+   "title": "Генератор: club",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 35,
+   "d": 35,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
    "rotate": true
   },
   {
@@ -1341,6 +2412,31 @@
   },
   {
    "zone": "town",
+   "name": "gen_flat_2",
+   "title": "Генератор: flat",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal",
+    "champion",
+    "cross",
+    "corridor",
+    "quiet",
+    "big"
+   ],
+   "w": 34,
+   "d": 31,
+   "doors": [
+    true,
+    false,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "town",
    "name": "gen_garages",
    "title": "Генератор: garages",
    "weight": 1,
@@ -1348,8 +2444,8 @@
    "types": [
     "normal"
    ],
-   "w": 25,
-   "d": 22,
+   "w": 81,
+   "d": 24,
    "doors": [
     true,
     true,
@@ -1399,6 +2495,26 @@
     true
    ],
    "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "town",
+   "name": "gen_stairwell",
+   "title": "Генератор: stairwell",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 10,
+   "d": 10,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
    "rotate": true
   },
   {
@@ -1468,17 +2584,17 @@
    "weight": 1,
    "on": true,
    "types": [
-    "normal"
+    "sacrifice"
    ],
-   "w": 20,
-   "d": 20,
+   "w": 10,
+   "d": 10,
    "doors": [
     true,
     true,
     true,
     true
    ],
-   "indoor": false,
+   "indoor": true,
    "rotate": true
   },
   {

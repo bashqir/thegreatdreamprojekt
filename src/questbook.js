@@ -1,5 +1,6 @@
 // Книга заданий (J, или «Задания» в паузе): активные и выполненные, шаги, «Следить». В том же пиксельном стиле, что и остальные окна.
 // Отслеживаемые задания — в строке депо и в углу экрана в рейде (если не выбрано ни одного — все активные).
+import { setHints, HINT } from './hints.js';
 import { W } from './state.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
@@ -43,14 +44,14 @@ function render() {
   for (const t of el.querySelectorAll('.qtab')) t.onclick = () => { tab = t.dataset.t; click(); render(); };
   for (const c of el.querySelectorAll('.qcard[data-q]')) c.onclick = () => { if (tab !== 'active') return; const mm = loadRaid(); toggleTrack(mm, c.dataset.q); saveRaid(mm); if (W.run) W.run.meta = mm; click(); render(); refreshQuestHud(); W.hooks.storyHubLine && W.hooks.storyHubLine(); };
 }
-const click = () => { if (audio.ready) audio.play('btn1', { vol: 0.4, rev: 0.05 }); };
+const click = () => { if (audio.ready) audio.cue('click', 'btn1', { vol: 0.4, rev: 0.05 }); };
 export function openQuestBook() {
   if (open) return; open = true; prev = W.mode;
   if (W.mode === 'play') W.mode = 'book';
-  input.unlock(); render(); el.classList.add('on'); click();
+  input.unlock(); render(); el.classList.add('on'); click(); setHints([HINT.back]);
 }
 export function closeQuestBook() {
-  if (!open) return; open = false; el.classList.remove('on');
+  if (!open) return; open = false; el.classList.remove('on'); setHints(null);
   if (W.mode === 'book') { W.mode = 'play'; input.hit.clear(); input.lock(document.getElementById('gl')); }
 }
 addEventListener('keydown', (e) => {

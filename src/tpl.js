@@ -4,7 +4,9 @@
 //   data/links.json               — переходы между зонами (перекрывает LINKS из zones.js)
 // Один и тот же код ставит предметы и в редакторе, и в игре — что видно в редакторе, то и будет.
 import { PROPS } from './props.js';
-import { frame, buildHouse, HOUSES, plot, chairsAround, LAYER } from './prefabs.js';
+import { frame, buildHouse, HOUSES, plot, chairsAround, LAYER, barRack } from './prefabs.js';
+import { picSeed } from './atlas.js';
+import { addRelief } from './relief.js';
 import { campsite, tower, fallen, boulders, wreck, wagon } from './lay_forest.js';
 import { apartmentBlock, garageRow, playground, carRow, trashSpot, laundry, stall } from './lay_town.js';
 import { stack, containerRow, cargo, portCrane } from './lay_port.js';
@@ -30,17 +32,31 @@ export const ROOM_TYPES = {
   nest: 'Гнездо', hives: 'Ульи', duel: 'Дуэль', switches: 'Рубильники', timedfight: 'Бой на время', columns: 'Колонны',
   corridor: 'Коридор', colonnade: 'Колоннада', lshape: 'Г-образная', tshape: 'Т-образная', cross: 'Крест', mini: 'Малая',
   shop: 'Лавка', wshop: 'Оружейная', vending: 'Автоматы', treasure: 'Сокровищница', secret: 'Секретная', vault: 'Хранилище',
-  trap: 'Ловушка', mystery: 'Загадка', sacrifice: 'Алтарь', quiet: 'Привал', forge: 'Мастерская', augment: 'Импланты', big: 'Большой участок',
+  trap: 'Ловушка', mystery: 'Загадка', sacrifice: 'Алтарь', quiet: 'Привал', forge: 'Мастерская', augment: 'Импланты', point: 'Точка высадки', big: 'Большой участок',
 };
 
 // ---------------------------------------------------------------- префабы для палитры
 // fn(B, x, z, rotDeg, o) — ставит группу; opts — настраиваемые поля в редакторе
-const HOUSE_NM = { izba: 'Изба', hut: 'Хижина', dacha: 'Дача с верандой', banya: 'Баня', saray: 'Сарай', hunter: 'Охотничий домик', forester: 'Сторожка лесника', cabin: 'Домик турбазы' };
+const HOUSE_NM = { izba: 'Минка', hut: 'Малая минка', dacha: 'Усадьба с энгавой', banya: 'Купальня офуро', saray: 'Склад кура', hunter: 'Горный дом ямагоя', forester: 'Дом лесничего', cabin: 'Домик рёкана' };
 const KIND = { key: 'kind', nm: 'Товар', type: 'sel', list: [['shop', 'Лавка'], ['wshop', 'Оружие']], def: 'shop' };
 import { railLine } from './lay_depot.js';
+import { metroTunnel } from './metro-tunnel.js';
 import { escWidth } from './escalator.js';
 export const PREFABS = {};
 const pf = (id, nm, g, fn, opts = []) => { PREFABS[id] = { id, nm, g, fn, opts }; };
+// В редакторе видна машина в середине маршрута. Начало и конец задаёт длина.
+for (const [id,title,model] of [['drive_car','Проезд машины','car_sedan'], ['drive_semi','Проезд фуры','fleet_semi']]) {
+  pf(id,title,'Дороги и мосты',(B,x,z,r,o)=>{
+    const yaw=r*Math.PI/180, half=Math.max(4,(+o.span || 40)/2);
+    const route={yaw,half,speed:Math.max(1,+o.speed || 12),pause:Math.max(1,+o.pause || 10)};
+    B.put(model,x,z,yaw-(id==='drive_semi'?Math.PI/2:0),{on:true,force:true,y:B.yOff||0,route});
+  },[{key:'span',nm:'Длина пути, м',type:'num',def:40,min:8,max:160,step:1},
+     {key:'speed',nm:'Скорость, м/с',type:'num',def:12,min:1,max:32,step:1},
+     {key:'pause',nm:'Пауза, с',type:'num',def:10,min:1,max:120,step:1}]);
+}
+pf('crane_pallet','Подвес с кирпичом','Стройка',(B,x,z,r,o)=>{
+  B.put('bricks',x,z,r*Math.PI/180,{on:true,force:true,y:(B.yOff||0)+5.1,craneLoad:true});
+});
 // эскалатор: шахта за проёмом в ближайшей стене (вниз — в темноту, вверх — к свету)
 export function escalatorAt(B, x, z, o = {}) {
   const d = [z + B.hd, B.hw - x, B.hd - z, x + B.hw], side = d.indexOf(Math.min(...d)), c = side % 2 ? z : x;
@@ -55,6 +71,10 @@ pf('escalator', 'Эскалатор', 'Метро', (B, x, z, r, o) => escalator
   [{ key: 'dir', nm: 'Куда', type: 'sel', list: [['down', 'вниз, к поездам (в темноту)'], ['up', 'вверх, в город (к свету)']], def: 'down' },
     { key: 'lanes', nm: 'Ленты', type: 'num', def: 2, min: 1, max: 3, step: 1 }, { key: 'run', nm: 'Длина, м', type: 'num', def: 16, min: 6, max: 40, step: 1 },
     { key: 'running', nm: 'Работает', type: 'bool', def: true }, { key: 'h', nm: 'Высота проёма', type: 'num', def: 3.4, min: 2.6, max: 6, step: 0.1 }]);
+pf('metro_tunnel', 'Тоннель выхода из депо', 'Метро', metroTunnel, [
+  { key:'len', nm:'Длина, м', type:'num', def:12, min:8, max:48, step:1 },
+  { key:'arrival', nm:'Высадка Санко', type:'bool', def:true }
+]);
 pf('rail', 'Путь метро', 'Метро', (B, x, z, r, o) => railLine(B, x, z, r, o),
   [{ key: 'len', nm: 'Длина, м', type: 'num', def: 20, min: 4, max: 200, step: 1 }, { key: 'portal', nm: 'Тоннели в торцевых стенах', type: 'bool', def: false },
     { key: 'contact', nm: 'Контактный рельс', type: 'sel', list: [[-1, 'с одной стороны'], [1, 'с другой'], [0, 'нет']], def: -1, numeric: true },
@@ -62,7 +82,7 @@ pf('rail', 'Путь метро', 'Метро', (B, x, z, r, o) => railLine(B, x
     { key: 'trains', nm: 'Поезда', type: 'sel', list: [['', 'не ездят'], ['pass', 'проходят без остановки'], ['stop', 'останавливаются — станция']], def: '' },
     { key: 'edge', nm: 'Платформа', type: 'sel', list: [[0, 'нет'], [1, 'с одной стороны'], [-1, 'с другой']], def: 0, numeric: true }]);
 for (const t of Object.keys(HOUSES)) pf('house_' + t, HOUSE_NM[t] || t, 'Дома', (B, x, z, r) => buildHouse(B, t, x, z, r));
-pf('plot', 'Участок: забор, дом, огород', 'Дома', (B, x, z, r, o) => plot(B, x, z, r, o.w || 18, o.d || 18, { house: o.house || undefined }),
+pf('plot', 'Японский дом с садом', 'Дома', (B, x, z, r, o) => plot(B, x, z, r, o.w || 18, o.d || 18, { house: o.house || undefined }),
   [{ key: 'w', nm: 'Ширина', type: 'num', def: 18, min: 14, max: 26, step: 1 }, { key: 'd', nm: 'Глубина', type: 'num', def: 18, min: 14, max: 26, step: 1 },
     { key: 'house', nm: 'Дом', type: 'sel', list: [['', 'Случайный'], ...['izba', 'dacha', 'hunter', 'forester'].map((t) => [t, HOUSE_NM[t]])], def: '' }]);
 pf('apartment', 'Хрущёвка', 'Город', (B, x, z, r, o) => apartmentBlock(B, x, z, r, o.len || 26, o.depth || 10, o.floors || 5, { tex: o.tex || undefined }),
@@ -131,11 +151,20 @@ pf('stack', 'Штабель контейнеров', 'Порт', (B, x, z, r, o)
 pf('controw', 'Ряд контейнеров', 'Порт', (B, x, z, r, o) => containerRow(B, x, z, r, o.n || 4, o.h || 3), [{ key: 'n', nm: 'Штабелей', type: 'num', def: 4, min: 1, max: 12, step: 1 }, { key: 'h', nm: 'Ярусов до', type: 'num', def: 3, min: 1, max: 4, step: 1 }]);
 pf('cargo', 'Груз на поддонах', 'Порт', (B, x, z, r) => cargo(B, x, z, r));
 pf('crane', 'Портальный кран', 'Порт', (B, x, z, r, o) => portCrane(B, x, z, r, o.boom || 14), [{ key: 'boom', nm: 'Стрела', type: 'num', def: 14, min: 4, max: 24, step: 1 }]);
+pf('bar_rack', 'Стойка с бухлом', 'Бар и клуб', (B, x, z, r, o) => barRack(B, x, z, r, o),
+  [{ key: 'mix', nm: 'На полках', type: 'sel', list: [['mix', 'пиво внизу, выше спиртное'], ['liquor', 'только спиртное'], ['beer', 'только пиво'], ['soda', 'газировка и энергетики']], def: 'mix' },
+    { key: 'fill', nm: 'Заполнено', type: 'num', def: 0.85, min: 0.2, max: 1, step: 0.05 },
+    { key: 'neon', nm: 'Неон полок', type: 'sel', list: [['pink', 'розовый'], ['cyan', 'голубой'], ['violet', 'фиолетовый']], def: 'pink' }]);
 pf('dining', 'Стол со стульями', 'Наборы', (B, x, z, r, o) => { const t = frame(B, x, z, r).put(o.table || 'table', 0, 0, 0); if (t) chairsAround(B, t, o.chair || 'chair', o.n ?? 4); },
   [{ key: 'table', nm: 'Стол', type: 'sel', list: [['table', 'Обычный'], ['table_cloth', 'Со скатертью'], ['table_round', 'Круглый'], ['steel_table', 'Железный']], def: 'table' }, { key: 'n', nm: 'Стульев', type: 'num', def: 4, min: 0, max: 4, step: 1 }]);
 pf('bedset', 'Кровать с тумбочкой', 'Наборы', (B, x, z, r, o) => { const F = frame(B, x, z, r); const id = o.bed || 'bed'; const d = PROPS[id]; F.put(id, 0, 0, 0); const n = F.put('nightstand', d.w / 2 + 0.32, -d.d / 2 + 0.24, 0); if (n) B.on('lamp_table', n, 0, 0); },
   [{ key: 'bed', nm: 'Кровать', type: 'sel', list: [['bed', 'Одна'], ['bed_double', 'Двуспальная'], ['bunk', 'Двухъярусная'], ['hospital_bed', 'Больничная']], def: 'bed' }]);
-pf('officeset', 'Рабочее место', 'Наборы', (B, x, z, r) => { const F = frame(B, x, z, r); const d = F.put('desk', 0, 0, 0); if (d) { B.on('monitor', d, 0, -0.12); B.on('keyboard', d, 0, 0.15); } F.put('office_chair', 0, 0.75, 180); });
+pf('office2050','Голографическое рабочее место','Офис 2050',(B,x,z,r)=>{
+  const f=frame(B,x,z,r); f.put('holo_desk',0,0); f.put('office_chair',0,1,0);
+});
+pf('office_cleaner','Пылесос с базой','Офис 2050',(B,x,z,r,o)=>frame(B,x,z,r).put('cleaner_dock',0,0,0,{radius:o.radius}),
+  [{key:'radius',nm:'Радиус уборки, м',type:'num',def:8,min:2,max:24,step:1}]);
+pf('officeset', 'Рабочее место', 'Наборы', (B, x, z, r) => { const F = frame(B, x, z, r); const d = F.put('desk', 0, 0, 0); if (d) { B.on('monitor', d, 0, -0.12); B.on('keyboard', d, 0, 0.15); } F.put('office_chair', 0, 0.75, 0); });
 pf('kitchen', 'Кухня в ряд', 'Наборы', (B, x, z, r) => { const F = frame(B, x, z, r); F.put('fridge', -1.85, 0, 0); F.put('kcab', -0.95, 0.04, 0); F.put('ksink', -0.05, 0.04, 0); F.put('stove', 0.85, 0.04, 0); F.put('kcab_drawer', 1.75, 0.04, 0); });
 pf('sandbags', 'Баррикада из мешков', 'Наборы', (B, x, z, r, o) => { const F = frame(B, x, z, r); const n = o.n || 3, w = PROPS.sandbags.w; for (let i = 0; i < n; i++) F.put('sandbags', (i - (n - 1) / 2) * w, 0, 0); },
   [{ key: 'n', nm: 'Секций', type: 'num', def: 3, min: 1, max: 8, step: 1 }]);
@@ -186,7 +215,7 @@ export function placeItem(B, it, X, Z, R, k = 0) {
   const lifted = (fn) => { const y0 = B.yOff; B.yOff = Y0 + (+it.y || 0); try { return fn(); } finally { B.yOff = y0; } };
   switch (it.k) {
     case 'prop': {
-      const pr = B.put(it.id, X, Z, rad, { force: true, pf: true, y: (it.y || 0) + Y0, s: it.s || 1, litter: !!it.lit, messy: !!it.messy, on: !!it.on, mute: !!it.mute, ceilY: it.cy != null ? it.cy + Y0 : undefined, seed: it.seed, model: it.model || undefined });
+      const pr = B.put(it.id, X, Z, rad, { force: true, pf: true, authored: true, y: (it.y || 0) + Y0, s: it.s || 1, litter: !!it.lit, messy: !!it.messy, on: !!it.on, mute: !!it.mute, nobreak: !!it.nobreak, ceilY: it.cy != null ? it.cy + Y0 : undefined, seed: it.seed, model: it.model || undefined, pic: it.pic ?? undefined, neon: it.neon || undefined, ps: it.u ? picSeed(it.u) : undefined });
       if (pr) { if (it.tag) pr[it.tag] = true; if (it.chest) pr.chest = it.chest; }
       return pr;
     }
@@ -207,7 +236,9 @@ export function placeItem(B, it, X, Z, R, k = 0) {
       return null;
     }
     case 'box': {
-      const solid = it.solid !== false, o = { noCol: !solid, noNav: !solid || it.nav === false, tile: it.tile || 2, hide: !!it.hide };
+      // низкая плита (тротуар, бордюр, ступень до 25 см) — по ней ходят, навсетку не перекрывает
+      const solid = it.solid !== false, slab = (it.y || 0) + it.h <= 0.25 && (it.y || 0) > -0.1;
+      const o = { noCol: !solid, noNav: !solid || it.nav === false || slab, tile: it.tile || 2, hide: !!it.hide };
       // угол не кратен 90° — поворачиваем саму коробку (коллизия — по габариту)
       if (Math.abs(R % 90) > 0.01) B.solidBox(X, (it.y || 0) + Y0 + it.h / 2, Z, it.w, it.h, it.d, it.tex || null, hex(it.col), { ...o, ry: rad });
       else frame(B, X, Z, R).box(0, (it.y || 0) + it.h / 2, 0, it.w, it.h, it.d, it.tex || null, hex(it.col), o);
@@ -244,8 +275,22 @@ export function placeItem(B, it, X, Z, R, k = 0) {
       if (it.lo) { B.label(it.text || 'ТЕКСТ', X, (it.y ?? 2.2) + Y0, Z, rad, it.lo); return null; }
       B.label(it.text || 'ТЕКСТ', X, (it.y ?? 2.2) + Y0, Z, rad, { w: it.pw > 2.5 ? 256 : 160, h: 32, size: it.size || 14, pw: it.pw || 2, ph: it.ph || 0.4, bg: it.bg || '#1a2a3a', fg: it.fg || '#e8e0c0', border: it.border || it.fg || '#d8d0b0' });
       return null;
+    case 'terrain': addRelief(B,it,X,Z,R); return null;
     case 'water': {
       const [w, d] = odd ? [it.d, it.w] : [it.w, it.d];
+      if(it.bank && !B.channel && !B.indoor && !B.decks?.length) {
+        B.river(w>=d,w>=d?Z:X,Math.min(w,d),+it.bank,Math.max(w,d),w>=d?X:Z,it.bend ?? (B.cell?.tpl?.t.name==='gen_river'?1.5:0),
+          (it.falls||0)*(k===2||k===1&&it.w>=it.d||k===3&&it.w<it.d?-1:1),
+          Math.abs(it.cliff)===1 && (k===2||k===1&&it.w<it.d||k===3&&it.w>=it.d)?-it.cliff:it.cliff,
+          (it.flow||1)*(k===2||k===1&&it.w>=it.d||k===3&&it.w<it.d?-1:1),
+          (it.fork||0)*(k===2||k===1&&it.w<it.d||k===3&&it.w>=it.d?-1:1));
+        if(it.ford){
+          B.channel.ford=true;
+          B.channel.waterY=-.38;
+          B.water.at(-1).y=-.38;
+        }
+        return null;
+      }
       B.water_(X, Z, w, d, { block: !!it.block, y: (it.y ?? 0.04) + Y0 });
       if (it.block) B.mark(X, Z, w, d, true);
       return null;
@@ -278,19 +323,33 @@ export function placeItem(B, it, X, Z, R, k = 0) {
       return null;
     }
     // зона-триггер катсцены: Санко зашла — играет катсцена с этим именем (редактор катсцен), если подходит её условие
+    // зона выхода (автор 2026-12-02): встала, E — эвакуация, другая зона или назад; когда открыта — when (game.js setupExits)
+    case 'exitzone': { const [w, d] = odd ? [it.d, it.w] : [it.w, it.d]; (B.exitZones ||= []).push({ act: it.act || 'zone', to: it.to || '', when: it.when || 'boss', label: it.label || '', mark: it.mark !== false, x: X, z: Z, y: +it.y || 0, w, d, ry: 0 }); return null; }
+    case 'range': {
+      const [w,d]=odd?[it.d,it.w]:[it.w,it.d];
+      (B.ranges ||= []).push({x:X,z:Z,y:(+it.y||0)+Y0,w,d,h:it.h||3});
+      return null;
+    }
     case 'cutzone': { const [w, d] = odd ? [it.d, it.w] : [it.w, it.d]; (B.cutZones ||= []).push({ id: it.cut || '', x0: X - w / 2, x1: X + w / 2, z0: Z - d / 2, z1: Z + d / 2 }); return null; }
     // радио — источник музыки (music.setEmitters): точка, громкость, радиус полной силы, эхо, звук приёмника или чистый, своя подборка
     case 'radio': (B.radios ||= []).push({ x: X, y: (+it.y || 0) + 0.15 + Y0, z: Z, vol: it.vol ?? 1, ref: it.ref ?? 4, rev: it.rev ?? 0.6, tone: it.tone || 'radio', key: it.key || '' }); return null;
-    case 'enemy': (B.tplEnemies ||= []).push({ x: X, z: Z, rot: rad, type: it.type || '', pose: it.pose || 'Idle', elite: !!it.elite, wave: it.wave || 0 }); return null;
+    // y — высота точки (поставлена на этаж здания, настил, крышу); раньше терялась, и враг появлялся на первом этаже
+    case 'enemy': (B.tplEnemies ||= []).push({ x: X, y: (+it.y || 0) + Y0, z: Z, rot: rad, type: it.type || '', pose: it.pose || 'Idle', elite: !!it.elite, wave: it.wave || 0 }); return null;
     case 'boss': B.bossSpot = { x: X, z: Z, rot: rad, id: it.id || '' }; return null;
     case 'player': B.spawn = [X, Z]; B.spawnRot = rad; return null;
     // Убежище: станция модуля (E) и линия поезда — вдалеке (проходит сам) или поезд в рейд (останавливается здесь)
-    case 'station': (B.stations ||= []).push({ id: it.id || 'stash', x: X, z: Z, rot: rad }); return null;
+    case 'station': (B.stations ||= []).push({ id: it.id || 'stash', x: X, y: (+it.y || 0) + Y0, z: Z, rot: rad }); return null;
     // Убежище: где стоит жилец (Фитиль, Латка); поворот — куда смотрит
-    case 'resident': (B.npcSpots ||= []).push({ id: it.id || 'patch', x: X, z: Z, rot: rad }); return null;
+    case 'resident': (B.npcSpots ||= []).push({ id: it.id || 'patch', x: X, y: (+it.y || 0) + Y0, z: Z, rot: rad, walk: it.walk || null, wr: +it.wr || 0 }); return null;
     case 'hubline': (B.hubLines ||= []).push({ role: it.role || 'far', x: X, z: Z, rot: rad, len: it.len || 120 }); return null;
     case 'exit': (B.exitSpots ||= {})[it.kind || 'evac'] = { x: X, z: Z, rot: rad }; return null;
-    case 'vendor': B.vendor = { x: X, z: Z, rot: rad, kind: it.kind || 'shop' }; return null;
+    case 'vendor': B.vendor = { x: X, y: (+it.y || 0) + Y0, z: Z, rot: rad, kind: it.kind || 'shop' }; return null;
+    // клуб (crowd.js): посетитель — кто и чем занят; толпа — сколько человек в прямоугольнике; бармен — продаёт свежие напитки
+    case 'patron': (B.patrons ||= []).push({ x: X, y: (+it.y || 0) + Y0, z: Z, rot: rad, model: it.model || '', act: it.act || 'stand', seat: it.seat ?? null }); return null;
+    case 'crowd': { const [w, d] = odd ? [it.d || 4, it.w || 4] : [it.w || 4, it.d || 4]; (B.crowds ||= []).push({ x: X, y: (+it.y || 0) + Y0, z: Z, rot: rad, w, d, n: it.n ?? 6, act: it.act || 'dance' }); return null; }
+    case 'barman': B.barman = { x: X, y: (+it.y || 0) + Y0, z: Z, rot: rad }; return null;
+    // зона лута (floorloot.js): прямоугольник уже в осях комнаты, вещи от n0 до n1 с шансом chance
+    case 'lootzone': { const [w, d] = odd ? [it.d || 1, it.w || 1] : [it.w || 1, it.d || 1]; (B.lootZones ||= []).push({ x: X, y: (+it.y || 0) + Y0, z: Z, rot: 0, w, d, n: [it.n0 ?? 1, it.n1 ?? 2], tag: it.tag || 'any', chance: it.chance ?? 1 }); return null; }
   }
   return null;
 }
@@ -363,16 +422,25 @@ export function applyShell(B, t, k = 0) {
 }
 export function buildTemplate(B, t, k = 0) {
   applyShell(B, t, k);
+  const line=B.cell?.riverLine;
+  // Прореживать поляну можно только там, где генератор сам добавил русло.
+  const clearForRiver=line && !t.items?.some(it=>it.k==='water' && it.bank);
+  if(line && (t.name==='gen_clearing'||line.routed))B.river(line.horiz,line.off,line.width,2.25,0,0,line.bend,line.falls,line.cliff,line.flow,line.fork);
   const rng0 = B.rng;
+  // предмет только для своих типов комнаты (it.only): автоматы — только если клетке выпал тип «Автоматы» и т.п.
+  const kind = B.cell ? (B.cell.big ? 'big' : B.cell.type) : B.type;
   for (const it of t.items || []) {
+    if (it.only && it.only.length && kind && !it.only.includes(kind)) continue;
     B.rng = makeRng((it.seed >>> 0) || 1);
     const [X, Z] = rotPt(it.x || 0, it.z || 0, k);
+    if(line?.routed && it.k==='water')continue;
+    if(clearForRiver && B.channel && it.k==='prop' && !it.y && !it.on && B.channel.distance(X,Z)<B.channel.bank+1)continue;
     try { placeItem(B, it, X, Z, (it.r || 0) + k * 90, k); } catch (e) { console.warn('tpl item', it, e); }
   }
   B.rng = rng0;
   if (B.roads) buildRoads(B);   // дорожная сеть: после всех элементов — она видит все дороги сразу
   // «авто»: точки врагов из шаблона становятся местами для генератора
-  if (B.tplEnemyMode === 'auto' && B.tplEnemies) { for (const e of B.tplEnemies) B.npc(e.x, e.z, e.rot, e.pose); B.tplEnemies = null; }
+  if (B.tplEnemyMode === 'auto' && B.tplEnemies) { for (const e of B.tplEnemies) B.npc(e.x, e.z, e.rot, e.pose, { y: e.y }); B.tplEnemies = null; }
 }
 
 // ---------------------------------------------------------------- загрузка
@@ -395,47 +463,149 @@ export const userModel = (name) => TPL.rooms.find((t) => t.zone === 'model' && t
 export const userModels = () => TPL.rooms.filter((t) => t.zone === 'model');
 export const roomTpl = (zone, name) => TPL.rooms.find((t) => t.zone === zone && t.name === name) || null;
 
-// подходит ли шаблон к клетке: тип, двери (с поворотом, если разрешён)
-function fitsCell(t, c) {
-  const key = c.big ? 'big' : c.type;
-  const types = t.types && t.types.length ? t.types : ['normal'];
-  if (!types.includes(key)) return [];
-  return doorFits(t, c);
+// подходит ли шаблон к клетке: тип, двери (с поворотом, если разрешён) и правила комнаты из редактора (автор 2026-11-30):
+// maxPer — не больше стольких раз за этаж, doorsMin — дверей у клетки не меньше, leadsTo — в какие типы комнат она может вести
+export const prefersAuthored = (c) => PEACE_TYPES.has(c.type) && c.type !== 'quiet';
+const cellKind = (c) => (c.big && !PEACE_TYPES.has(c.type) ? 'big' : c.type);
+const garageMap = (t) => t.zone === 'highway' && (t.name === 'highway_carworkshop' ||
+  (t.name === 'novaya_komnata' && t.items?.some(i => i.id === 'neon_repair_shop') && t.items.some(i => i.id === 'ws_weld_table')));
+export function garageFits(c, floor) {
+  const t = roomTpl('highway', 'highway_carworkshop') || TPL.rooms.find(garageMap);
+  if (!t || t.on === false || !rulesFit(t, c, floor)) return null;
+  const ks = doorFits(t, c, floor);
+  return ks.length ? { t, ks } : null;
 }
-export function doorFits(t, c) {
+// те же правила и у своих версий планировок генератора (replaces)
+function rulesFit(t, c, floor) {
+  if (floor && t.maxPer > 0 && ((floor.tplUsed || {})[t.name] || 0) >= t.maxPer) return false;
+  const sides = [0, 1, 2, 3].filter((s) => c.doors[s] || (c.secret || []).includes(s));
+  if (t.doorsMin > 0 && sides.length < t.doorsMin) return false;
+  if (floor && t.leadsTo && t.leadsTo.length) {
+    for (const s of sides) { const n = floor.cells.get(floor.key(c.x + DIRS4[s][0], c.y + DIRS4[s][1])); if (n && !t.leadsTo.includes(cellKind(n))) return false; }
+  }
+  return true;
+}
+function fitsCell(t, c, floor) {
+  const types = t.types && t.types.length ? t.types : ['normal'];
+  if (!types.includes(cellKind(c))) return [];
+  if (!rulesFit(t, c, floor)) return [];
+  return doorFits(t, c, floor);
+}
+const hasChance = (t) => t.chance != null && t.chance !== '' && isFinite(t.chance);
+const countUse = (t, floor) => { if (floor) { floor.tplUsed ||= {}; floor.tplUsed[t.name] = (floor.tplUsed[t.name] || 0) + 1; } };
+const DIRS4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+export function doorFits(t, c, floor = null) {
   const need = [0, 1, 2, 3].filter((s) => c.doors[s] || (c.secret || []).includes(s));
   const allow = t.doors || [true, true, true, true];
-  const out = [];
+  const out = [], rules = floor && hasDoorRules(t);
   for (const k of t.rotate === false ? [0] : [0, 1, 2, 3]) {
     const world = [false, false, false, false]; for (let s = 0; s < 4; s++) if (allow[s]) world[rotSide(s, k)] = true;
-    if (need.every((s) => world[s])) out.push(k);
+    if (need.every((s) => world[s]) && (!rules || doorRulesOk(t, c, k, floor))) out.push(k);
   }
   return out;
 }
-// для клетки этажа выбрать ручной шаблон (или ничего — тогда работает генератор). Вес генератора = 1.
-export function pickRoomTpl(c, zoneId, rng) {
+// правила дверей (автор 2026-12-02): у каждой двери шаблона (doorCfg[s]) свои условия для генератора, с поворотом комнаты.
+//   need — дверь обязательна: шаблон встаёт только туда, где с этой стороны есть проход;
+//   to   — в какие типы комнат она может вести (несколько);
+//   maps — в какие ручные карты этой зоны (имена шаблонов, несколько). Сосед уже выбран — должен быть одной из них;
+//          ещё нет — получает заказ (tplWant) и строится одной из них. Ни одна к соседу не подходит — шаблон сюда не встаёт;
+//   pass — какой проход: door обычная дверь, secret тайная стена, esc эскалатор этажа (пусто — любой)
+const passOf = (c, s) => ((c.secret || []).includes(s) ? 'secret' : c.doorEsc && c.doorEsc[s] ? 'esc' : 'door');
+const nbOf = (floor, c, s) => floor.cells.get(floor.key(c.x + DIRS4[s][0], c.y + DIRS4[s][1]));
+const openAt = (c, s) => !!(c.doors[s] || (c.secret || []).includes(s));
+export const hasDoorRules = (t) => !!(t.doorCfg && t.doorCfg.some((q) => q && (q.need || (q.to && q.to.length) || (q.maps && q.maps.length) || q.pass)));
+// заказанные карты, которые вообще могут встать в клетку: тип и двери (свои правила дверей у них проверятся, когда до неё дойдёт очередь)
+function wantFits(names, n, zoneId) {
+  return TPL.rooms.some((t) => t.zone === zoneId && t.on !== false && names.includes(t.name) && (t.types && t.types.length ? t.types : ['normal']).includes(cellKind(n)) && doorFits(t, n).length);
+}
+function doorRulesOk(t, c, k, floor) {
+  for (let s = 0; s < 4; s++) {
+    const q = t.doorCfg[s]; if (!q) continue;
+    const ws = rotSide(s, k);
+    if (!openAt(c, ws)) { if (q.need) return false; continue; }
+    if (q.pass && passOf(c, ws) !== q.pass) return false;
+    const n = nbOf(floor, c, ws); if (!n) continue;
+    if (q.to && q.to.length && !q.to.includes(cellKind(n))) return false;
+    if (q.maps && q.maps.length) {
+      const nm = n.tpl ? n.tpl.t.name : n.tplName || null;
+      if (nm) { if (!q.maps.includes(nm)) return false; }
+      else if (n.planned) return false;   // сосед уже построен генератором
+      else { const want = n.tplWant ? n.tplWant.filter((x) => q.maps.includes(x)) : q.maps; if (!want.length || !wantFits(want, n, t.zone)) return false; }
+    }
+  }
+  return true;
+}
+// шаблон выбран: соседям за дверями с картами — заказ (planFloor вызывает после assignTpl)
+export function doorWants(c, floor) {
+  const sel = c.tpl; if (!sel || !floor || !hasDoorRules(sel.t)) return;
+  for (let s = 0; s < 4; s++) {
+    const q = sel.t.doorCfg[s]; if (!q || !q.maps || !q.maps.length) continue;
+    const ws = rotSide(s, sel.k); if (!openAt(c, ws)) continue;
+    const n = nbOf(floor, c, ws); if (!n || n.tpl || n.tplName) continue;
+    n.tplWant = n.tplWant ? n.tplWant.filter((x) => q.maps.includes(x)) : q.maps.slice();
+  }
+}
+
+// Заготовки редактора, включая сохранённые версии встроенных планировок,
+// выбираются до планирования генератором. Веса действуют только между картами.
+export function pickRoomTpl(c, zoneId, rng, floor = null, lay = null, alternatives = null) {
   if (c.tplName) {
+    if (lay) return null;
     const t = roomTpl(zoneId, c.tplName); if (!t) return null;
     const ks = doorFits(t, c); return { t, k: ks.length ? ks[Math.floor(rng() * ks.length)] : 0 };
   }
   if (c.ship || c.shipSide != null) return null;
-  const cand = [];
-  for (const t of TPL.rooms) { if (t.zone !== zoneId || t.on === false || t.replaces) continue; const ks = fitsCell(t, c); if (ks.length) cand.push([t, ks]); }
+  const take = (t, ks) => { countUse(t, floor); return { t, k: ks[Math.floor(rng() * ks.length)] }; };
+  if (!lay && zoneId === 'highway' && c.type === 'point' && c.pointId === 'garage') {
+    const fit = garageFits(c, floor);
+    if (fit) return take(fit.t, fit.ks);
+  }
+  const cand = [], kind = cellKind(c);
+  for (const t of TPL.rooms) {
+    if (t.zone !== zoneId || t.on === false || garageMap(t)) continue;
+    const types = t.types?.length ? t.types : ['normal'];
+    if (lay) {
+      // Только версии встроенных планировок. Чужие тематические карты
+      // (например, узкий привал) не должны превращаться в арену.
+      if (!t.replaces || (t.replaces !== lay && !alternatives?.has(t.replaces))) continue;
+      if (!types.includes(kind) && (t.special === 'manual' || !types.includes('normal'))) continue;
+    } else {
+      if (!types.includes(kind) || t.replaces === 'club') continue;
+      if (t.replaces && types.includes('normal') && !c.tplWant?.includes(t.name)) continue;
+      if (prefersAuthored(c) && types.includes('normal') && !c.tplWant?.includes(t.name)) continue;
+      if (c.hwCross && t.replaces !== 'jam') continue;
+    }
+    const weight = (t.weight ?? 1) * (hasChance(t) ? Math.max(0, t.chance) / 100 : 1);
+    if (!(weight > 0) || !rulesFit(t, c, floor)) continue;
+    const ks = doorFits(t, c, floor);
+    if (ks.length) cand.push({ t, ks, weight, used: floor?.tplUsed?.[t.name] || 0 });
+  }
   if (!cand.length) return null;
-  const tot = cand.reduce((s, [t]) => s + (t.weight ?? 1), 0);
-  let r = rng() * (tot + 1); if (r >= tot) return null;
-  for (const [t, ks] of cand) { r -= t.weight ?? 1; if (r < 0) return { t, k: ks[Math.floor(rng() * ks.length)] }; }
-  return null;
-}
-// правка планировки генератора: своя версия (или одна из нескольких) вместо генераторной, если подходят двери
-export function pickOverride(c, zoneId, lay, rng) {
-  const cand = [];
-  for (const t of TPL.rooms) { if (t.zone !== zoneId || t.replaces !== lay || t.on === false) continue; const ks = doorFits(t, c); if (ks.length) cand.push([t, ks, (t.doors || [1, 1, 1, 1]).filter(Boolean).length]); }
-  if (!cand.length) return null;
-  // из подходящих — с наименьшим числом лишних дверей: прямой участок берёт прямую карту, перекрёсток — перекрёсток
-  const best = Math.min(...cand.map((q) => q[2])), pool = cand.filter((q) => q[2] === best);
-  const [t, ks] = pool[Math.floor(rng() * pool.length)];
-  return { t, k: ks[Math.floor(rng() * ks.length)] };
+  const requested = cand.filter(q => c.tplWant?.includes(q.t.name));
+  let pool = requested.length ? requested : cand;
+  const prefer = test => {
+    const matches = pool.filter(test);
+    if (matches.length) pool = matches;
+  };
+  if (!lay && prefersAuthored(c)) prefer(q => q.t.types?.length === 1);
+  if (['treasure', 'vault', 'trap', 'secret'].includes(kind)) {
+    // Если есть готовая награда, не тратим этот тупик на пустую заготовку.
+    prefer(q => q.t.items?.some(it => it.tag === 'treasure'));
+  }
+  if (lay) {
+    // Явно отмеченный тип важнее универсальной версии с автозаполнением.
+    prefer(q => q.t.types?.includes(kind));
+    if (floor && pool.length > 1) {
+      const near = new Set(DIRS4.map((_, s) => nbOf(floor, c, s)?.tpl?.t.name));
+      prefer(q => !near.has(q.t.name));
+    }
+  }
+  const least = Math.min(...pool.map(q => q.used));
+  prefer(q => q.used === least);
+  if (lay) prefer(q => q.t.replaces === lay);
+  let r = rng() * pool.reduce((sum, q) => sum + q.weight, 0);
+  const win = pool.find(q => (r -= q.weight) < 0) || pool[pool.length - 1];
+  return take(win.t, win.ks);
 }
 export const overridesOf = (zoneId, lay) => TPL.rooms.filter((t) => t.zone === zoneId && t.replaces === lay);
 // применить шаблон к клетке: размер, «здание или улица»
@@ -514,10 +684,13 @@ export function recordBuild(B, run, opt = {}) {
     if (this._recOff) return put0.call(this, id, x, z, rot, o);
     const pr = put0.call(this, id, x, z, rot, o);
     // декор нижнего уровня — без объекта реквизита, но записать нужно
-    if (!pr && (o.y ?? 0) < -0.3 && PROPS[id]) { const e = { k: 'prop', id, x: r3(x), z: r3(z), r: degOf(rot), y: r3(o.y) }; if (o.s && o.s !== 1) e.s = o.s; out.push(e); return pr; }
+    if (!pr && (o.y ?? 0) < -0.3 && PROPS[id]) { const e = { k: 'prop', id, x: r3(x), z: r3(z), r: degOf(rot), y: r3(o.y) }; if (o.s && o.s !== 1) e.s = o.s; if(id==='tent' && o.model)e.model=o.model; out.push(e); return pr; }
     if (!pr) return pr;
     const e = { k: 'prop', id, x: r3(x), z: r3(z), r: degOf(rot) };
     if (pr.y && !PROPS[id].ceil) e.y = r3(pr.y); if (pr.s !== 1) e.s = pr.s; if (o.litter) e.lit = true; if (o.messy) e.messy = true; if (o.on) e.on = true; if (o.mute) e.mute = true;
+    // картинка из атласов (этикетка, плакат, экран метро) и неон стеллажа — при разборке префаба остаются те же
+    if (o.pic != null) e.pic = o.pic; else if (o.lbl != null) e.pic = o.lbl; else if (o.n != null && PROPS[id].pic) e.pic = o.n; if (o.neon) e.neon = o.neon;
+    if (id==='tent' && o.model) e.model=o.model;
     out.push(e); byPr.set(pr, e); return pr;
   };
   B.solidBox = function (x, y, z, w, h, d, tex, col = 0xffffff, o = {}) {
@@ -530,7 +703,7 @@ export function recordBuild(B, run, opt = {}) {
   B.addStatic = function (g, m) { st0.call(this, g, m); if (!inBox && !this._recOff) out.push(meshOf(g, m)); };
   B.light = function (x, z, o = {}) { if (this._recOff) return light0.call(this, x, z, o); const n = this.lights.length; light0.call(this, x, z, o); const L = this.lights[n]; if (L) out.push({ k: 'light', x: r3(L.x), z: r3(L.z), y: r3(L.y), col: hexS(L.col), i: L.i, d: L.d, flicker: !!L.flicker, fixture: '' }); };
   B.label = function (text, x, y, z, ry, o = {}) { label0.call(this, text, x, y, z, ry, o); out.push({ k: 'label', text, x: r3(x), z: r3(z), y: r3(y), r: degOf(ry), lo: { ...o } }); };
-  B.water_ = function (x, z, w, d, o = {}) { water0.call(this, x, z, w, d, o); const e = { k: 'water', x: r3(x), z: r3(z), w: r3(w), d: r3(d), block: !!o.block }; if (o.y != null) e.y = o.y; out.push(e); };
+  B.water_ = function (x, z, w, d, o = {}) { water0.call(this, x, z, w, d, o); const e = { k: 'water', x: r3(x), z: r3(z), w: r3(w), d: r3(d), block: !!o.block }; if (o.bank) Object.assign(e,{bank:o.bank,bend:o.bend,falls:o.falls,cliff:o.cliff,flow:o.flow,fork:o.fork}); if (o.y != null) e.y = o.y; out.push(e); };
   try { run(B); } finally { delete B.put; delete B.solidBox; delete B.addStatic; delete B.light; delete B.label; delete B.water_; }
   // предметы, которые планировка потом убрала (освободила центр под спец-объект), не берём
   const alive = new Set(B.props), dead = new Set();
@@ -541,7 +714,7 @@ export function recordBuild(B, run, opt = {}) {
   for (const p of B.floorPatches || []) { if (p.road) continue; const e = p.q % 2 ? { k: 'patch', x: r3(p.x), z: r3(p.z), w: r3(p.d), d: r3(p.w), r: 90, tex: p.tex, y: p.y ?? 0.01 } : { k: 'patch', x: r3(p.x), z: r3(p.z), w: r3(p.w), d: r3(p.d), tex: p.tex, y: p.y ?? 0.01 }; if (p.col != null && p.col !== 0xffffff) e.col = hexS(p.col); if (p.tile && p.tile !== 2) e.tile = p.tile; items.push(e); }
   for (const rg of B.roofGeos || []) for (const p of rg.parts) { const e = meshOf(p.g, mat(p.tex, p.col ?? 0xffffff, {})); delete e.mo; e.roof = { x: r3(rg.x - e.x), z: r3(rg.z - e.z), w: rg.w, d: rg.d }; items.push(e); }
   for (const rf of B.roofs || []) { const g = new THREE.BoxGeometry(rf.w, 0.15, rf.d); g.translate(rf.x, rf.h + 0.08, rf.z); const e = meshOf(g, mat(rf.tex, 0xffffff, {})); e.roof = { x: r3(rf.x - e.x), z: r3(rf.z - e.z), w: rf.w, d: rf.d }; items.push(e); }
-  if (B.vendor) items.push({ k: 'vendor', x: r3(B.vendor.x), z: r3(B.vendor.z), r: degOf(B.vendor.rot), kind: B.vendor.kind });
+  if (B.vendor) items.push({ k: 'vendor', x: r3(B.vendor.x), y: r3(B.vendor.y || 0), z: r3(B.vendor.z), r: degOf(B.vendor.rot), kind: B.vendor.kind });
   if (opt.npcs !== false) for (const n of B.npcs || []) items.push({ k: 'enemy', x: r3(n.x), z: r3(n.z), r: degOf(n.rot), type: '', pose: n.pose || 'Idle', elite: false, wave: 0 });
   if (B.spawn) items.push({ k: 'player', x: r3(B.spawn[0]), z: r3(B.spawn[1]), r: degOf(B.spawnRot ?? PI) });
   for (const d of B.decks || []) items.push({ k: 'deck', x: r3(d.x), z: r3(d.z), w: r3(d.w), d: r3(d.d), slab: false });

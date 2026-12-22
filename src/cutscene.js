@@ -135,7 +135,8 @@ export function playTransit(fromId, toId, idx, onDone) {
   const tc = $('cutTitle');
   $('cutZone').textContent = Bz.nm.toUpperCase(); $('cutNum').textContent = typeof idx === 'string' ? idx : `ЗОНА ${idx}`; $('cutSub').textContent = link ? link[0].toUpperCase() + link.slice(1) : Bz.sub;
   tc.classList.remove('on'); void tc.offsetWidth;
-  setTimeout(() => { if (C) tc.classList.add('on'); }, 900);
+  // пропустили сцену раньше, чем титр показался (Space в первую секунду), — не показывать: убрать его потом было бы некому
+  setTimeout(() => { if (C && !C.done) tc.classList.add('on'); }, 900);
   audio.setIntensity(0.05);
   music.play(toId);
   audio.play('slide', { vol: 0.25, rate: 0.5, rev: 0.9, jit: 0 });

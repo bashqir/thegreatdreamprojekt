@@ -5,7 +5,8 @@
 // soon: true — уровень придуман, но ещё не сделан (не покупается).
 // free: true — уровень строится даром, из хлама в депо (вместо цены и вещей — фраза, main.js renderStation)
 import { STASH, BAG, SECURE, fitGrid } from './raid.js';
-import { newUid, autoPlace } from './loot.js';
+import { newUid, autoPlace, isGun, isMod, MOD_RR, MOD_PRICE, ITEMS } from './loot.js';
+import { GUNS, AFFIXES, RARITY, RARITY_ORDER, MAX_AFFIXES, canAffix } from './weapons.js';
 
 export const MODULES = [
   // Генераторная — первое улучшение: кредиты на неё даёт Шустрила после вступления (story.js)
@@ -51,16 +52,17 @@ export const MODULES = [
     { ds: 'Поезд идёт в Лес и сразу к Офисам или на Стройку', price: 5000, items: { car_bat: 1, wires: 2, cpu: 1 } }] },
   { id: 'living', nm: 'Жилой блок', place: 'вагоны на запасных путях', start: 0, lv: [
     { ds: '4 жильца', free: true }, { ds: '8 жильцов', soon: true }, { ds: '12 жильцов и общая комната', soon: true }] },
-  // Оружейная: держит Фитиль — её надо найти в рейде и позвать в Убежище
+  // Оружейная: держит Фитиль — её надо найти в рейде и позвать в Убежище.
+  // Аффиксы за кредиты больше не продаются (автор 2026-12-09): Фитиль продаёт случайные моды, по уровню 3 / 5 / 8 (WICK_MODS ниже)
   { id: 'armory', nm: 'Оружейная', place: 'верстаки у канав', who: 'Фитиль', start: 0, lv: [
-    { ds: 'Фитиль продаёт оружие: ПП, дробовики, карабин', price: 1500, items: { wrench: 1 }, res: 'wick' },
-    { ds: 'Снять дефекты, купить случайный аффикс; новые стволы на закупку', price: 4000, items: { drill: 1, bolts: 4 } },
-    { ds: 'Ещё больше стволов; аффикс на выбор', price: 9000, items: { cpu: 1, plugs: 2 } }] },
-  // Фабрикатор: ведёт Латка — собирает расходники из мелочи со склада (рецепты — FAB ниже)
+    { ds: 'Фитиль продаёт оружие: ПП, дробовики, карабин; 3 случайных мода', price: 1500, items: { wrench: 1 }, res: 'wick' },
+    { ds: 'Снять дефекты; 5 случайных модов; новые стволы на закупку', price: 4000, items: { drill: 1, bolts: 4 } },
+    { ds: 'Ещё больше стволов; 8 случайных модов', price: 9000, items: { cpu: 1, plugs: 2 } }] },
+  // Фабрикатор: ведёт Латка — сетка крафта 3×3 и книга рецептов (RECIPES ниже). Простецкие рецепты — без прокачки, пока Латка живёт в депо
   { id: 'fab', nm: 'Фабрикатор', place: 'компрессорная', who: 'Латка', start: 0, lv: [
-    { ds: 'Латка собирает бинты и патроны из мелочи', price: 1200, items: { tape: 2, bolts: 2 }, res: 'patch' },
-    { ds: 'Аптечки и гранаты', price: 3500, items: { wires: 3, battery: 2 } },
-    { ds: 'Стимуляторы', price: 9000, items: { car_bat: 1, cpu: 1 } }] },
+    { ds: 'Простые рецепты: патроны и кофе из мелочи', price: 1200, items: { tape: 2, bolts: 2 }, res: 'patch' },
+    { ds: 'Сложные рецепты: аптечки и гранаты', price: 3500, items: { wires: 3, battery: 2 } },
+    { ds: 'Тонкие рецепты: стимуляторы', price: 9000, items: { car_bat: 1, cpu: 1 } }] },
   { id: 'archive', nm: 'Архив', place: 'кабинет нарядчика', start: 0, lv: [
     { ds: 'Найденные сводки сохраняются', soon: true }, { ds: 'Расшифровка дисков: лор и тайники', soon: true }, { ds: 'Карта очагов и бункеров', soon: true }] },
   // Ящик Мусорщиц — целиком Шустрилин: она сидит у него с начала, скупает хабар; находки — следующие уровни
@@ -88,13 +90,20 @@ export function hubState(m) {
 }
 export const modLv = (m, id) => hubState(m).lv[id] ?? 0;
 // жильцы Убежища: m.res { id: true }. Шустрила живёт с начала (START_RES); Дока находят по заданию, Фитиля и Латку — в рейдах
-export const RESIDENTS = { wick: 'Фитиль', patch: 'Латка', shoha: 'Шустрила', implanter: 'имплантолог', doc: 'Док' };
-const START_RES = ['shoha'];
+export const RESIDENTS = { wick: 'Фитиль', patch: 'Латка', shoha: 'Шустрила', implanter: 'имплантолог', doc: 'Док', kanna: 'Канна' };
+// Канна — спутница и жилица по умолчанию (автор 2026-12-02)
+const START_RES = ['shoha', 'kanna'];
 export const hasRes = (m, id) => START_RES.includes(id) || !!(m.res && m.res[id]);
 // кто из жильцов стоит у какой станции в депо: [жилец, станция, модель]
 // где жилец ждёт в рейде, пока его не позвали (подсказка на станции)
 export const RES_WHERE = { wick: 'у оружейного прилавка', patch: 'за прилавком лавки' };
-export const HUB_NPC = [['wick', 'armory', 'Wick'], ['patch', 'fab', 'Patch'], ['shoha', 'junk', 'Mora'], ['doc', 'repair', 'Doc']];
+// станции нет (null) — спутница: стоит у точки «Жилец» из редактора, без неё — рядом со Скупкой
+export const HUB_NPC = [['wick', 'armory', 'Wick'], ['patch', 'fab', 'Patch'], ['shoha', 'junk', 'Mora'], ['doc', 'repair', 'Doc'], ['kanna', null, 'Kanna']];
+// как жилец проводит время (автор 2026-12-01): stay — стоит на месте (торговцы), zone — гуляет в круге вокруг своей точки,
+// free — ходит по всему депо (спутники). В редакторе — у точки «Жилец» (walk, радиус wr); без флага — по жильцу
+export const WALK_MODES = [['stay', 'стоит на месте'], ['zone', 'гуляет в зоне'], ['free', 'гуляет свободно']];
+export const WALK_DEF = { wick: 'stay', patch: 'stay', doc: 'zone', shoha: 'zone', kanna: 'free' };
+export const walkOf = (id, walk) => walk || WALK_DEF[id] || 'stay';
 export function addRes(m, id) { (m.res ||= {})[id] = true; }
 // сколько вещей с таким id лежит на складе
 export const countItem = (m, id) => m.stash.items.filter((it) => it.id === id).length;
@@ -112,22 +121,124 @@ export function canUpgrade(m, id) {
 }
 // ---------------------------------------------------------------- Фабрикатор: рецепты Латки (вещи берутся со склада, готовое кладётся туда же)
 export const FAB = [
-  { id: 'bandage', lv: 1, need: { tape: 1, matches: 1 } },
+  { id: 'coffee_energy', lv: 1, need: { coffee_can: 1, 'tag:soda': 1 } },   // автор 2026-12-12: из любой газировки и банки кофе
   { id: 'ammo', lv: 1, need: { bolts: 3, matches: 1 } },
-  { id: 'medkit', lv: 2, need: { bandage: 2, vodka: 1 } },
+  { id: 'medkit', lv: 2, need: { tape: 2, vodka: 1 } },
   { id: 'grenade', lv: 2, need: { bolts: 3, battery: 1, wires: 1 } },
   { id: 'stim', lv: 3, need: { medkit: 1, battery: 2, wires: 1 } },
 ];
-export const canCraft = (m, r) => Object.entries(r.need).every(([id, n]) => countItem(m, id) >= n);
+// рецепт может просить группу вещей: 'tag:soda' — любая вещь с тегом soda (автор 2026-12-12)
+const needTag = (k) => (k.startsWith('tag:') ? k.slice(4) : null);
+const itemHasNeed = (it, k) => { const t = needTag(k); return t ? (ITEMS[it.id]?.tags || []).includes(t) : it.id === k; };
+const needMatch = (its, need) => {
+  const left = its.slice();
+  for (const [k, n] of Object.entries(need)) {
+    let c = 0;
+    for (let i = left.length - 1; i >= 0 && c < n; i--) if (itemHasNeed(left[i], k)) { left.splice(i, 1); c++; }
+    if (c < n) return false;
+  }
+  return !left.length;
+};
+export const canCraft = (m, r) => needMatch(m.stash.items, r.need);
 // собрать: 'items' — не хватает мелочи, 'full' — некуда положить (тогда всё возвращается как было), иначе — новая вещь
 export function craft(m, r) {
   if (!canCraft(m, r)) return 'items';
   const keep = m.stash.items.slice(), used = new Set();
-  for (const [id, n] of Object.entries(r.need)) { let k = n; for (const x of m.stash.items) if (k > 0 && x.id === id && !used.has(x)) { used.add(x); k--; } }
+  for (const [k, n] of Object.entries(r.need)) { let c = 0; for (const x of m.stash.items) if (c < n && !used.has(x) && itemHasNeed(x, k)) { used.add(x); c++; } }
   m.stash.items = m.stash.items.filter((x) => !used.has(x));
   const it = { uid: newUid(), id: r.id, x: 0, y: 0, r: 0 };
   if (!autoPlace(m.stash, it)) { m.stash.items = keep; return 'full'; }
   return it;
+}
+// ---------------------------------------------------------------- сетка крафта 3×3 и книга рецептов Латки (автор 2026-12-09)
+// Четыре уровня рецептов: простецкие — без прокачки станции (хватит того, что Латка живёт в депо), простые — Фабрикатор ур. 1,
+// сложные — ур. 2, тонкие — ур. 3. Рецепт без формы: важно, что лежит в сетке, а не где. Лишняя вещь в сетке — рецепта нет.
+// Вещи кладут в сетку со склада и инвентаря; m.craft — 9 ячеек (сохраняются, если окно закрыли, а склад забит)
+export const RECIPE_TIERS = ['Простецкие', 'Простые', 'Сложные', 'Тонкие'];
+export const RECIPES = [
+  // два одинаковых одноручных ствола (GUNS hand: 1) → один ствол с аффиксом «Акимбо»; модом акимбо не продаётся
+  { id: 'akimbo', lv: 0, kind: 'akimbo', nm: 'Акимбо' },
+  // ствол и от одного до трёх модов → ствол с их аффиксами (не больше MAX_AFFIXES всего, без повторов, canAffix)
+  { id: 'mods', lv: 0, kind: 'mods', nm: 'Установка модов' },
+  // расходники из мелочи — прежние рецепты Фабрикатора, уровни те же
+  ...FAB.map((r) => ({ ...r, kind: 'item' })),
+];
+const REC = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
+export const CRAFT_N = 9;
+const affOf = (it) => (it.mods && it.mods.affixes) || [];
+const defOf = (it) => (it.mods && it.mods.defects) || [];
+const gunAff = (it) => ({ id: it.gun, affixes: affOf(it).slice(), defects: defOf(it).slice() });
+const gunCopy = (it, affixes) => ({ uid: newUid(), id: 'gun', gun: it.gun, mods: { affixes, defects: defOf(it).slice() }, x: 0, y: 0, r: 0 });
+export const isOneHand = (it) => isGun(it) && GUNS[it.gun]?.hand === 1;
+// что выйдет из сетки при уровне станции lv: { r, out, used } или null. used — uid вещей, которые уйдут в дело
+export function matchRecipe(cells, lv) {
+  const its = cells.filter(Boolean); if (!its.length) return null;
+  const guns = its.filter(isGun), mods = its.filter(isMod), rest = its.filter((x) => !isGun(x) && !isMod(x));
+  let r = null, out = null;
+  if (its.length === 2 && guns.length === 2 && guns[0].gun === guns[1].gun && isOneHand(guns[0])) {
+    // основа — ствол побогаче (больше аффиксов, меньше дефектов), на который ещё встаёт акимбо; второй уходит в дело
+    const base = guns.slice().sort((a, b) => affOf(b).length - affOf(a).length || defOf(a).length - defOf(b).length).find((g) => canAffix(gunAff(g), 'akimbo'));
+    if (base) { r = REC.akimbo; out = gunCopy(base, [...affOf(base), 'akimbo']); }
+  } else if (guns.length === 1 && mods.length >= 1 && mods.length <= MAX_AFFIXES && !rest.length) {
+    const g = gunAff(guns[0]); let ok = true;
+    for (const md of mods) { if (!AFFIXES[md.af] || !canAffix(g, md.af)) { ok = false; break; } g.affixes.push(md.af); }
+    if (ok) { r = REC.mods; out = gunCopy(guns[0], g.affixes); }
+  } else if (!guns.length && !mods.length) {
+    const needN = (q) => Object.values(q.need).reduce((a, b) => a + b, 0);
+    r = RECIPES.find((q) => q.kind === 'item' && needN(q) === rest.length && needMatch(rest, q.need)) || null;
+    if (r) out = { uid: newUid(), id: r.id, x: 0, y: 0, r: 0 };
+  }
+  if (!r || r.lv > lv) return null;
+  return { r, out, used: its.map((x) => x.uid) };
+}
+// книга рецептов: найти в сетках (склад, рюкзак…) всё, что нужно рецепту. [{ G, it }] или null
+export function findIngredients(grids, r) {
+  const all = []; for (const G of grids) if (G) for (const it of G.items) if (!it.hid) all.push({ G, it });
+  if (r.kind === 'item') {
+    const out = [];
+    for (const [k, n] of Object.entries(r.need)) { const f = all.filter((q) => itemHasNeed(q.it, k) && !out.includes(q)).slice(0, n); if (f.length < n) return null; out.push(...f); }
+    return out;
+  }
+  if (r.kind === 'akimbo') {
+    // a — основа (на неё встанет акимбо), b — уйдёт в дело: берём пару, где теряется меньше всего аффиксов, потом основу побогаче
+    let best = null, bs = Infinity;
+    for (const a of all) {
+      if (!isOneHand(a.it) || !canAffix(gunAff(a.it), 'akimbo')) continue;
+      for (const b of all) {
+        if (b === a || !isGun(b.it) || b.it.gun !== a.it.gun) continue;
+        const s = affOf(b.it).length * 10 - affOf(a.it).length;
+        if (s < bs) { bs = s; best = [a, b]; }
+      }
+    }
+    return best;
+  }
+  return null;   // установка модов — какой ствол и какие моды, решает игрок
+}
+// ---------------------------------------------------------------- Оружейная: случайные моды у Фитиля (автор 2026-12-09)
+// Сколько модов на прилавке по уровню станции; ассортимент обновляется после каждого рейда (m.runs), купленное до тех пор не возвращается
+export const WICK_MODS = [0, 3, 5, 8];
+// аффикс мода: сначала редкость по весам RARITY (как у стволов), потом аффикс этой редкости
+export function rollModAffix(rng = Math.random) {
+  const tiers = RARITY_ORDER.filter((t) => Object.values(MOD_RR).includes(t));
+  let tot = 0; for (const t of tiers) tot += RARITY[t].w;
+  let x = rng() * tot, tier = tiers[tiers.length - 1];
+  for (const t of tiers) { x -= RARITY[t].w; if (x <= 0) { tier = t; break; } }
+  const ids = Object.keys(MOD_RR).filter((a) => MOD_RR[a] === tier);
+  return ids[Math.floor(rng() * ids.length)];
+}
+export const newMod = (af) => ({ uid: newUid(), id: 'mod', af, x: 0, y: 0, r: 0 });
+export const modPrice = (af) => MOD_PRICE[MOD_RR[af]] || 300;
+export function wickOffer(m) {
+  const n = WICK_MODS[modLv(m, 'armory')] || 0;
+  if (!m.wickMods || m.wickMods.run !== m.runs) m.wickMods = { run: m.runs, list: [] };
+  const L = m.wickMods.list; while (L.length < n) L.push({ af: rollModAffix() });
+  return L.slice(0, n);
+}
+export function buyMod(m, o) {
+  if (o.sold) return 'sold';
+  const p = modPrice(o.af); if (m.money < p) return 'money';
+  const it = newMod(o.af); if (!autoPlace(m.stash, it)) return 'full';
+  m.money -= p; o.sold = true; return it;
 }
 export function doUpgrade(m, id) {
   const c = canUpgrade(m, id); if (!c.ok) return c;

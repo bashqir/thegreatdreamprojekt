@@ -1,0 +1,486 @@
+{
+ "v": 1,
+ "title": "Генератор: stairwell",
+ "w": 10,
+ "d": 10,
+ "indoor": true,
+ "H": 12,
+ "floor": "tiles_floor",
+ "wall": "plaster",
+ "ceil": "plaster",
+ "edge": "",
+ "edgeNone": [],
+ "noMargin": false,
+ "doors": [
+  true,
+  true,
+  true,
+  true
+ ],
+ "types": [
+  "normal"
+ ],
+ "weight": 1,
+ "on": true,
+ "rotate": true,
+ "special": "auto",
+ "enemies": "auto",
+ "sign": "",
+ "items": [
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 0,
+   "z": 0,
+   "r": 0,
+   "seed": 563468295
+  },
+  {
+   "k": "light",
+   "x": 0,
+   "z": 0,
+   "y": 2.85,
+   "col": "#e8ffd8",
+   "i": 4.5,
+   "d": 30,
+   "flicker": true,
+   "fixture": "",
+   "seed": 783370572
+  },
+  {
+   "k": "prop",
+   "id": "pillow",
+   "x": 2.873,
+   "z": -7.647,
+   "r": 253.5,
+   "lit": true,
+   "seed": 732544862
+  },
+  {
+   "k": "prop",
+   "id": "can",
+   "x": -8.8,
+   "z": -6.652,
+   "r": 151.5,
+   "lit": true,
+   "seed": 635815046
+  },
+  {
+   "k": "prop",
+   "id": "bucket",
+   "x": -3.468,
+   "z": 1.848,
+   "r": 15.699999999999989,
+   "lit": true,
+   "seed": 696853210
+  },
+  {
+   "k": "building",
+   "x": -1,
+   "z": -1,
+   "r": 0,
+   "b": {
+    "v": 1,
+    "floors": [
+     {
+      "h": 2.8,
+      "rooms": []
+     }
+    ],
+    "ops": [],
+    "stairs": [],
+    "ext": {
+     "wall": "brick",
+     "trim": "wood_dark",
+     "base": "concrete",
+     "baseH": 0.3
+    },
+    "roof": {
+     "type": "flat",
+     "tex": "metal_dark",
+     "pitch": 0.55
+    }
+   },
+   "seed": 784285721
+  },
+  {
+   "k": "player",
+   "x": 3,
+   "z": 0,
+   "r": 270,
+   "seed": 213071067
+  },
+  {
+   "k": "building",
+   "x": -4,
+   "z": 3,
+   "r": 0,
+   "b": {
+    "v": 1,
+    "floors": [
+     {
+      "h": 2.6,
+      "rooms": [
+       {
+        "x0": -1,
+        "z0": -8,
+        "x1": 9,
+        "z1": 2,
+        "floor": "concrete_dark",
+        "wall": "wall_paint_red"
+       }
+      ]
+     },
+     {
+      "h": 2.6,
+      "rooms": [
+       {
+        "x0": -1,
+        "z0": -8,
+        "x1": 9,
+        "z1": 2,
+        "floor": "concrete_dark",
+        "wall": "wall_paint_red"
+       }
+      ]
+     },
+     {
+      "h": 2.6,
+      "rooms": [
+       {
+        "x0": -1,
+        "z0": -8,
+        "x1": 9,
+        "z1": 2,
+        "floor": "concrete_dark",
+        "wall": "plaster"
+       }
+      ]
+     }
+    ],
+    "ops": [
+     {
+      "f": 2,
+      "ax": "z",
+      "at": -1,
+      "c": -3,
+      "w": 1,
+      "kind": "door",
+      "leaves": 0
+     },
+     {
+      "f": 2,
+      "ax": "x",
+      "at": 2,
+      "c": 4,
+      "w": 1,
+      "kind": "door",
+      "leaves": 1,
+      "state": "closed"
+     },
+     {
+      "f": 2,
+      "ax": "z",
+      "at": 9,
+      "c": -3,
+      "w": 1,
+      "kind": "door",
+      "leaves": 1,
+      "trim": false,
+      "state": "closed"
+     },
+     {
+      "f": 2,
+      "ax": "x",
+      "at": -8,
+      "c": 4,
+      "w": 1,
+      "kind": "door",
+      "state": "closed"
+     },
+     {
+      "f": 0,
+      "ax": "z",
+      "at": 9,
+      "c": -3,
+      "w": 2,
+      "kind": "double",
+      "leaves": 0
+     },
+     {
+      "f": 1,
+      "ax": "x",
+      "at": 2,
+      "c": 2.5,
+      "w": 1,
+      "kind": "door",
+      "leaves": 0
+     },
+     {
+      "f": 1,
+      "ax": "x",
+      "at": -8,
+      "c": 6.5,
+      "w": 1,
+      "kind": "door",
+      "leaves": 0
+     },
+     {
+      "f": 1,
+      "ax": "z",
+      "at": -1,
+      "c": -3,
+      "w": 1,
+      "kind": "door",
+      "state": "closed"
+     },
+     {
+      "f": 1,
+      "ax": "z",
+      "at": 9,
+      "c": -3,
+      "w": 1,
+      "kind": "door",
+      "state": "closed"
+     },
+     {
+      "f": 0,
+      "ax": "z",
+      "at": 9,
+      "c": -6.5,
+      "w": 1,
+      "kind": "door",
+      "state": "closed"
+     },
+     {
+      "f": 0,
+      "ax": "z",
+      "at": -1,
+      "c": -2,
+      "w": 2,
+      "kind": "double",
+      "state": "closed"
+     }
+    ],
+    "stairs": [
+     {
+      "f": 0,
+      "x": 1,
+      "z": -7,
+      "dir": 3,
+      "type": "L",
+      "turn": -1,
+      "w": 2,
+      "rail": "auto",
+      "tex": "wood_dark"
+     },
+     {
+      "f": 1,
+      "x": 6.9,
+      "z": 0.9,
+      "dir": 1,
+      "type": "L",
+      "turn": -1,
+      "w": 2,
+      "rail": "auto",
+      "tex": "wood_dark"
+     }
+    ],
+    "ext": {
+     "wall": "wall_paint_green",
+     "trim": "wood_dark",
+     "base": "concrete",
+     "baseH": 0.3,
+     "rail": "wood"
+    },
+    "roof": {
+     "type": "flat",
+     "tex": "metal_dark",
+     "pitch": 0.55
+    },
+    "hide": false
+   },
+   "seed": 375307025
+  },
+  {
+   "k": "prop",
+   "id": "poster",
+   "x": -0.2,
+   "z": -4.88,
+   "r": 0,
+   "seed": 629047071,
+   "y": 0.9
+  },
+  {
+   "k": "prop",
+   "id": "poster",
+   "x": 1.5,
+   "z": -4.88,
+   "r": 0,
+   "seed": 823665771,
+   "y": 0.5
+  },
+  {
+   "k": "prop",
+   "id": "poster",
+   "x": 2.2,
+   "z": -4.88,
+   "r": 0,
+   "seed": 263247505,
+   "y": 1.15,
+   "s": 2,
+   "pic": 87
+  },
+  {
+   "k": "prop",
+   "id": "sec_camera",
+   "x": 4.88,
+   "z": -4.5,
+   "r": 270,
+   "seed": 702557509,
+   "y": 2.7
+  },
+  {
+   "k": "prop",
+   "id": "sec_camera",
+   "x": 4.88,
+   "z": -4,
+   "r": 270,
+   "seed": 243087273,
+   "y": 5.3
+  },
+  {
+   "k": "prop",
+   "id": "sec_camera",
+   "x": 3.8,
+   "z": 4.88,
+   "r": 180,
+   "seed": 470881880,
+   "y": 8.4
+  },
+  {
+   "k": "prop",
+   "id": "mattress",
+   "x": 3,
+   "z": -3.3,
+   "r": 345,
+   "seed": 69858761,
+   "y": 6
+  },
+  {
+   "k": "prop",
+   "id": "mattress",
+   "x": 4,
+   "z": -2,
+   "r": 0,
+   "seed": 954423877,
+   "y": 6
+  },
+  {
+   "k": "prop",
+   "id": "chair",
+   "x": 1.9,
+   "z": -3.7,
+   "r": 210,
+   "seed": 787126070,
+   "y": 6
+  },
+  {
+   "k": "prop",
+   "id": "fire_barrel",
+   "x": -3.3,
+   "z": -3,
+   "r": 0,
+   "seed": 25474327,
+   "y": 6
+  },
+  {
+   "k": "prop",
+   "id": "trashcan",
+   "x": -2.4,
+   "z": -2.3,
+   "r": 0,
+   "seed": 289636142,
+   "y": 3.15
+  },
+  {
+   "k": "prop",
+   "id": "cone",
+   "x": 3.7,
+   "z": 1.4,
+   "r": 0,
+   "seed": 659465010,
+   "y": 0.3
+  },
+  {
+   "k": "prop",
+   "id": "cone",
+   "x": 4.1,
+   "z": 2.1,
+   "r": 0,
+   "seed": 242892788,
+   "y": 0.3
+  },
+  {
+   "k": "prop",
+   "id": "cone",
+   "x": 2.8,
+   "z": 2,
+   "r": 0,
+   "seed": 741969163,
+   "y": 0.3
+  },
+  {
+   "k": "lootzone",
+   "w": 1,
+   "d": 1.3,
+   "n0": 1,
+   "n1": 2,
+   "tag": "junk",
+   "chance": 1,
+   "x": 1.8,
+   "z": -1.6,
+   "r": 0,
+   "seed": 887726185,
+   "y": 6.2
+  }
+ ],
+ "replaces": "stairwell",
+ "wallCol": "#b8c8b0",
+ "doorCfg": [
+  {
+   "h": 8,
+   "off": 2.5,
+   "y": 3.15,
+   "maps": [
+    "kvartira",
+    "kvartira_bonus",
+    "corridor",
+    "gen_flat"
+   ]
+  },
+  {
+   "h": 8
+  },
+  {
+   "h": 8,
+   "y": 3.15,
+   "off": -1.5,
+   "maps": [
+    "kvartira_bonus",
+    "kvartira",
+    "gen_flat",
+    "corridor"
+   ]
+  },
+  {
+   "h": 8,
+   "y": 6,
+   "maps": [
+    "gen_flat",
+    "kvartira",
+    "kvartira_bonus"
+   ]
+  }
+ ]
+}

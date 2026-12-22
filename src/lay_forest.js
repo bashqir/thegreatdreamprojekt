@@ -2,6 +2,7 @@
 // Всё по правилам .claude/skills/room-design: проходы резервируются первыми, постройки — префабы с полом,
 // мебель и техника по сетке 0,5 м с поворотами по 90°, природа — кластерами.
 import * as THREE from 'three';
+import { campColor } from './tent.js';
 import { mat } from './ps1.js';
 import { frame, house, buildHouse, HOUSES, plot, lanes, place, forestClusters, LAYER, snap } from './prefabs.js';
 
@@ -155,23 +156,23 @@ export function registerForest({ add, road, guards, clutter }) {
   // ------------------------------------------------------------ речка: русло в стороне от центра, мост на тропе, мостки рыбака
   add('forest', ['normal', 'arena', 'champion', 'timedfight', 'duel'], function river(B) {
     B.floorTex = 'grass';
-    const horiz = B.doors[0] || B.doors[2] ? true : B.doors[1] || B.doors[3] ? false : B.chance(0.5);
-    const off = (horiz ? B.hd : B.hw) * (B.chance(0.5) ? 0.38 : -0.38), rw = 3.4;
-    if (horiz) { B.water_(0, off, B.w + 30, rw); B.mark(0, off, B.w, rw + 0.6, false); } else { B.water_(off, 0, rw, B.d + 30); B.mark(off, 0, rw + 0.6, B.d, false); }
-    B.slowWater = { horiz, half: rw / 2 };
-    lanes(B); trails(B);
+    const line=B.cell.riverLine;
+    const horiz=line?.horiz ?? !!(B.doors[0] || B.doors[2]);
+    const channel=B.river(horiz,line?.off ?? (horiz?B.hd:B.hw)*.42,line?.width ?? B.R(3,5),2.25,0,0,line?.bend??2.3,line?.falls,line?.cliff,line?.flow,line?.fork);
+    const off=channel.off,rw=2*channel.half;
+    lanes(B);
     B.emit('water', horiz ? 0 : off, 0.2, horiz ? off : 0);
     // мост там, где тропа пересекает русло
-    { const F = frame(B, horiz ? 0 : off, horiz ? off : 0, horiz ? 0 : 90); const Lb = rw + 2.4;
+    { const F = frame(B, horiz ? 0 : off, horiz ? off : 0, horiz ? 0 : 90); const Lb = rw + 2*channel.bank + .6;
+      for(const k of [-1,1])F.box(0,-.87,k*(rw/2+channel.bank*.4),2.58,1.74,channel.bank*1.1,'rock',0x867f70,{noNav:true});
       F.box(0, 0.14, 0, 2.6, 0.28, Lb, 'wood', 0xa88a68, { noNav: true });
       for (const k of [-1, 1]) { F.box(k * 1.25, 0.85, 0, 0.08, 0.08, Lb, 'wood_dark', 0xffffff, { noNav: true }); for (let t = -Lb / 2; t <= Lb / 2 + 0.01; t += Lb / 3) F.box(k * 1.25, 0.5, t, 0.1, 0.75, 0.1, 'wood_dark', 0xffffff, { noNav: true, noCol: true }); } }
-    // мостки рыбака и стоянка на берегу
-    { const u = (horiz ? B.hw : B.hd) * (B.chance(0.5) ? 0.55 : -0.55), side = off > 0 ? -1 : 1;
-      const F = frame(B, horiz ? u : off + side * (rw / 2 + 0.2), horiz ? off + side * (rw / 2 + 0.2) : u, horiz ? (side < 0 ? 0 : 180) : (side < 0 ? 270 : 90));
-      F.box(0, 0.12, -1.2, 1.4, 0.24, 3.0, 'wood', 0xa88a68, { noNav: true }); F.put('bucket', 0.3, -2.2, 0, { y: 0.24 }); F.put('crate_small', -0.3, -0.2, 0, { y: 0.24 });
-      F.put('tent', 0, 3.2, 180); F.put('campfire', 2.2, 2.4, 0); F.light(2.2, 2.4, { y: 1, col: 0xff9a40, i: 1.4, d: 7, flicker: 1 }); }
-    // камыш и камни по берегам
-    for (let i = 0; i < Math.round((horiz ? B.w : B.d) / 3); i++) { const t = B.R(-(horiz ? B.hw : B.hd) + 1, (horiz ? B.hw : B.hd) - 1), sd = B.chance(0.5) ? 1 : -1, v = off + sd * (rw / 2 + B.R(0.5, 1.2)); horiz ? B.put(B.pick(['bush', 'bush', 'rock']), t, v, B.R(0, 6.28), { pad: 0.1, nature: true }) : B.put(B.pick(['bush', 'bush', 'rock']), v, t, B.R(0, 6.28), { pad: 0.1, nature: true }); }
+    for(let i=0;i<Math.floor((horiz?B.w:B.d)*.8);i++){
+      const len=(horiz?B.hw:B.hd)-1,t=B.R(-len,len);
+      if(Math.abs(t)<2)continue;
+      const v=channel.center(t)+(i%2?1:-1)*(rw/2+channel.bank+B.R(.55,1.9));
+      B.put(B.pick(['fern','bush','rock','azalea']),horiz?t:v,horiz?v:t,B.R(0,6.28),{nature:true});
+    }
     forestClusters(B, { clusters: Math.round(B.w * B.d / 85) });
     trailCover(B, 2); guards(B, 3);
   });
@@ -182,7 +183,7 @@ export function registerForest({ add, road, guards, clutter }) {
     const s = freeSides(B)[0] ?? 0, along = s % 2 === 0, len = along ? B.w : B.d, half = along ? B.hd : B.hw;
     const F = frame(B, DV[s][0] * (half - 2.2), DV[s][1] * (half - 2.2), rotFacingIn(s));
     const n = Math.max(2, Math.min(4, Math.floor((len - 4) / 3.2)));
-    for (let i = 0; i < n; i++) F.put('tent', (i - (n - 1) / 2) * 3.2, 0, 0);
+    for (let i = 0; i < n; i++) F.put('tent', (i - (n - 1) / 2) * 3.2, 0, 0, {model:campColor(B.cell.seed,i)});
     F.patch(0, 2.6, len - 2, 3.2, 'dirt', LAYER.path + 0.001);
     const fp = place(B, 6, 6, { pad: 0.5, center: true }); if (fp) campsite(B, fp.x, fp.z, fp.rot);
     // ящики штабелем вдоль стены — ровно, укрытием
@@ -208,11 +209,11 @@ export function registerForest({ add, road, guards, clutter }) {
     const [vx, vz] = F.pt(0, 1.75); B.vendor = { x: vx, z: vz, rot: F.th, kind: B.type === 'wshop' ? 'wshop' : 'shop' };
     F.label(B.type === 'wshop' ? 'СТВОЛЫ' : 'ТОРГОВЕЦ', -2.9, 1.9, 2.8, 0, { w: 160, h: 32, size: 14, pw: 1.6, ph: 0.34, bg: '#5a3a1c', border: '#2a1a0a', fg: '#f0d8a0' });
     F.box(-2.9, 0.9, 2.8, 0.1, 1.8, 0.1, 'wood_dark');
-    F.put('cart_wood', 3.6, 3.0, 90); F.put('haystack', -3.8, 0.4, 0, { s: 0.8 });
+    F.put('tree_matsu', 3.6, 3.0, 90); F.put('azalea', -3.8, 0.4, 0, { s: 0.8 });
     const cp = place(B, 6, 6, { pad: 0.4, center: true }); if (cp) campsite(B, cp.x, cp.z, cp.rot);
     forestClusters(B, { clusters: Math.round(B.w * B.d / 70), min: 2, max: 5 });
   });
-  // ------------------------------------------------------------ деревня: просёлок, участки по обе стороны, столбы, колодец на перекрёстке
+  // ------------------------------------------------------------ деревня: просёлок, участки по обе стороны, столбы, клён на перекрёстке
   add('forest', 'big', function village(B) {
     B.floorTex = 'grass';
     const zAx = B.doors[0] || B.doors[2] || !(B.doors[1] || B.doors[3]), xAx = B.doors[1] || B.doors[3];
@@ -221,7 +222,7 @@ export function registerForest({ add, road, guards, clutter }) {
     lanes(B, 4.4);
     const half = zAx ? B.hw : B.hd, long = zAx ? B.hd : B.hw;
     // участок: ширина — вдоль дороги, глубина — поперёк
-    const depth = snap(Math.min(16, half - 3.6)), width = snap(Math.min(17, long - 2.8));
+    const depth = Math.floor(Math.min(16, half - 4)*2)/2, width = Math.floor(Math.min(17, long - 3)*2)/2;
     for (const sv of [-1, 1]) for (const su of [-1, 1]) {
       const v = sv * (2.2 + 1.2 + depth / 2), u = su * (width / 2 + (xAx ? 2.4 : 0.8));
       if (Math.abs(v) + depth / 2 > half - 0.5 || Math.abs(u) + width / 2 > long - 0.5) continue;
@@ -230,9 +231,9 @@ export function registerForest({ add, road, guards, clutter }) {
       const [x, z] = zAx ? [v, u] : [u, v];
       plot(B, x, z, rot, width, depth, { house: B.pick(['izba', 'izba', 'dacha', 'hunter']) });
     }
-    // столбы вдоль дороги, колодец у перекрёстка, остановка, брошенный «бобик»
+    // столбы вдоль дороги, клён у перекрёстка, остановка, брошенный «бобик»
     for (let t = -long + 4; t < long - 2; t += 10) { if (Math.abs(t) < 4) continue; zAx ? B.put('lamp_post', 2.9, snap(t), -HP, { force: true }) : B.put('lamp_post', snap(t), 2.9, PI, { force: true }); }
-    if (zAx && xAx) for (const [wx, wz] of [[3.2, 3.2], [-3.2, 3.2], [3.2, -3.2], [-3.2, -3.2]]) if (B.put('well', wx, wz, 0, { pad: 0.1 })) break;
+    if (zAx && xAx) for (const [wx, wz] of [[3.2, 3.2], [-3.2, 3.2], [3.2, -3.2], [-3.2, -3.2]]) if (B.put('tree_momiji', wx, wz, 0, { pad: 0.1 })) break;
     for (let t = -long + 4; t < long - 4; t += 2) { const ok = zAx ? B.put('bus_stop', -3.9, t, HP, { pad: 0.2 }) : B.put('bus_stop', t, -3.9, 0, { pad: 0.2 }); if (ok) break; }
     if (B.chance(0.7)) zAx ? B.put('car_burnt', 0.9, snap(B.R(-long * 0.5, long * 0.5)), 0.12, { force: true, messy: true }) : B.put('car_burnt', snap(B.R(-long * 0.5, long * 0.5)), 0.9, HP + 0.12, { force: true, messy: true });
     forestClusters(B, { clusters: Math.round(B.w * B.d / 160), min: 2, max: 4 });

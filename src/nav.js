@@ -1,7 +1,12 @@
 // Система навигации (модуль Убежища, id 'drezina'): куда поезд может довезти Санко и куда из зоны можно уйти дальше пешком.
 // Дороги — LINKS в zones.js (только «вперёд», от метро наружу; правятся и в редакторе уровней, вкладка «Переходы»).
 // Точки высадки — STATIONS ниже. Ехать можно туда, где точка уже открыта и хватает уровня модуля.
-// Точка открывается, когда Санко впервые доходит до её зоны в рейде (пешком, через выходы у босса); метро открыто с начала.
+// Точка высадки — место в зоне (комната типа «Точка высадки», 'point'): на этаже её зоны она есть всегда, кроме метро.
+// Чтобы поезд туда возил, надо найти это место и решить его дилемму (автор 2026-12-02): бой, мини-задание или верный
+// разговор. trial: { kind: 'fight', boss } — мини-босс прямо в комнате (сдаётся на 10% здоровья); kind: 'story' — решается
+// сюжетом (действие point:ID в разговоре или правиле, редактор сюжета). Без trial точка открыта, как только Санко туда зашла.
+// Приехала поездом — стартует в этой комнате; оттуда служебный ход сразу к боссу или этаж пешком; уехать — только через босса.
+// Метро открыто с начала.
 // Глубина зоны — сколько дорог от метро (метро 1). Сложность зоны (W.run.zoneIdx) — по глубине: высадка дальше — сразу жарче.
 // Зона, из которой дальше дорог нет, — конец дороги: там финальный босс и только эвакуация.
 import { ZONES, LINKS } from './zones.js';
@@ -10,19 +15,18 @@ import { modLv } from './hideout.js';
 // nm/sub клуба и автомастерской — от автора; остальные названия — черновики (docs/navigation.md)
 export const STATIONS = [
   { id: 'metro', zone: 'metro', lv: 1, open: true, nm: 'Станции метро', tt: 'соседняя станция', sub: 'состав идёт по линии до соседней станции' },   // tt — подпись в катсцене выезда
-  { id: 'club', zone: 'town', lv: 2, nm: 'Клуб', sub: 'высадка у клуба в Городе' },
+  // Клуб INSOMNIA (название автора 2026-12-02) — пристанище Свободных и Азимовых; дилемма — бой со Свободным мини-боссом (bosses.js club_free)
+  // mus — своя подборка саундтрека в комнате точки (ost.js): у Клуба Sewerslvt «Cyberia lyr2»
+  { id: 'club', zone: 'town', lv: 2, nm: 'INSOMNIA', sub: 'высадка у клуба в Городе', sign: 'INSOMNIA', mus: 'club', trial: { kind: 'fight', boss: 'club_free' } },
   { id: 'garage', zone: 'highway', lv: 2, nm: 'Автомастерская', sub: 'высадка у автомастерской на шоссе' },
   { id: 'portal', zone: 'forest', lv: 3, nm: 'Старый тоннель', sub: 'заросший выход тоннеля в лесу' },
-  { id: 'delovaya', zone: 'office', lv: 3, nm: 'Станция «Деловая»', sub: 'под бизнес-центром' },
+  { id: 'delovaya', zone: 'office', lv: 3, nm: 'Подземная парковка', sub: 'паркинг B1 бизнес-центра', trial: { kind: 'parking' } },
   { id: 'pit', zone: 'construction', lv: 3, nm: 'Котлован новой станции', sub: 'недостроенная станция под стройкой' },
 ];
 export const STATION = Object.fromEntries(STATIONS.map((s) => [s.id, s]));
 export const HOME = 'metro';   // корень дорог
-// короткие названия зон и цвет карточки — для экрана навигации
+// Короткие названия зон в списке навигации.
 export const SHORT = { metro: 'Метро', town: 'Город', highway: 'Шоссе', mall: 'ТЦ', forest: 'Лес', bunker: 'Бункер', office: 'Офисы', construction: 'Стройка', skyscraper: 'Небоскрёбы', port: 'Порт' };
-export const TINT = { metro: '#6ab04a', town: '#c84a3a', highway: '#4a9ad0', mall: '#d86aa0', forest: '#5a8a3a', bunker: '#9a6a3a', office: '#d0c04a', construction: '#d8862a', skyscraper: '#8a9aaa', port: '#3a8ab0' };
-// экран навигации по уровню модуля: 1 — одна кнопка «В РЕЙД» (к метро), 2 — карточки 2×2, 3 — 2×4 (свободные клетки — под будущие точки)
-export const GRID = { 1: 0, 2: 4, 3: 8 };
 
 // глубина от метро по дорогам (обход в ширину); зоны, куда дорог нет, — без глубины
 export function depthOf() {
@@ -45,24 +49,40 @@ export function roadLayers(zid) {
   for (;;) { const nx = []; for (const a of L[L.length - 1]) for (const b of nextZones(a)) if (!seen.has(b)) { seen.add(b); nx.push(b); } if (!nx.length) return L; L.push(nx); }
 }
 
-// состояние в мете рейдов (hood_meta_v1): m.nav = { open: [id точек], last: id последней выбранной }
+// состояние в мете рейдов (hood_meta_v1): m.nav = { open: [id найденных точек], won: [id точек с решённой дилеммой], last }
 export function navState(m) {
   // первый раз — зоны из прошлых рейдов (история маршрутов) считаются найденными
   if (!m.nav) { m.nav = { open: [], last: HOME }; for (const h of m.history || []) for (const z of h.z || []) for (const s of STATIONS) if (s.zone === z && !m.nav.open.includes(s.id)) m.nav.open.push(s.id); }
   const n = m.nav;
-  n.open ||= [];
+  n.open ||= []; n.won ||= [];
+  // Старый доступ к Деловой переносится один раз. Новая отметка о посещении
+  // парковки без оплаты больше не считается разрешением на высадку.
+  if (!n.parkingMeter) {
+    if (n.open.includes('delovaya') && !n.won.includes('delovaya')) n.won.push('delovaya');
+    n.parkingMeter = true;
+  }
   for (const s of STATIONS) if (s.open && !n.open.includes(s.id)) n.open.push(s.id);
   return n;
 }
+export const parkingFee = run => 250 * Math.max(0,run.route.length-1);
 export const navLv = (m) => modLv(m, 'drezina');
-// можно ли ехать к точке: { ok, open, lvOk }
+// дилемма точки решена (или её нет)
+export const trialDone = (m, s) => !s.trial || navState(m).won.includes(s.id);
+// можно ли ехать к точке: найдена, дилемма решена и хватает уровня модуля. { ok, open, won, lvOk }
 export function stationState(m, s) {
-  const open = navState(m).open.includes(s.id), lvOk = navLv(m) >= s.lv;
-  return { ok: open && lvOk, open, lvOk };
+  const open = navState(m).open.includes(s.id), won = trialDone(m, s), lvOk = navLv(m) >= s.lv;
+  return { ok: open && won && lvOk, open, won, lvOk };
 }
-// Санко дошла до зоны — открыть её точки высадки; вернуть только что открытые
-export function discover(m, zid) {
-  const n = navState(m), got = [];
-  for (const s of STATIONS) if (s.zone === zid && !n.open.includes(s.id)) { n.open.push(s.id); got.push(s); }
-  return got;
+// точка высадки зоны, у которой в рейде есть своя комната (метро — сама линия, комнаты нет)
+export const pointOf = (zid) => STATIONS.find((s) => s.zone === zid && !s.open) || null;
+// Санко нашла место (зашла в комнату точки) — true, если только что
+export function findPoint(m, s) {
+  const n = navState(m); if (n.open.includes(s.id)) return false;
+  n.open.push(s.id); return true;
+}
+// дилемма решена: точка найдена и открыта для поезда — true, если только что
+export function winPoint(m, s) {
+  const n = navState(m); findPoint(m, s);
+  if (n.won.includes(s.id)) return false;
+  n.won.push(s.id); return true;
 }

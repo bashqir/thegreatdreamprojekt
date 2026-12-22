@@ -1,6 +1,7 @@
 // Редактор сюжета (story.html): диалоги — деревом узлов, задания — цепочками, правила, персонажи. Данные — data/story.json.
 // Граф: тащить карточку за шапку, тянуть связь из кружка справа к другой карточке, колесо — масштаб, тащить фон — сдвиг,
 // двойной клик по фону — новый узел, Delete — удалить выделенное, Ctrl+S — сохранить, Ctrl+Z — отменить.
+import { voiceLine, voiceFile } from './androidvoice.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'cls') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v); } for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c)); return e; };
@@ -11,15 +12,16 @@ const view = { x: 40, y: 40, k: 1 };
 const EMO = [['neutral', 'спокойно'], ['joy', 'радость'], ['angry', 'злость'], ['sad', 'грусть']];
 const ACT_HELP = [
   ['money:+800', 'дать кредиты'], ['money:-300', 'забрать кредиты'], ['item:wires', 'положить вещь на склад'], ['item:bolts*3', 'несколько вещей'],
-  ['debt:5000', 'долг = N'], ['pay_debt', 'отдать долг (сколько есть)'], ['res:doc', 'жилец переезжает в Убежище'],
+  ['debt:5000', 'долг = N'], ['pay_debt', 'отдать долг (сколько есть)'], ['res:doc', 'жилец переезжает в Убежище'], ['squad:join:kanna', 'спутница идёт в рейд'], ['squad:leave', 'в рейд — одна'],
   ['quest:start:ID', 'начать задание'], ['quest:done:ID', 'закрыть задание'], ['flag:имя', 'поставить флаг'], ['unflag:имя', 'снять флаг'],
   ['reset:fails', 'сбросить счётчик провалов'], ['reset:bosses', 'сбросить счётчик боссов'],
   ['scene:ДИАЛОГ', 'сыграть диалог в депо, когда Санко вернётся'], ['cut:КАТСЦЕНА', 'сыграть катсцену в депо, когда Санко вернётся'], ['talk:ДИАЛОГ', 'сразу следующий диалог'], ['toast:Текст', 'подсказка на экране'],
   ['open:trade:armory', 'окно торговли модуля'], ['open:upgrades:fab', 'экран улучшений модуля'], ['open:stash', 'склад'], ['open:sell', 'склад с продажей'], ['recruit', 'позвать в Убежище (лавка рейда)'],
 ];
-const COND_HELP = [['module:gen>=1', 'уровень модуля'], ['res:doc', 'жилец живёт в депо'], ['!res:doc', 'не живёт'], ['quest:doc=active', 'задание идёт (active / done / none)'],
+const COND_HELP = [['module:gen>=1', 'уровень модуля'], ['res:doc', 'жилец живёт в депо'], ['!res:doc', 'не живёт'], ['squad:kanna', 'спутница идёт в рейд'], ['quest:doc=active', 'задание идёт (active / done / none)'],
   ['flag:имя', 'флаг стоит'], ['money>=500', 'кредиты'], ['coins>=100', 'монеты в рейде'], ['debt>0', 'долг'], ['fails>=5', 'провалов с начала задания'], ['bosses>=1', 'боссов с начала задания'],
-  ['hub', 'дело в депо'], ['raid', 'дело в рейде'], ['a & b', 'и то, и другое']];
+  ['hub', 'дело в депо'], ['raid', 'дело в рейде'], ['count:имя>=3', 'счётчик (действие count:имя — +1); count:buy_ключ — покупки у торговца'], ['hp<50', 'здоровье Санко, %'], ['rnd<30', 'случайно, в 30 случаях из 100'],
+  ['bar:heal', 'в баре клуба есть такой напиток (any, heal, ID, бонус)'], ['crowd>=5', 'посетителей в клубе'], ['guest:ключ', 'гость в клубе (заготовка)'], ['a & b', 'и то, и другое']];
 // реплики торговцев: случаи, которые выбирает игра (как в storydata.js BARK_KINDS)
 const BARKS = [
   ['hi', 'Здоровается', 'Санко открыла торговлю: подошла к прилавку в рейде, открыла окно станции в депо, пришла в Скупку'],
@@ -36,10 +38,39 @@ const SHOP_WHERE = {
   patch: 'Лавка рейда (в половине лавок), пока её не позвали; потом — Фабрикатор в депо.',
   doc: 'Ремонт корпусов в депо (медикаменты).', shoha: 'Скупка в депо (продажа хабара).',
   vending: 'Торговые автоматы в рейде: всегда еда, напиток, патроны и хлам.',
+  jackie: 'Барменша клуба INSOMNIA (точка «Бармен» или сама за самой длинной стойкой клуба): свежие напитки. В разговоре есть условия bar:…, crowd, dancers, hp, rnd, jackie:calm, jackie:friendly и подстановки {drink_…} — см. начало storydata.js.',
 };
+// спутницы (companions.js): реплики в рейде — свои случаи; зоны — как в zones.js
+const ALLIES = ['kanna'];
+const ZONE_NM = [['metro', 'Метро'], ['town', 'Город'], ['highway', 'Шоссе'], ['forest', 'Лес'], ['construction', 'Стройка'], ['office', 'Офис'], ['mall', 'ТЦ'], ['port', 'Порт'], ['bunker', 'Бункер'], ['skyscraper', 'Небоскрёбы']];
+const ALLY_BARKS = [
+  ['room_club', 'Клуб INSOMNIA', 'Реакция на особую комнату после боя'],
+  ['room_garage', 'Автомастерская', 'Реакция на особую комнату после боя'],
+  ['room_portal', 'Старый тоннель', 'Реакция на особую комнату после боя'],
+  ['room_delovaya', 'Подземная парковка', 'Реакция на особую комнату после боя'],
+  ['room_pit', 'Котлован', 'Реакция на особую комнату после боя'],
+  ['room_treasure', 'Сокровищница', 'Реакция на особую комнату после боя'],
+  ['room_secret', 'Тайник', 'Реакция на особую комнату после боя'],
+  ['room_mystery', 'Загадочный ящик', 'Реакция на особую комнату после боя'],
+  ['room_shop', 'Лавка', 'Реакция на особую комнату после боя'],
+  ['room_wshop', 'Оружейная', 'Реакция на особую комнату после боя'],
+  ['room_forge', 'Мастерская', 'Реакция на особую комнату после боя'],
+  ['room_augment', 'Импланты', 'Реакция на особую комнату после боя'],
+  ['room_vending', 'Автоматы', 'Реакция на особую комнату после боя'],
+  ['room_sacrifice', 'Жертвенник', 'Реакция на особую комнату после боя'],
+  ['room_quiet', 'Привал', 'Реакция на особую комнату после боя'],
+
+  ['lowhp', 'Мало здоровья', 'В бою здоровье упало ниже трети. Дальше, пока низкое, — изредка, при новых ранах'],
+  ['perch', 'Позиция сверху', 'Запрыгнула на возвышенность, откуда будет стрелять (не каждый раз)'],
+  ['melee', 'Молот', 'Враг подошёл к Санко: взяла молот или прыгнула с ним с возвышенности'],
+  ...ZONE_NM.map(([z, nm]) => ['zone_' + z, `${nm}: осматривается`, `Пара секунд в новой комнате зоны «${nm}», если не дерутся. В первой комнате зоны — почти всегда, дальше — примерно в трети комнат`]),
+];
+SHOP_WHERE.kanna = 'Спутница: реплики в рейде строкой титров, как у врагов (не чаще раза в 6 с, у каждого случая своя пауза).';
+const isAlly = (id) => ALLIES.includes(id);
+const barkKinds = (id) => (isAlly(id) ? ALLY_BARKS : BARKS);
 const isVendor = (C) => !!(C && C.barks);
 const HUB_ONLY = ['shoha', 'doc'];   // торгуют только в депо — разговора в лавке рейда у них нет
-const kindsOf = (id, B) => BARKS.filter(([k]) => (B[k] || []).length || (id === 'shoha' ? ['hi', 'sell', 'bye'] : ['hi', 'buy', 'broke', 'bye']).includes(k));
+const kindsOf = (id, B) => (isAlly(id) ? ALLY_BARKS : BARKS.filter(([k]) => (B[k] || []).length || (id === 'shoha' ? ['hi', 'sell', 'bye'] : ['hi', 'buy', 'broke', 'bye']).includes(k)));
 
 // ---------------------------------------------------------------- загрузка, сохранение, отмена
 async function load() {
@@ -101,7 +132,7 @@ function check() {
   }
   S.rules.forEach((R, i) => actRefs(`Правило «${R.id || i}»`, R.do, { tab: 'rule', cur: i }));
   for (const k of Object.keys(SHOP_WHERE)) if (!S.chars[k]) out.push({ t: `Торговец «${k}» нужен игре (${SHOP_WHERE[k]}) — персонажа нет`, go: { tab: 'char', cur: null } });
-  for (const [k, C] of Object.entries(S.chars)) if (isVendor(C)) for (const [kind, , ] of BARKS) (C.barks[kind] || []).forEach((x, i) => { if (!String(typeof x === 'string' ? x : x && x.text || '').trim()) out.push({ t: `Торговец «${C.nm || k}»: пустая реплика (${BARKS.find((b) => b[0] === kind)[1]}, ${i + 1})`, go: { tab: 'shop', cur: k } }); });
+  for (const [k, C] of Object.entries(S.chars)) if (isVendor(C)) for (const [kind, title] of barkKinds(k)) (C.barks[kind] || []).forEach((x, i) => { if (!String(typeof x === 'string' ? x : x && x.text || '').trim()) out.push({ t: `${isAlly(k) ? 'Спутница' : 'Торговец'} «${C.nm || k}»: пустая реплика (${title}, ${i + 1})`, go: { tab: 'shop', cur: k } }); });
   return out;
 }
 function showCheck() {
@@ -429,7 +460,7 @@ function inspDialogue(r, D) {
   r.append(h('h3', {}, 'Диалог'), lab('Имя (латиницей)'), renameField(cur, S.dialogues, (nid) => { cur = nid; }),
     lab('Название'), field(D, 'title'), lab('Собеседница (npc)'), field(D, 'npc', { type: 'select', list: charList(false) }),
     lab('Стартовый узел'), field(D, 'start', { type: 'select', list: nodeList(D, false) }),
-    h('div', { cls: 'note' }, 'Имена, по которым игра ищет диалоги: talk_<жилец> — разговор у станции (talk_shoha, talk_wick…), shop_<торговец> — «Поговорить» в лавке рейда (shop_ripple, shop_echo…), recruit_<торговец> — позвать в Убежище, intro_rescue / intro_depot / radio_drema — вступление. Остальные зовутся действиями scene:… и talk:… из заданий, правил и других диалогов.'),
+    h('div', { cls: 'note' }, 'Имена, по которым игра ищет диалоги: talk_<жилец> — разговор у станции (talk_shoha, talk_wick…), raid_<спутница> — разговор в рейде вне боя (raid_kanna), shop_<торговец> — «Поговорить» в лавке рейда (shop_ripple, shop_echo…), recruit_<торговец> — позвать в Убежище, intro_rescue / intro_depot / radio_drema — вступление. Остальные зовутся действиями scene:… и talk:… из заданий, правил и других диалогов.'),
     h('div', { cls: 'row', style: 'margin-top:10px;flex-wrap:wrap' },
       h('button', { onclick: () => playPreview(cur) }, '▶ Проиграть'),
       h('button', { onclick: () => window.open('index.html?dlg=' + encodeURIComponent(cur), '_blank') }, 'Тест в игре ↗'),
@@ -513,8 +544,8 @@ function inspVendor(r, id, C) {
   const vLab = h('span', { style: 'color:var(--dim)' }, ' ' + (+voice.value).toFixed(2));
   voice.oninput = () => { vLab.textContent = ' ' + (+voice.value).toFixed(2); };
   voice.onchange = () => quiet(() => { C.voice = +voice.value; });
-  r.append(h('h3', {}, 'Торговец'), lab('Имя'), field(C, 'nm'), lab('Подпись (роль)'), field(C, 'role', { omit: true }), lab('Цвет имени'), field(C, 'col', { type: 'color' }),
-    lab('Голос — высота «бормотания» при печати реплики'), h('div', { cls: 'row' }, voice, vLab, h('button', { cls: 'mini', onclick: () => blip(+voice.value) }, '▶')),
+  r.append(h('h3', {}, isAlly(id) ? 'Спутница' : 'Торговец'), lab('Имя'), field(C, 'nm'), lab('Подпись (роль)'), field(C, 'role', { omit: true }), lab('Цвет имени'), field(C, 'col', { type: 'color' }),
+    lab('Голос — высота «бормотания» при печати реплики'), h('div', { cls: 'row' }, voice, vLab, h('button', { cls: 'mini', onclick: () => blip(id, +voice.value) }, '▶')),
     h('div', { cls: 'note' }, `Ключ: ${id}. По нему игра находит торговца — менять его нельзя. ${SHOP_WHERE[id] || ''}`));
   const link = (dlg, what, mk) => {
     const has = !!S.dialogues[dlg];
@@ -525,6 +556,11 @@ function inspVendor(r, id, C) {
   };
   const blank = (title) => () => ({ title, npc: id, start: 'n1', nodes: { n1: { who: 'npc', text: 'Новая реплика', emo: 'neutral', pos: [0, 0] } } });
   r.append(lab('Разговоры'));
+  if (isAlly(id)) {
+    r.append(link('talk_' + id, 'В депо (E)', blank(`${C.nm || id} в депо`)), link('raid_' + id, 'В рейде, вне боя (E)', blank(`${C.nm || id} в рейде`)),
+      h('div', { cls: 'note' }, 'В разговоре в рейде есть условия ally_hp<N (здоровье спутницы, %), ally:stay (ей велено стоять), zone:ID (зона рейда) и действия ally:stay / ally:follow (после разговора: стой здесь / за мной). Точки высадки: условие point:ID (дилемма точки решена) и действие point:ID (решить её разговором или заданием; ID — club, garage, portal, delovaya, pit).'));
+    return;
+  }
   if (!HUB_ONLY.includes(id) || S.dialogues['shop_' + id]) r.append(link('shop_' + id, 'В лавке рейда — «Поговорить»', blank(`${C.nm || id}: разговор в лавке`)));
   if (['wick', 'patch'].includes(id) || S.dialogues['recruit_' + id]) r.append(link('recruit_' + id, 'Позвать в Убежище', blank(`Рейд: позвать ${C.nm || id}`)));
   if (['shoha', 'wick', 'patch', 'doc'].includes(id) || S.dialogues['talk_' + id]) r.append(link('talk_' + id, 'В депо — у станции (E)', blank(`${C.nm || id} у станции`)));
@@ -532,10 +568,24 @@ function inspVendor(r, id, C) {
     h('div', { cls: 'row', style: 'margin-top:10px' }, h('button', { cls: 'bad', onclick: () => { if (confirm(`Убрать у «${C.nm || id}» все реплики торговли? Сам персонаж останется.`)) edit(() => { delete C.barks; cur = firstOf('shop'); }); } }, 'Убрать из торговцев')));
 }
 // «голос» торговца: короткие писки, как в игре при печати реплики
-let actx = null;
-function blip(rate) {
+let actx = null, previewBank;
+async function blip(id, rate) {
   try {
-    actx ||= new AudioContext(); const t0 = actx.currentTime;
+    actx ||= new AudioContext();
+    await actx.resume();
+    const cues = voiceLine(id, 'Санко, привет! Ну как дела?', rate);
+    if (cues) {
+      previewBank ||= await fetch('assets/sfx/' + voiceFile).then(r => r.arrayBuffer()).then(b => actx.decodeAudioData(b));
+      const start = actx.currentTime;
+      for (const c of cues) {
+        const s = actx.createBufferSource(), gain = actx.createGain();
+        s.buffer = previewBank; s.playbackRate.value = c.rate; gain.gain.value = c.vol;
+        s.connect(gain).connect(actx.destination);
+        s.start(start + (c.at-1)*.028, c.offset, c.duration);
+      }
+      return;
+    }
+    const t0 = actx.currentTime;
     for (let i = 0; i < 6; i++) { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'square'; o.frequency.value = 520 * rate * (0.85 + Math.random() * 0.4); g.gain.setValueAtTime(0.0001, t0 + i * 0.056); g.gain.exponentialRampToValueAtTime(0.03, t0 + i * 0.056 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.056 + 0.04); o.connect(g).connect(actx.destination); o.start(t0 + i * 0.056); o.stop(t0 + i * 0.056 + 0.05); }
   } catch (e) { }
 }

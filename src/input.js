@@ -3,7 +3,7 @@ const MAP = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   sprint: ['ShiftLeft', 'ShiftRight'], roll: ['Space'], kick: ['KeyF'], reload: ['KeyR'], use: ['KeyE'], swap: ['KeyQ'],
   w1: ['Digit1'], w2: ['Digit2'], w3: ['Digit3'], bomb: ['KeyG'], heal: ['KeyH'], map: ['KeyM'], inv: ['Tab', 'KeyI'], pause: ['Escape', 'KeyP'], fp: ['KeyV'],
-  a1: ['KeyZ'], a2: ['KeyX'], a3: ['KeyC'], fire: ['Mouse0'], aim: ['Mouse2'],
+  a1: ['KeyZ'], a2: ['KeyX'], a3: ['KeyC'], squad: ['KeyT'], fire: ['Mouse0'], aim: ['Mouse2'],
 };
 class Input {
   constructor() {
@@ -28,6 +28,8 @@ class Input {
     document.addEventListener('pointerlockchange', () => {
       this.locked = !!document.pointerLockElement;
       if (this.locked) { this.everLocked = true; this.lockFails = 0; this.free = false; }
+      // захват пришёл с опозданием, а мышь уже нужна курсором (окно открылось сразу после конца разговора) — отпустить
+      if (this.locked && !this.active) { try { document.exitPointerLock(); } catch (e) { } return; }
       if (this.onLock) this.onLock(this.locked);
     });
     document.addEventListener('pointerlockerror', () => this.failed());
@@ -49,7 +51,7 @@ class Input {
       if (r && r.catch) r.catch((e) => { if (e && e.name === 'NotSupportedError') plain(); else this.failed(e); });
     } catch (e) { plain(); }
   }
-  unlock() { this.active = false; if (document.exitPointerLock && this.locked) document.exitPointerLock(); }
+  unlock() { this.active = false; if (document.exitPointerLock && (this.locked || document.pointerLockElement)) document.exitPointerLock(); }
   needsClick() { return this.active && !this.locked && !this.free; }
   held(a) { return MAP[a].some((c) => this.down.has(c)); }
   pressed(a) { return MAP[a].some((c) => this.hit.has(c)); }

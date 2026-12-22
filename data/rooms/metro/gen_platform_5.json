@@ -1,0 +1,720 @@
+{
+ "v": 1,
+ "title": "platform · trap",
+ "w": 20,
+ "d": 30,
+ "indoor": true,
+ "H": 4.6,
+ "floor": "marble",
+ "wall": "tiles_blue",
+ "ceil": "plaster",
+ "edge": "",
+ "edgeNone": [],
+ "noMargin": false,
+ "doors": [
+  true,
+  true,
+  true,
+  true
+ ],
+ "types": [
+  "trap",
+  "normal",
+  "arena",
+  "nest",
+  "timedfight",
+  "cross"
+ ],
+ "weight": 1,
+ "on": true,
+ "rotate": true,
+ "special": "auto",
+ "enemies": "auto",
+ "sign": "",
+ "items": [
+  {
+   "k": "prop",
+   "id": "ceiling_lamp",
+   "x": 6.375,
+   "z": 6.375,
+   "r": 0,
+   "seed": 488542549
+  },
+  {
+   "k": "light",
+   "col": "#fff0d0",
+   "i": 2.7,
+   "d": 30,
+   "flicker": false,
+   "fixture": "ceiling_lamp",
+   "x": 8.5,
+   "z": -13,
+   "r": 0,
+   "seed": 106190332
+  },
+  {
+   "k": "light",
+   "col": "#fff0d0",
+   "i": 2.7,
+   "d": 30,
+   "flicker": false,
+   "fixture": "ceiling_lamp",
+   "x": 4.5,
+   "z": -13,
+   "r": 0,
+   "seed": 968022030
+  },
+  {
+   "k": "light",
+   "col": "#fff0d0",
+   "i": 2.7,
+   "d": 30,
+   "flicker": false,
+   "fixture": "ceiling_lamp",
+   "x": 1,
+   "z": -13,
+   "r": 0,
+   "seed": 333079592
+  },
+  {
+   "k": "light",
+   "col": "#fff0d0",
+   "i": 2.7,
+   "d": 30,
+   "flicker": false,
+   "fixture": "ceiling_lamp",
+   "x": -8,
+   "z": -13,
+   "r": 0,
+   "seed": 189637797
+  },
+  {
+   "k": "light",
+   "col": "#fff0d0",
+   "i": 2.7,
+   "d": 30,
+   "flicker": false,
+   "fixture": "ceiling_lamp",
+   "x": -3,
+   "z": -13,
+   "r": 0,
+   "seed": 678674945
+  },
+  {
+   "k": "light",
+   "col": "#fff0d0",
+   "i": 2.7,
+   "d": 30,
+   "flicker": false,
+   "fixture": "ceiling_lamp",
+   "x": 8.5,
+   "z": 12,
+   "r": 0,
+   "seed": 415423121
+  },
+  {
+   "k": "light",
+   "col": "#fff0d0",
+   "i": 2.7,
+   "d": 30,
+   "flicker": false,
+   "fixture": "ceiling_lamp",
+   "x": 4.5,
+   "z": 12,
+   "r": 0,
+   "seed": 428067733
+  },
+  {
+   "k": "light",
+   "col": "#fff0d0",
+   "i": 2.7,
+   "d": 30,
+   "flicker": false,
+   "fixture": "ceiling_lamp",
+   "x": 1,
+   "z": 12,
+   "r": 0,
+   "seed": 232897353
+  },
+  {
+   "k": "light",
+   "col": "#fff0d0",
+   "i": 2.7,
+   "d": 30,
+   "flicker": false,
+   "fixture": "ceiling_lamp",
+   "x": -8,
+   "z": 12,
+   "r": 0,
+   "seed": 357790629
+  },
+  {
+   "k": "light",
+   "col": "#fff0d0",
+   "i": 2.7,
+   "d": 30,
+   "flicker": false,
+   "fixture": "ceiling_lamp",
+   "x": -3,
+   "z": 12,
+   "r": 0,
+   "seed": 740328475
+  },
+  {
+   "k": "wall",
+   "len": 20,
+   "h": 0,
+   "t": 0.2,
+   "tex": "concrete_dark",
+   "col": "#ffffff",
+   "gaps": [
+    {
+     "at": 7,
+     "w": 2.4,
+     "h": 2.1,
+     "y": 0
+    }
+   ],
+   "x": 0,
+   "z": -15,
+   "r": 0,
+   "seed": 620643675
+  },
+  {
+   "k": "wall",
+   "len": 4.5,
+   "h": 0,
+   "t": 0.2,
+   "tex": "concrete_dark",
+   "col": "#ffffff",
+   "gaps": [],
+   "x": 5.9,
+   "z": -17.1,
+   "r": 90,
+   "seed": 687075764
+  },
+  {
+   "k": "wall",
+   "len": 4.5,
+   "h": 0,
+   "t": 0.2,
+   "tex": "concrete_dark",
+   "col": "#ffffff",
+   "gaps": [],
+   "x": 8.2,
+   "z": -17.1,
+   "r": 90,
+   "seed": 679181335
+  },
+  {
+   "k": "box",
+   "w": 0.55,
+   "h": 0.15,
+   "d": 0.15,
+   "y": 2.3,
+   "tex": "white",
+   "col": "#f75e5e",
+   "solid": true,
+   "x": 7.1,
+   "z": -14.9,
+   "r": 0,
+   "seed": 161114964
+  },
+  {
+   "k": "light",
+   "col": "#ea4848",
+   "i": 1.6,
+   "d": 10,
+   "flicker": false,
+   "fixture": "",
+   "x": 7.1,
+   "z": -14.7,
+   "r": 0,
+   "seed": 902838355,
+   "y": 2.3
+  },
+  {
+   "k": "prefab",
+   "id": "rail",
+   "o": {
+    "len": 75,
+    "portal": true,
+    "contact": -1,
+    "trains": "stop",
+    "edge": "-1"
+   },
+   "x": 0,
+   "z": -8,
+   "r": 180,
+   "seed": 130814245,
+   "y": 0.05
+  },
+  {
+   "k": "prefab",
+   "id": "rail",
+   "o": {
+    "len": 88,
+    "portal": true,
+    "contact": -1,
+    "trains": "pass",
+    "edge": 0
+   },
+   "x": -0.1,
+   "z": -11.9,
+   "r": 0,
+   "seed": 435291741,
+   "y": 0.05
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": 6.5,
+   "z": -3.5,
+   "r": 0,
+   "seed": 932859115
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": -6.5,
+   "z": -3.5,
+   "r": 0,
+   "seed": 288379140
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": -2.5,
+   "z": -3.5,
+   "r": 0,
+   "seed": 921008141
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": 6.5,
+   "z": 11.5,
+   "r": 0,
+   "seed": 190342077
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": -6.5,
+   "z": 11.5,
+   "r": 0,
+   "seed": 36597202
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": -2.5,
+   "z": 11.5,
+   "r": 0,
+   "seed": 701564556
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": 2.5,
+   "z": 11.5,
+   "r": 0,
+   "seed": 970844185
+  },
+  {
+   "k": "prop",
+   "id": "pillar",
+   "x": 2.5,
+   "z": -3.5,
+   "r": 0,
+   "seed": 743207421
+  },
+  {
+   "k": "patch",
+   "tex": "asphalt",
+   "y": 0.03,
+   "w": 20,
+   "d": 0.5,
+   "x": 0,
+   "z": -10,
+   "r": 0,
+   "seed": 47470308
+  },
+  {
+   "k": "patch",
+   "tex": "asphalt",
+   "y": 0.03,
+   "w": 20,
+   "d": 2,
+   "x": 0,
+   "z": -5.4,
+   "r": 0,
+   "seed": 875895130
+  },
+  {
+   "k": "patch",
+   "tex": "asphalt",
+   "y": 0.03,
+   "w": 21,
+   "d": 1.5,
+   "x": -0.5,
+   "z": -14.25,
+   "r": 0,
+   "seed": 957063402
+  },
+  {
+   "k": "box",
+   "w": 20.25,
+   "h": 0.08,
+   "d": 0.25,
+   "y": 0,
+   "tex": "noise",
+   "col": "#e1c537",
+   "solid": true,
+   "x": 0,
+   "z": -4.7,
+   "r": 0,
+   "seed": 34134400
+  },
+  {
+   "k": "prop",
+   "id": "barrel",
+   "x": 5.5,
+   "z": 10.5,
+   "r": 0,
+   "seed": 480830956
+  },
+  {
+   "k": "prop",
+   "id": "barrel",
+   "x": 6,
+   "z": 10,
+   "r": 0,
+   "seed": 486653155
+  },
+  {
+   "k": "prop",
+   "id": "barrel",
+   "x": 5,
+   "z": 9.8,
+   "r": 0,
+   "seed": 777853207
+  },
+  {
+   "k": "prop",
+   "id": "jersey",
+   "x": 5,
+   "z": -3,
+   "r": 165,
+   "seed": 423207794
+  },
+  {
+   "k": "prop",
+   "id": "jersey",
+   "x": 4.1,
+   "z": -3.6,
+   "r": 180,
+   "seed": 650394811
+  },
+  {
+   "k": "prop",
+   "id": "jersey",
+   "x": 8,
+   "z": -2.5,
+   "r": 195,
+   "seed": 438696855
+  },
+  {
+   "k": "prop",
+   "id": "jersey",
+   "x": 9.5,
+   "z": -3.5,
+   "r": 180,
+   "seed": 578750564
+  },
+  {
+   "k": "prop",
+   "id": "sandbags",
+   "x": -6.5,
+   "z": 8,
+   "r": 270,
+   "seed": 592207036
+  },
+  {
+   "k": "prop",
+   "id": "sandbags",
+   "x": -7.1,
+   "z": 6.6,
+   "r": 315,
+   "seed": 492949500
+  },
+  {
+   "k": "prop",
+   "id": "sandbags",
+   "x": -7.2,
+   "z": 9.8,
+   "r": 45,
+   "seed": 304256389
+  },
+  {
+   "k": "prop",
+   "id": "cblock",
+   "x": -6,
+   "z": 10,
+   "r": 15,
+   "seed": 457050790
+  },
+  {
+   "k": "prop",
+   "id": "cblock",
+   "x": -5.2,
+   "z": 10.4,
+   "r": 60,
+   "seed": 741741074
+  },
+  {
+   "k": "prop",
+   "id": "cblock",
+   "x": -5.5,
+   "z": 10,
+   "r": 60,
+   "seed": 423237908,
+   "y": 0.55
+  },
+  {
+   "k": "prop",
+   "id": "scaffold",
+   "x": 9.5,
+   "z": 2,
+   "r": 90,
+   "seed": 135199091
+  },
+  {
+   "k": "prop",
+   "id": "scaffold",
+   "x": 9.5,
+   "z": -0.5,
+   "r": 90,
+   "seed": 292193741
+  },
+  {
+   "k": "prop",
+   "id": "mixer",
+   "x": 6,
+   "z": -0.5,
+   "r": 45,
+   "seed": 969096038
+  },
+  {
+   "k": "prop",
+   "id": "mixer",
+   "x": 2.5,
+   "z": -0.5,
+   "r": 195,
+   "seed": 284719330
+  },
+  {
+   "k": "prop",
+   "id": "bricks",
+   "x": 6.5,
+   "z": 2,
+   "r": 0,
+   "seed": 308958041
+  },
+  {
+   "k": "prop",
+   "id": "bricks",
+   "x": 7.5,
+   "z": 3,
+   "r": 0,
+   "seed": 108708500
+  },
+  {
+   "k": "prop",
+   "id": "bricks",
+   "x": 6.5,
+   "z": 3,
+   "r": 0,
+   "seed": 553727424
+  },
+  {
+   "k": "prop",
+   "id": "wheelbarrow",
+   "x": 2.5,
+   "z": 2.5,
+   "r": 300,
+   "seed": 379375965
+  },
+  {
+   "k": "prop",
+   "id": "rubble",
+   "x": 9,
+   "z": 4.5,
+   "r": 0,
+   "seed": 325200440
+  },
+  {
+   "k": "prop",
+   "id": "rubble",
+   "x": -1.5,
+   "z": 5,
+   "r": 180,
+   "seed": 108538616,
+   "s": 3
+  },
+  {
+   "k": "prop",
+   "id": "pipe",
+   "x": -1,
+   "z": 2.5,
+   "r": 15,
+   "seed": 308075811
+  },
+  {
+   "k": "prop",
+   "id": "pipe",
+   "x": -1,
+   "z": 2,
+   "r": 30,
+   "seed": 37986866
+  },
+  {
+   "k": "prop",
+   "id": "pipe",
+   "x": -2,
+   "z": 3.5,
+   "r": 30,
+   "seed": 242679948
+  },
+  {
+   "k": "prop",
+   "id": "pipe",
+   "x": 2,
+   "z": 7.5,
+   "r": 0,
+   "seed": 809211234
+  },
+  {
+   "k": "prop",
+   "id": "pipe",
+   "x": -5.5,
+   "z": -0.5,
+   "r": 30,
+   "seed": 53539030
+  },
+  {
+   "k": "prop",
+   "id": "info_terminal",
+   "x": -9,
+   "z": 2.5,
+   "r": 90,
+   "seed": 974938406
+  },
+  {
+   "k": "model",
+   "id": "neon_tokyo_neo",
+   "solid": false,
+   "x": -9.9,
+   "z": 2.5,
+   "r": 90,
+   "seed": 445834841,
+   "s": 2.85,
+   "y": 1.7
+  },
+  {
+   "k": "prop",
+   "id": "kiosk",
+   "x": 4.5,
+   "z": 14,
+   "r": 180,
+   "seed": 941024738,
+   "chest": 0.2
+  },
+  {
+   "k": "prop",
+   "id": "crate",
+   "x": 4,
+   "z": -1.5,
+   "r": 15,
+   "seed": 978858598,
+   "chest": 0.1
+  },
+  {
+   "k": "prop",
+   "id": "crate",
+   "x": -9,
+   "z": -2,
+   "r": 15,
+   "seed": 310293720,
+   "chest": 0.05
+  },
+  {
+   "k": "prop",
+   "id": "crate_small",
+   "x": 4.5,
+   "z": -0.5,
+   "r": 0,
+   "seed": 748990620
+  },
+  {
+   "k": "prop",
+   "id": "station_sign",
+   "x": -0.9,
+   "z": -14.89,
+   "r": 0,
+   "seed": 409495045,
+   "y": 1.7,
+   "pic": 4,
+   "s": 3
+  },
+  {
+   "k": "prop",
+   "id": "metro_screen",
+   "x": -2.5,
+   "z": -3.1,
+   "r": 0,
+   "seed": 37551959,
+   "y": 0.84,
+   "pic": 2
+  },
+  {
+   "k": "lootzone",
+   "w": 6,
+   "d": 5,
+   "n0": 1,
+   "n1": 4,
+   "tag": "junk",
+   "chance": 0.7,
+   "x": 4,
+   "z": 6.5,
+   "r": 0,
+   "seed": 334268250
+  },
+  {
+   "k": "lootzone",
+   "w": 2,
+   "d": 3,
+   "n0": 1,
+   "n1": 1,
+   "tag": "tool",
+   "chance": 0.3,
+   "x": 4.5,
+   "z": 2,
+   "r": 0,
+   "seed": 953493332
+  }
+ ],
+ "replaces": "platform",
+ "doorCfg": [
+  {
+   "off": 7
+  },
+  {
+   "off": 7.5
+  },
+  null,
+  {
+   "off": 8
+  }
+ ]
+}

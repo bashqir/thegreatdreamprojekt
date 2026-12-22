@@ -15,6 +15,14 @@ const shaper = (k) => { const n = 1024, c = new Float32Array(n); for (let i = 0;
 
 class Music {
   constructor() { this.cur = null; this.want = null; this.last = {}; this.vol = 0.8; this.gate = null; this.ready = false; }
+  setNightcore(on) {
+    if (!this.decks || !!this.nightcore === on) return;
+    this.nightcore = on;
+    for (const { el } of this.decks) {
+      el.preservesPitch = !on;
+      el.defaultPlaybackRate = el.playbackRate = on ? 1.25 : 1;
+    }
+  }
   init(audio) {
     if (this.audio) return Promise.resolve();
     this.audio = audio;

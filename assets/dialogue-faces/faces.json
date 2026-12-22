@@ -64,32 +64,6 @@
         132,
         132
       ]
-    },
-    "Doc": {
-      "name": "Док",
-      "image": "Doc-faces.png",
-      "model": "Doc.glb",
-      "tile": [
-        128,
-        128
-      ],
-      "cell": [
-        132,
-        132
-      ]
-    },
-    "Sanko": {
-      "name": "Санко",
-      "image": "Sanko-faces.png",
-      "model": "Sanko.glb",
-      "tile": [
-        128,
-        128
-      ],
-      "cell": [
-        132,
-        132
-      ]
     }
   },
   "emotions": [

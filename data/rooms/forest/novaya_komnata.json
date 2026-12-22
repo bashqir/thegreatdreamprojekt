@@ -1,0 +1,85 @@
+{
+ "v": 1,
+ "title": "Новая комната",
+ "w": 20,
+ "d": 20,
+ "indoor": false,
+ "H": 0,
+ "floor": "",
+ "wall": "",
+ "ceil": "",
+ "edge": "",
+ "edgeNone": [
+  2
+ ],
+ "doors": [
+  true,
+  true,
+  false,
+  true
+ ],
+ "types": [
+  "point"
+ ],
+ "weight": 1,
+ "on": true,
+ "rotate": true,
+ "special": "auto",
+ "enemies": "manual",
+ "sign": "",
+ "noMargin": false,
+ "items": [
+  {
+   "k": "prefab",
+   "id": "metro_tunnel",
+   "o": {
+    "len": 12,
+    "arrival": true
+   },
+   "x": 0.5,
+   "z": 11.9,
+   "r": 180,
+   "seed": 420710778
+  },
+  {
+   "k": "prop",
+   "id": "stone_blade",
+   "x": 9,
+   "z": 9.5,
+   "r": 0,
+   "seed": 584458543
+  },
+  {
+   "k": "prop",
+   "id": "stone_blade",
+   "x": 6.5,
+   "z": 9,
+   "r": 0,
+   "seed": 734847747
+  },
+  {
+   "k": "prop",
+   "id": "stone_blade",
+   "x": 8,
+   "z": 10.5,
+   "r": 90,
+   "seed": 464079633
+  },
+  {
+   "k": "prop",
+   "id": "cliff_shelf",
+   "x": 6,
+   "z": 13,
+   "r": 0,
+   "seed": 158719712
+  },
+  {
+   "k": "prop",
+   "id": "cliff_shelf",
+   "x": -6.5,
+   "z": 11.5,
+   "r": 180,
+   "seed": 985767966
+  }
+ ]
+}

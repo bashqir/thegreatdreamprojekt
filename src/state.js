@@ -8,7 +8,13 @@ export const W = {
   hooks: {},  // колбэки между модулями: enemyKilled, toast, subtitle, ...
   gtime: 0, timers: [],
 };
-export function emit(name, ...a) { const f = W.hooks[name]; if (f) return f(...a); }
+// в ход врага, нацеленного на спутницу, W.player подменён ею (enemies.js update); обработчики видят настоящую Санко
+export function emit(name, ...a) {
+  const f = W.hooks[name]; if (!f) return;
+  const R = W.heroRef; if (!R) return f(...a);
+  const t = W.player; W.player = R; W.heroRef = null;
+  try { return f(...a); } finally { W.heroRef = R; W.player = t; }
+}
 
 // отложенное действие в ИГРОВОМ времени: замирает на паузе, тянется в замедлении
 export function later(sec, fn) { const h = { t: W.gtime + Math.max(0, sec), fn, dead: false }; W.timers.push(h); return h; }

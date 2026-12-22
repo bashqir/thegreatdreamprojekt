@@ -1,13 +1,28 @@
 // Инвентарь с перетаскиванием: сетки, слоты, зона продажи. Общий для склада и рейда.
 // R — повернуть при перетаскивании, двойной клик — использовать, ПКМ — быстро переложить, Shift+клик — продать (если есть скупщик).
-import { dims, fits, removeItem, autoPlace, iconURL, itemName, itemPrice, itemColor, itemCat, CAT, CUR, KR, ITEMS, isGun, isImp, implantLine, IMPL_TIER, baseDims } from './loot.js';
+// Стак (патроны) на такой же стак — досыпать. Унесла вещь за окно инвентаря — onDrop (в рейде: выбросить на пол).
+import { dims, fits, removeItem, autoPlace, newUid, setIcon, itemName, itemPrice, itemColor, itemCat, CAT, CUR, KR, ITEMS, isGun, isImp, implantLine, IMPL_TIER, baseDims } from './loot.js';
 
 const cellPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cell')) || 46;
 const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const short = (s) => { const w = s.replace(/[«»"]/g, '').split(/\s+/); return (w[0].length > 9 ? w[0].slice(0, 8) + '.' : w[0]); };
 
+const stackOf = (it) => ITEMS[it.id]?.stack || 0;
+const cnt = (it) => (it.n == null ? 40 : it.n);
+const covers = (o, x, y) => { const [w, h] = dims(o); return x >= o.x && x < o.x + w && y >= o.y && y < o.y + h; };
 let tipEl = null;
 function tip() { if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'itip'; document.body.appendChild(tipEl); } return tipEl; }
+
+export const gearSlot = it => it.id === 'cyberkatana' ? 'melee' : it.id === 'grenade' ? 'gadget' : null;
+export function gearPanels(gear, prefix) {
+  const panel = (key, title, fallback) => {
+    const el = document.getElementById(prefix+key);
+    el.setAttribute('aria-label',title);
+    return { kind:'slot', el, get:()=>gear[key] || null, set:it=>{gear[key]=it;},
+      accept:it=>gearSlot(it)===key, label:fallback };
+  };
+  return { melee:panel('melee','Ближний бой','Нога'), gadget:panel('gadget','Гаджет','Ф-1') };
+}
 
 export class Inv {
   // model: { panels: {key: {kind:'grid'|'slot'|'sell', el, G?, get?, set?, accept?, label?}}, onUse?, onSell?, quick?, info?, onChange?, sound? }
@@ -32,6 +47,16 @@ export class Inv {
         el.className = base + 'islot' + (P.cls ? ' ' + P.cls : '');
         const it = P.get();
         if (it) el.appendChild(this.itemEl(it, key, C, true));
+        else if (key === 'gadget' || key === 'melee') {
+          const preview = document.createElement('div');
+          preview.className = 'gearbase';
+          if (key === 'gadget') {
+            const img = document.createElement('img'); setIcon(img,{id:'grenade'}); preview.appendChild(img);
+          } else {
+            preview.innerHTML = '<svg viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#9d9090" d="M4 3h8v8h2v2h3v2h4v2h1v3H3v-6h1z"/><path fill="#554d53" d="M3 18h19v3H11v-1H9v1H3zM4 5h8v2H4zM8 9h5v1H8zM9 11h5v1H9zM11 13h5v1h-5z"/></svg>';
+          }
+          preview.title = P.label; el.appendChild(preview);
+        }
         else { const l = document.createElement('div'); l.className = 'islotlbl'; l.textContent = P.label || ''; el.appendChild(l); }
         if (P.locked) el.classList.add('locked');
       } else if (P.kind === 'sell') { el.className = base + 'isell'; el.innerHTML = P.html || 'ПРОДАТЬ'; }
@@ -46,17 +71,18 @@ export class Inv {
     if (inSlot) { d.style.left = '0'; d.style.top = '0'; d.style.width = '100%'; d.style.height = '100%'; }
     else { d.style.left = it.x * C + 'px'; d.style.top = it.y * C + 'px'; d.style.width = w * C + 'px'; d.style.height = h * C + 'px'; }
     if (it.hid) { d.innerHTML = '<div class="iq">?</div>'; return d; }
-    const img = document.createElement('img'); img.src = iconURL(it); img.draggable = false; img.className = 'iic';
+    const img = document.createElement('img'); setIcon(img, it); img.draggable = false; img.className = 'iic';
     if (inSlot) { img.style.cssText = 'position:absolute;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px);object-fit:contain'; }
     else if (it.r) { img.style.width = bw * C + 'px'; img.style.height = bh * C + 'px'; img.style.transform = `translateX(${h * C}px) rotate(90deg)`; img.style.transformOrigin = '0 0'; }
     else { img.style.width = bw * C + 'px'; img.style.height = bh * C + 'px'; }
     d.appendChild(img);
-    const nm = document.createElement('div'); nm.className = 'inm'; nm.textContent = short(itemName(it)); d.appendChild(nm);
+    if (stackOf(it)) { const t = document.createElement('div'); t.className = 'icnt'; t.textContent = cnt(it); d.appendChild(t); }
     if (isImp(it)) { const t = document.createElement('div'); t.className = 'ipr'; t.textContent = IMPL_TIER[it.im.tier]?.nm[0].toUpperCase(); t.style.color = itemColor(it); d.appendChild(t); }
     d.addEventListener('pointerdown', (e) => this.down(e, it, key));
     d.addEventListener('dblclick', (e) => { e.preventDefault(); if (this.m.onUse) { this.m.onUse(it, key); this.render(); this.changed(); } });
     d.addEventListener('contextmenu', (e) => { e.preventDefault(); this.quickMove(it, key); });
-    d.addEventListener('pointerenter', (e) => this.showTip(it, e));
+    // навёл мышь — вещь в панели осмотра (inspect.js), без неё — старая всплывающая подсказка
+    d.addEventListener('pointerenter', (e) => { if (this.drag) return; if (this.m.inspect) this.m.inspect(it, this.m.info ? this.m.info(it) : ''); else this.showTip(it, e); });
     d.addEventListener('pointerleave', () => this.hideTip());
     return d;
   }
@@ -67,7 +93,7 @@ export class Inv {
     const T = tip(); const cat = itemCat(it);
     let h = `<b style="color:${itemColor(it)}">${itemName(it)}</b><small>${CAT[cat]?.nm || ''}</small>`;
     if (isImp(it)) h += `<div>${implantLine(it.im)} · ${IMPL_TIER[it.im.tier]?.nm}</div>`;
-    const u = ITEMS[it.id]?.use; if (u) h += `<div class="iuse">${u.nm}${u.hp ? ` +${u.hp} HP` : ''}${u.ammo ? ` +${u.ammo} патр.` : ''}${u.bomb ? ' +1 граната' : ''}</div>`;
+    const u = ITEMS[it.id]?.use; if (u) h += `<div class="iuse">${u.nm}${u.hp ? ` +${u.hp} HP` : ''}${u.ammo ? ` +${u.ammo} патр.` : ''}${u.bomb ? ' +1 граната' : ''}${u.spd ? ` +ускорение ${u.t || 6} с` : ''}</div>`;
     if (this.m.info) { const x = this.m.info(it); if (x) h += x; }
     h += `<div class="ipr2">≈ ${fmt(itemPrice(it))}${KR}</div>`;
     T.innerHTML = h; T.style.display = 'block';
@@ -82,7 +108,9 @@ export class Inv {
     if (e.shiftKey && this.m.onSell) { e.preventDefault(); this.sellFrom(it, key); return; }
     e.preventDefault();
     const r = e.currentTarget.getBoundingClientRect();
-    this.drag = { it, key, r: it.r || 0, offX: e.clientX - r.left, offY: e.clientY - r.top, sx: e.clientX, sy: e.clientY, started: false, src: e.currentTarget, inSlot: P.kind === 'slot' };
+    const split = e.shiftKey && stackOf(it) && cnt(it) > 1, n = split ? Math.floor(cnt(it) / 2) : 0;
+    const dragIt = split ? { ...it, uid: newUid(), n } : it;
+    this.drag = { it: dragIt, source: split ? it : null, split: n, key, r: it.r || 0, offX: e.clientX - r.left, offY: e.clientY - r.top, sx: e.clientX, sy: e.clientY, started: false, src: e.currentTarget, inSlot: P.kind === 'slot' };
     if (this.drag.inSlot) { const [w, h] = dims(it, this.drag.r); this.drag.offX = Math.min(this.drag.offX, w * this.C / 2); this.drag.offY = Math.min(this.drag.offY, h * this.C / 2); }
   }
   startGhost() {
@@ -114,10 +142,21 @@ export class Inv {
     const pel = under && under.closest('[data-ipanel]');
     this.clearHL();
     D.target = null;
+    D.ghost.classList.toggle('out', !!this.m.onDrop && !pel && !(under && under.closest('.invcol')));
     if (!pel) return;
     const key = pel.dataset.ipanel, P = this.m.panels[key]; if (!P) return;
     if (P.kind === 'grid') {
       const r = pel.getBoundingClientRect();
+      // стак на такой же неполный стак — досыпать
+      if (stackOf(D.it) && !P.locked && (!P.accept || P.accept(D.it) === true)) {
+        const px = Math.floor((e.clientX - r.left - pel.clientLeft) / this.C), py = Math.floor((e.clientY - r.top - pel.clientTop) / this.C);
+        const o = P.G.items.find((q) => q !== D.it && q !== D.source && q.id === D.it.id && !q.hid && covers(q, px, py));
+        if (o && cnt(o) < stackOf(o)) {
+          const hl = document.createElement('div'); hl.className = 'ihl ok';
+          hl.style.left = o.x * this.C + 'px'; hl.style.top = o.y * this.C + 'px'; hl.style.width = this.C + 'px'; hl.style.height = this.C + 'px';
+          pel.appendChild(hl); this.hl = hl; D.target = { key, merge: o }; return;
+        }
+      }
       // от внутреннего края: у сетки пиксельная рамка
       const cx = Math.round((gx - r.left - pel.clientLeft) / this.C), cy = Math.round((gy - r.top - pel.clientTop) / this.C);
       const src = this.m.panels[D.key];
@@ -139,9 +178,25 @@ export class Inv {
     const D = this.drag; if (!D) return;
     if (!D.started) { this.drag = null; return; }
     const T = D.target; this.cancel();
-    if (!T) { this.snd('deny'); return; }
+    if (!T) {
+      if (D.split) { this.snd('deny'); return; }
+      const src = this.m.panels[D.key], el = document.elementFromPoint(e.clientX, e.clientY);
+      if (this.m.onDrop && !(el && el.closest('.invcol')) && !src.locked && !(src.kind === 'slot' && src.keep)) {
+        this.take(D.it, D.key);
+        if (this.m.onDrop(D.it, D.key)) { this.snd('drop'); this.render(); this.changed(); } else { this.putBack(D.it, D.key); this.snd('deny'); }
+        return;
+      }
+      this.snd('deny'); return;
+    }
+    if (T.merge) {
+      const o = T.merge, t = Math.min(stackOf(o) - cnt(o), cnt(D.it));
+      o.n = cnt(o) + t;
+      if (D.split) D.source.n = cnt(D.source) - t;
+      else { D.it.n = cnt(D.it) - t; if (D.it.n <= 0) this.take(D.it, D.key); }
+      this.snd('drop'); this.render(); this.changed(); return;
+    }
     if (T.sell) { this.sellFrom(D.it, D.key); return; }
-    if (this.moveTo(D.it, D.key, T.key, T.x, T.y, D.r)) { this.snd('drop'); this.render(); this.changed(); } else this.snd('deny');
+    if (this.moveTo(D.it, D.key, T.key, T.x, T.y, D.r)) { if (D.split) D.source.n = cnt(D.source) - D.split; this.snd('drop'); this.render(); this.changed(); } else this.snd('deny');
   }
   // ---------------------------------------------------------------- операции
   take(it, key) { const P = this.m.panels[key]; if (P.kind === 'grid') removeItem(P.G, it); else if (P.kind === 'slot') P.set(null); }

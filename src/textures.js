@@ -1,6 +1,8 @@
 // Процедурные PS1-текстуры 64×64 (иногда 128): канвас, nearest, без мипов.
 import * as THREE from 'three';
+import { yardPanel } from './yard-panels.js';
 import { hash2, fbm, vnoise } from './util.js';
+import { jp, hasCJK, JP_FONT } from './jp.js';
 
 const cache = new Map();
 const S = 64;
@@ -65,7 +67,22 @@ function hexCell(x, y, a = 8, rh = 14) {
 
 const GEN = {
   concrete: () => pixels(S, S, (x, y) => { const n = tnoise(x, y, S, 3, 4) * 0.5 + grain(x, y) * 0.25 + 0.4; const c = mul(hex(0x8a8780), n); if (grain(x, y, 9) > 0.985) return mul(c, 0.6); return c; }),
+  tunnel_panel: () => pixels(64, 64, (x, y) => {
+    const u = Math.min(x, 63-x), v = Math.min(y, 63-y);
+    if (!u || !v) return hex(0x363c3c);
+    const bolt = (u-4)**2 + (v-4)**2;
+    if (bolt <= 2) return hex(bolt ? 0x454947 : 0x9ca49d);
+    const drip = Math.max(0, grain(x, 4)-.64) * (1-y/64);
+    return mul(hex(0x989d94), .52 + .52*tnoise(x,y,64,3,4) + .21*grain(x,y)
+      - drip + (x===1 || y===1 ? .23 : 0));
+  }),
   concrete_dark: () => pixels(S, S, (x, y) => mul(hex(0x5b5a57), tnoise(x, y, S, 3, 4) * 0.5 + grain(x, y) * 0.3 + 0.35)),
+  takegaki: () => pixels(S,S,(x,y)=>mul(hex(y%32<3?0x42352a:x%8<1?0x58432a:0xbf9e67),.76+.18*Math.sin(x*.785)+.08*grain(x,y))),
+  shoji: () => pixels(S,S,(x,y)=>mul(hex(x%16<2||y%12<1||y>61?0x4a3528:0xe9dbb9),.91+.09*grain(x,y))),
+  linen: () => pixels(S,S,(x,y)=>mul(hex(0xf1eddd),.86+((x+y)%2)*.08+grain(x,y)*.06)),
+  tatami: () => pixels(S,S,(x,y)=>mul(hex(x%32<2?0x44503b:y<1?0x695f42:0xc9bb84),.83+y%2*.09+grain(x,y)*.08)),
+  kawara: () => pixels(S,S,(x,y)=>mul(hex(0x606d7a),y%8===0?.37:.69+.3*Math.cos(x*Math.PI/4)+.09*grain(x,y))),
+  chochin: () => pixels(S,S,(x,y)=>mul(hex(y%8===0?0x732f1e:0xf56239),.87+.13*grain(x,y))),
   plaster: () => pixels(S, S, (x, y) => { const n = tnoise(x, y, S, 2, 3) * 0.25 + grain(x, y) * 0.1 + 0.75; const stain = tnoise(x, y, S, 1.2, 3, 5); return mul(mix(hex(0xc9c2b0), hex(0x8f8468), Math.max(0, stain - 0.55) * 2.5), n); }),
   wallpaper_green: () => pixels(S, S, (x, y) => { const stripe = (x % 16 < 2) ? 0.82 : 1; const dot = ((x + 4) % 8 < 2 && (y + 4) % 8 < 2) ? 1.15 : 1; return mul(hex(0x6f8460), (0.82 + grain(x, y) * 0.12) * stripe * dot * (0.85 + tnoise(x, y, S, 1.5, 3) * 0.3)); }),
   wallpaper_rose: () => pixels(S, S, (x, y) => { const d = Math.hypot((x % 16) - 8, (y % 16) - 8); const f = d < 3 ? 0.78 : d < 4 ? 0.9 : 1; return mul(hex(0xb58f84), f * (0.85 + grain(x, y) * 0.12) * (0.82 + tnoise(x, y, S, 1.2, 3, 2) * 0.35)); }),
@@ -105,6 +122,17 @@ const GEN = {
   container_blue: () => pixels(S, S, (x, y) => mul(hex(0x2a4e7a), (0.75 + Math.sin(x / 64 * Math.PI * 12) * 0.18) * (0.85 + tnoise(x, y, S, 3, 3, 4) * 0.25))),
   container_green: () => pixels(S, S, (x, y) => mul(hex(0x3a6a3e), (0.75 + Math.sin(x / 64 * Math.PI * 12) * 0.18) * (0.85 + tnoise(x, y, S, 3, 3, 5) * 0.25))),
   container_orange: () => pixels(S, S, (x, y) => mul(hex(0xb8642a), (0.75 + Math.sin(x / 64 * Math.PI * 12) * 0.18) * (0.85 + tnoise(x, y, S, 3, 3, 6) * 0.25))),
+  tent_canvas: () => pixels(64,64,(x,y)=>{
+    const seam = x%21, edge=Math.min(y,63-y);
+    const fold = Math.sin(x*.52+y*.17)+Math.sin(x*.75-y*.24);
+    let k=.89+.044*grain(x,y)+.035*((x+y)%2)+.052*fold;
+    if(seam===0 || edge===1) k*=.54;
+    else if(seam===1 || edge===2) k*=1.13;
+    if(y>54) k*=.64;
+    if((x===3||x===60)&&y%3!==0) k*=.55;
+    if(y>=50 && y<55 && (x%19===3 || x%19===4)) k=.26;
+    return mul([255,255,255],k);
+  }),
   fabric: () => pixels(S, S, (x, y) => mul(hex(0x8a8070), 0.78 + ((x + y) % 2) * 0.08 + grain(x, y) * 0.18)),
   fabric_blue: () => pixels(S, S, (x, y) => mul(hex(0x3e5070), 0.78 + ((x ^ y) & 1) * 0.08 + grain(x, y) * 0.18)),
   cardboard: () => pixels(S, S, (x, y) => mul(hex(0xa07a4a), 0.85 + Math.sin(y * 1.6) * 0.05 + grain(x, y) * 0.12 + ((y > 28 && y < 34) ? -0.15 : 0))),
@@ -121,7 +149,7 @@ const GEN = {
   screen: () => pixels(S, S, (x, y) => { const line = y % 3 === 0 ? 0.6 : 1; const txt = (x > 6 && x < 58 && y % 9 > 2 && y % 9 < 6 && hash2(x >> 2, y >> 3) > 0.35); return txt ? [80 * line, 230 * line, 120 * line] : [12, 30 * line, 18]; }),
   books: () => pixels(S, S, (x, y) => { const sh = y % 16; if (sh > 13) return mul(hex(0x5a3a22), 0.9); const b = Math.floor(x / (3 + Math.floor(hash2(x >> 3, y >> 4) * 3))); const c = [hex(0x7a2a24), hex(0x2a4a6a), hex(0x3a5a2a), hex(0x8a6a2a), hex(0x4a2a5a), hex(0x8a8070)][Math.floor(hash2(b, y >> 4) * 6)]; return mul(c, (sh < 2 && hash2(b, 9) > 0.5 ? 0.3 : 0.8) + grain(x, y) * 0.15); }),
   shelf_goods: () => pixels(S, S, (x, y) => { const sh = y % 16; if (sh > 12) return mul(hex(0xa0a4a8), 0.9); const b = Math.floor(x / 6); const c = [hex(0xc83a2a), hex(0x2a6ac8), hex(0xe8c83a), hex(0x3aa84a), hex(0xe8e8e0), hex(0xc86a2a)][Math.floor(hash2(b, y >> 4) * 6)]; return mul(c, 0.7 + grain(x, y) * 0.2 + (x % 6 === 0 ? -0.3 : 0)); }),
-  sign_metro: () => { const [c, g] = canvas(64, 64); g.fillStyle = '#c8302a'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.font = 'bold 44px monospace'; g.textAlign = 'center'; g.fillText('М', 32, 48); return c; },
+  sign_metro: () => { const [c, g] = canvas(64, 64); g.fillStyle = '#c8302a'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.font = `bold 40px ${JP_FONT}`; g.textAlign = 'center'; g.fillText('駅', 32, 47); return c; },
   skin: () => pixels(S, S, (x, y) => mul(hex(0xc49a7a), 0.9 + grain(x, y) * 0.1)),
   skin_zombie: () => pixels(S, S, (x, y) => mul(mix(hex(0x7a8a62), hex(0x5a4a3a), tnoise(x, y, S, 3, 3, 2)), 0.85 + grain(x, y) * 0.2)),
   camo: () => pixels(S, S, (x, y) => { const n = tnoise(x, y, S, 2.5, 3, 21); return mul(n < 0.42 ? hex(0x3a4228) : n < 0.55 ? hex(0x5a5a38) : hex(0x6a5a3e), 0.85 + grain(x, y) * 0.15); }),
@@ -146,7 +174,7 @@ const GEN = {
     K.forEach((k, i) => { const x = 8 + (i % 3) * 17, y = 19 + Math.floor(i / 3) * 11; g.fillStyle = '#2c2d32'; g.fillRect(x, y, 14, 9); g.fillStyle = '#e8a030'; g.fillText(k, x + 7, y + 8); }); return c; },
   ad_cyber: () => { const [c, g] = canvas(64, 128); const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#05060c'); gr.addColorStop(1, '#1a1006'); g.fillStyle = gr; g.fillRect(0, 0, 64, 128);
     g.strokeStyle = '#f0b040'; g.lineWidth = 2; g.beginPath(); g.moveTo(32, 18); g.lineTo(52, 54); g.lineTo(12, 54); g.closePath(); g.stroke(); g.beginPath(); g.moveTo(32, 30); g.lineTo(42, 48); g.lineTo(22, 48); g.closePath(); g.fillStyle = '#f0b040'; g.fill();
-    g.fillStyle = '#ffd890'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText('ГЕЛИОС', 32, 74); g.font = 'bold 6px sans-serif'; g.fillStyle = '#c8a060'; g.fillText('НОВОЕ ТЕЛО', 32, 86); g.fillText('НОВАЯ ЖИЗНЬ', 32, 94);
+    g.fillStyle = '#ffd890'; g.font = `bold 11px ${JP_FONT}`; g.textAlign = 'center'; g.fillText('ヘリオス', 32, 74); g.font = `bold 7px ${JP_FONT}`; g.fillStyle = '#c8a060'; g.fillText('新しい体', 32, 86); g.fillText('新しい人生', 32, 95);
     g.fillStyle = '#3ad8f0'; g.font = 'bold 8px sans-serif'; g.fillText('人体強化', 32, 112); g.fillStyle = 'rgba(0,0,0,.3)'; for (let y = 0; y < 128; y += 2) g.fillRect(0, y, 64, 1); return c; },
   // «высокие» текстуры (TALL): одна картинка на 5 м стены от пола, вверх не повторяется
   wall_paint_green: () => paintWall(0x3f7a55),
@@ -167,10 +195,12 @@ const GEN = {
 
 // высокие: 64×160 px на 5 м по вертикали (те же 32 px/м), выше — край картинки (побелка)
 const TALL = new Set(['wall_paint_green', 'wall_paint_red', 'tiles_metro_green', 'tiles_metro_red']);
+// готовая текстура под своим ключом (атласы картинок — atlas.js)
+export function registerTex(key, t) { cache.set(key, t); }
 export function tex(key) {
   if (!cache.has(key)) {
     const g = GEN[key] || GEN.noise;
-    const t = toTex(g());
+    const t = toTex(key?.startsWith('yard_') ? yardPanel(key) : g());
     if (TALL.has(key)) { t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1, 0.4); }
     cache.set(key, t);
   }
@@ -191,6 +221,9 @@ export function sparkTex() {
 }
 // табличка с текстом (вывески, надписи на выходах)
 export function labelTex(text, opts = {}) {
+  // надписи в декорациях — по-японски (jp.js); шрифт с японскими знаками, если свой не задан
+  text = jp(text);
+  if (!opts.font && hasCJK(text)) opts = { ...opts, font: JP_FONT };
   const k = '__lbl' + text + JSON.stringify(opts);
   if (cache.has(k)) return cache.get(k);
   const w = opts.w || 128, h = opts.h || 32;
@@ -210,11 +243,12 @@ export function labelTex(text, opts = {}) {
 }
 // граффити/надписи на стенах — из старой игры приём «одна надпись на комнату»
 export function graffitiTex(text, color = '#c8302a') {
+  text = jp(text);
   const k = '__graf' + text + color;
   if (cache.has(k)) return cache.get(k);
   const [c, g] = canvas(256, 64);
   g.clearRect(0, 0, 256, 64);
-  g.fillStyle = color; g.font = 'bold 26px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = color; g.font = `bold 26px ${hasCJK(text) ? JP_FONT : 'monospace'}`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.save(); g.translate(128, 32); g.rotate(-0.04); g.fillText(text, 0, 0); g.restore();
   // потёки
   const im = g.getImageData(0, 0, 256, 64);

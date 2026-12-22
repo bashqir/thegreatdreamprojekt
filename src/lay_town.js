@@ -94,6 +94,7 @@ function balcony(B, F, u, y0, fz, st, top, glass) {
 function entranceDeco(B, F, u, fz, o = {}) {
   F.box(u, 1.05, fz + 0.03, 1.3, 2.1, 0.06, null, 0x101214, { noNav: true, noCol: true });
   for (const k of [-1, 1]) F.box(u + k * 0.69, 1.08, fz + 0.06, 0.08, 2.16, 0.1, 'metal_dark', 0xffffff, { noNav: true, noCol: true });
+  closedDoor(B, F, u, fz);
   F.box(u, 2.4, fz + 0.6, 1.9, 0.1, 1.2, 'concrete', 0xa8a8a0, { noNav: true, noCol: true });
   F.box(u, 0.08, fz + 0.4, 1.8, 0.16, 0.7, 'concrete', 0x9a9a92, { noNav: true });
   F.label('ПОДЪЕЗД ' + (o.n || 1), u, 2.75, fz + 0.04, 0, { w: 128, h: 24, size: 12, pw: 1.1, ph: 0.22, bg: '#1a2a3a', fg: '#e8e0c0' });
@@ -101,6 +102,37 @@ function entranceDeco(B, F, u, fz, o = {}) {
   if (o.bench) { F.put('bench', u + 2.0, fz + 0.85, 0, { force: false, pad: 0.05 }); F.put('trashcan', u - 1.4, fz + 0.75, 0, { force: false, pad: 0.05 }); }
   // неоновая вертикальная вывеска у подъезда (бар, аптека, караоке на первом этаже)
   if (B.chance(0.5)) neonSignF(B, F.sub(u - 1.45, fz, 0), { vertical: true, y: 2.6, text: B.pick(['БАР', 'カラオケ', 'АПТЕКА', '薬', 'バー', '24/7', 'КЛУБ', '酒', '電脳', 'ИМПЛАНТЫ', '修理', 'ОТЕЛЬ']) });
+}
+// закрытый подъезд (автор 2026-12-02: «явно закрыт, а не чёрный»): стальная дверь с ручкой и домофоном,
+// поверх — цепь с замком, доски крест-накрест или приваренная полоса
+function closedDoor(B, F, u, fz) {
+  const nc = { noNav: true, noCol: true }, z = fz + 0.08;
+  const col = B.pick([0x8aa874, 0xb07850, 0x7896b8, 0xc0c0b4, 0xb85048]);
+  F.box(u, 1.0, z, 1.26, 2.0, 0.04, 'metal', col, nc);
+  // рёбра жёсткости и ржавый низ
+  for (const y of [0.45, 1.55]) F.box(u, y, z + 0.025, 1.1, 0.06, 0.01, 'metal', col, nc);
+  F.box(u, 0.12, z + 0.025, 1.2, 0.16, 0.01, 'rust', 0xa08a7a, nc);
+  // ручка и личинка замка
+  F.box(u + 0.45, 1.0, z + 0.04, 0.04, 0.22, 0.04, 'metal_dark', 0xb0b0a8, nc);
+  F.box(u + 0.45, 1.22, z + 0.025, 0.03, 0.05, 0.01, null, 0xc8a040, nc);
+  // домофон у двери: панель с кнопками и красный огонёк — заперто
+  F.box(u + 0.95, 1.3, fz + 0.05, 0.17, 0.26, 0.04, null, 0x2a2c30, nc);
+  { const g = new THREE.PlaneGeometry(0.15, 0.22); g.translate(u + 0.95, 1.3, fz + 0.072); F.geo(g, mat('keypad', 0xffffff)); }
+  { const g = new THREE.BoxGeometry(0.03, 0.03, 0.01); g.translate(u + 0.95, 1.46, fz + 0.075); F.geo(g, mat(null, 0xff2a1a, { basic: true })); }
+  const v = B.R(0, 1);
+  if (v < 0.45) {
+    // цепь от ручки к петле на косяке и висячий замок
+    F.box(u + 0.57, 1.0, z + 0.07, 0.26, 0.025, 0.025, 'metal_dark', 0x9a9a92, nc);
+    F.box(u + 0.7, 1.0, z + 0.045, 0.04, 0.1, 0.05, 'metal_dark', 0x8a8a82, nc);
+    F.box(u + 0.57, 0.9, z + 0.08, 0.08, 0.1, 0.04, 'metal', 0xc8a040, nc);
+    F.box(u + 0.57, 0.97, z + 0.08, 0.05, 0.05, 0.015, 'metal_dark', 0xb0b0a8, nc);
+  } else if (v < 0.75) {
+    // заколочен: две доски крест-накрест поверх двери
+    for (const k of [-1, 1]) { const g = new THREE.BoxGeometry(1.55, 0.16, 0.03); g.rotateZ(k * 0.95); g.translate(u, 1.05, z + 0.06 + (k > 0 ? 0.03 : 0)); F.geo(g, mat('wood', 0xb89870)); }
+  } else {
+    // приварена полоса поперёк двери
+    F.box(u, 1.15, z + 0.045, 1.42, 0.12, 0.05, 'rust', 0x9a8070, nc);
+  }
 }
 // фасадная сторона комнаты: подъезды-декорации вдоль стены без двери (сам фасад рисует край комнаты)
 function dressFacade(B, s) {
@@ -123,7 +155,8 @@ export function garageRow(B, x, z, rot, n, o = {}) {
   const tex = o.tex || B.pick(['brick', 'concrete', 'corrugated']);
   F.box(0, gh / 2, -gd + 0.1, len + 0.2, gh, 0.2, tex, 0xc8c0b0);
   for (let i = 0; i <= n; i++) F.box(-len / 2 + i * gw, gh / 2, -gd / 2, 0.2, gh, gd, tex, 0xc8c0b0);
-  F.box(0, gh + 0.08, -gd / 2 + 0.05, len + 0.5, 0.16, gd + 0.3, 'rust', 0x8a7a6a, { noNav: true, noCol: true });
+  // крыша — с коллайдером: пули и ракеты в неё упираются, сквозь неё не стреляют
+  F.box(0, gh + 0.08, -gd / 2 + 0.05, len + 0.5, 0.16, gd + 0.3, 'rust', 0x8a7a6a, { noNav: true });
   const open = o.open ?? B.Ri(0, n - 1);
   const gates = [0x4a6a4a, 0x3a4a6a, 0x7a4a2a, 0x6a6a62, 0x2a5a5a];
   for (let i = 0; i < n; i++) {

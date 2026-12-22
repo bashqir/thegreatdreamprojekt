@@ -1,5 +1,6 @@
 // Оружие: таблицы из старой игры (стволы, снаряды, аффиксы, дефекты, редкости) + 3D-модели.
 import * as THREE from 'three';
+import { sidearm } from './sidearms.js';
 import { ASSETS } from './assets.js';
 import { RNG, pick, shuffle } from './util.js';
 
@@ -37,6 +38,7 @@ export function rarityFallbackOrder(run, luck) {
 
 // скорость — м/с (×1.25 к тайлам старой игры), снаряды bullet/rifle/rail — мгновенные с трассером
 export const PROJ = {
+  civilian: { nm: 'CivAR', spd: 0, dmg: 2, area: 0, weight: 2, hitscan: true, col: 0xffe08a, hit: 'spark', life: 1 },
   bullet: { nm: 'Пулька', spd: 0, dmg: 1, area: 0, weight: 1, col: 0xffe08a, hit: 'spark', hitscan: true },
   rifle: { nm: 'Винт. пуля', spd: 0, dmg: 3, area: 0, weight: 2, col: 0xfff2c0, hit: 'spark', hitscan: true },
   shock: { nm: 'Электроразряд', spd: 34, dmg: 1, area: 0, weight: 0, r: 0.14, col: 0x7fd6ff, hit: 'zap', life: 1.4, electro: true },
@@ -46,35 +48,42 @@ export const PROJ = {
   rocket: { nm: 'Ракета', spd: 20, dmg: 15, area: 3.0, weight: 15, r: 0.15, col: 0xffb03a, hit: 'boom', life: 5, smoke: true },
   chicken: { nm: 'Курица', spd: 18, dmg: 8, area: 0.9, weight: 8, r: 0.16, col: 0xf0d0a0, hit: 'feathers', life: 5, grav: 9, bounce: 1 },
   bolt: { nm: 'Болт', spd: 60, dmg: 3, area: 0, weight: 2, r: 0.05, col: 0xd8d0c0, hit: 'spark', life: 1.5 },
+  // тяжёлая пуля «Vanquish»: втрое с лишним сильнее пистолетной, патронов из запаса берёт вдвое больше
+  magnum: { nm: 'Тяжёлая пуля', spd: 0, dmg: 3.5, area: 0, weight: 2, col: 0xffd890, hit: 'spark', hitscan: true },
 };
 // m — модель: [glb, имя]; grip/sup/muz — доли габарита (u вдоль от приклада к дулу, v снизу вверх)
 export const GUNS = {
-  epistol: { nm: 'Электропистолетик', proj: 'shock', slot: 'electro', mag: 3, reload: 3.0, mode: 'semi', pellets: 1, spread: 0.03, rate: 6, start: true, m: 'epistol', grip: [.3, .25], sup: [.28, .2], muz: [1, .75], hand: 1, snd: 'rayshot', ro: 'eg_ro', ri: 'eg_ri', draw: 'dw_epistol' },
-  eshotgun: { nm: 'Электродробовик', proj: 'shock', slot: 'electro', mag: 5, reload: 3.5, mode: 'semi', pellets: 5, spread: 0.22, rate: 3, m: 'eshotgun', grip: [.33, .25], sup: [.62, .5], muz: [1, .7], snd: 'rayshot', ro: 'eg_ro', ri: 'eg_ri', draw: 'dw_eshotgun' },
-  pistol: { nm: 'Пистолет', proj: 'bullet', slot: 'primary', mag: 12, reload: 1.0, mode: 'semi', pellets: 1, spread: 0.025, rate: 5, start: true, m: 'pistol', grip: [.28, .25], sup: [.26, .2], muz: [1, .8], hand: 1, snd: ['pist_f1', 'pist_f2', 'pist_f3', 'pist_f4'], ro: 'bulletout', ri: 'bulletin', draw: 'gun_draw' },
-  shotgun: { nm: 'Дробовик', proj: 'bullet', slot: 'primary', mag: 6, reload: 1.8, mode: 'semi', pellets: 7, spread: 0.2, rate: 1.5, m: 'shotgun', grip: [.3, .4], sup: [.62, .55], muz: [1, .8], snd: ['sg_f1', 'sg_f2', 'sg_f3'], ro: 'sg_ro', ri: 'sg_ri', draw: 'dw_shotgun', pump: true },
-  smg: { nm: 'Автомат «Оса»', proj: 'bullet', slot: 'primary', mag: 30, reload: 1.4, mode: 'auto', pellets: 1, spread: 0.05, rate: 10, m: 'smg', grip: [.45, .12], sup: [.7, .55], muz: [1, .7], snd: ['osa_f1', 'osa_f2', 'osa_f3'], ro: 'osa_ro', ri: 'osa_ri', draw: 'dw_smg' },
-  lmg: { nm: 'Пулемёт «Молотилка»', proj: 'bullet', slot: 'primary', mag: 60, reload: 2.2, mode: 'auto', pellets: 1, spread: 0.08, rate: 11, spinup: true, m: ['weapons', 'rifle', 1.25, true], grip: [.62, .2], sup: [.82, .45], muz: [0, .65], snd: ['osa_f1', 'osa_f2'], ro: 'rifleout', ri: 'riflein', draw: 'dw_carbine' },
-  dbl: { nm: 'Двустволка', proj: 'bullet', slot: 'primary', mag: 2, reload: 1.6, mode: 'semi', pellets: 6, spread: 0.2, rate: 3, m: 'dbl', grip: [.33, .45], sup: [.58, .55], muz: [1, .75], snd: ['db_f1', 'db_f2', 'db_f3'], ro: 'db_ro', ri: 'sg_ri', draw: 'dw_shotgun' },
-  ricochet: { nm: 'Рикошетница', proj: 'bullet', slot: 'primary', mag: 6, reload: 1.2, mode: 'semi', pellets: 1, spread: 0.03, rate: 4, bounce: 2, m: ['weapons', 'revolver', 1.1], grip: [.28, .3], sup: [.26, .25], muz: [1, .8], hand: 1, snd: ['e_rev1', 'e_rev2', 'e_rev3'], ro: 'bulletout', ri: 'bulletin', draw: 'gun_draw' },
-  carbine: { nm: 'Карабин', proj: 'rifle', slot: 'primary', mag: 10, reload: 1.2, mode: 'semi', pellets: 1, spread: 0.012, rate: 4, m: 'carbine', grip: [.47, .22], sup: [.68, .5], muz: [1, .7], snd: 'rifleshot', ro: 'rifleout', ri: 'riflein', draw: 'dw_carbine' },
-  xbow: { nm: 'Арбалет-репитёр', proj: 'bolt', slot: 'primary', mag: 8, reload: 1.5, mode: 'semi', pellets: 1, spread: 0.01, rate: 2.5, pierce: 3, m: 'xbow', flip: true, grip: [.35, .3], sup: [.6, .45], muz: [1, .6], snd: 'swoosh', ro: 'rifleout', ri: 'riflein', draw: 'dw_carbine' },
-  railgun: { nm: 'Рельсотрон', proj: 'rail', slot: 'primary', mag: 3, reload: 1.8, mode: 'semi', pellets: 1, spread: 0, rate: 1.2, m: 'railgun', grip: [.25, .15], sup: [.55, .45], muz: [1, .6], snd: ['rg_f1', 'rg_f2'], ro: 'rg_ro', ri: 'rg_ri', draw: 'dw_railgun' },
-  sniper: { nm: 'Снайперка', proj: 'rail', slot: 'primary', mag: 3, reload: 1.6, mode: 'semi', pellets: 1, spread: 0, rate: 1.0, ads: true, m: ['weapons', 'sniper', .85], grip: [.32, .3], sup: [.55, .5], muz: [1, .65], snd: 'rifleshot', ro: 'rifleout', ri: 'riflein', draw: 'dw_railgun' },
-  flamer: { nm: 'Огнемёт', proj: 'fire', slot: 'primary', mag: 0, reload: 0, mode: 'auto', pellets: 1, spread: 0.12, rate: 12, m: 'flamer', grip: [.3, .35], sup: [.6, .45], muz: [1, .6], snd: 'flame_f', draw: 'dw_rocket' },
-  rocket: { nm: 'Ракетница', proj: 'rocket', slot: 'primary', mag: 1, reload: 1.5, mode: 'semi', pellets: 1, spread: 0.01, rate: 2, m: 'rocket', grip: [.5, .15], sup: [.72, .35], muz: [1, .6], shoulder: true, snd: 'rocketshot', ro: 'rocketout', ri: 'rocketin', draw: 'dw_rocket' },
-  chicken: { nm: 'Куриная «Кудах-3000»', proj: 'chicken', slot: 'primary', mag: 4, reload: 1.8, mode: 'semi', pellets: 1, spread: 0.05, rate: 3, m: 'chicken', grip: [.15, .2], sup: [.5, .45], muz: [1, .6], snd: ['chick0', 'chick1', 'chick2'], ro: 'rocketout', ri: 'rocketin', draw: 'dw_rocket' },
+  epistol: { ds: 'Штатный электропистолет обходчиков метро. Батарея сама восполняет заряд, даже когда пистолет лежит в кобуре.', nm: 'Электропистолетик', proj: 'shock', slot: 'electro', mag: 3, reload: 2.5, regen: true, mode: 'semi', pellets: 1, spread: 0.03, rate: 5, start: true, m: 'epistol', flip: true, grip: [.154, .32], sup: [.23, .28], muz: [1, .906], hand: 1, kick: .3, snd: 'rayshot', ro: 'eg_ro', ri: 'eg_ri', draw: 'dw_epistol' },
+  eshotgun: { ds: 'Электродробовик аварийных бригад Токио. Его разработали после серии нападений ремонтных дронов на электриков.', nm: 'Электродробовик', proj: 'shock', slot: 'electro', mag: 5, reload: 2.5, regen: true, mode: 'semi', pellets: 5, spread: 0.22, rate: 2.5, m: 'eshotgun', grip: [.33, .25], sup: [.62, .5], muz: [1, .7], kick: .9, shove: .7, snd: 'rayshot', ro: 'eg_ro', ri: 'eg_ri', draw: 'dw_eshotgun' },
+  pistol: { ds: 'До Великого Сна с таким пистолетом выходил на смену каждый второй патрульный Токио. Теперь их выдают полицейским андроидам.', nm: 'Пистолет', proj: 'bullet', slot: 'primary', mag: 16, reload: 2.0, mode: 'semi', pellets: 1, spread: 0.025, rate: 5, start: true, m: 'pistol', flip: true, grip: [.19, .37], sup: [.27, .33], muz: [1, .821], hand: 1, kick: .55, snd: ['pist_f1', 'pist_f2', 'pist_f3', 'pist_f4'], ro: 'bulletout', ri: 'bulletin', draw: 'gun_draw' },
+  shotgun: { ds: 'Полицейский дробовик для штурмовых групп. Впервые появился в сводках во время облав на подпольные фабрики андроидов.', nm: 'Дробовик', proj: 'bullet', slot: 'primary', mag: 6, reload: 1.8, mode: 'semi', pellets: 7, spread: 0.2, rate: 1.5, m: 'shotgun', grip: [.3, .4], sup: [.62, .55], muz: [1, .8], kick: 1.7, shove: 1.2, snd: ['sg_f1', 'sg_f2', 'sg_f3'], ro: 'sg_ro', ri: 'sg_ri', draw: 'dw_shotgun', pump: true },
+  smg: { ds: 'Самопальный ПП из грубого листового металла. Подпольные мастерские под эстакадой выпускают его в обмен на запчасти для андроидов.', nm: 'Самопальный ПП', proj: 'bullet', slot: 'primary', mag: 30, reload: 1.4, mode: 'auto', pellets: 1, spread: 0.05, rate: 10, m: 'pipegun', flip: true, grip: [.35, .34], sup: [.78, .59], muz: [1, .77], kick: .24, snd: ['osa_f1', 'osa_f2', 'osa_f3'], ro: 'osa_ro', ri: 'osa_ri', draw: 'dw_smg' },
+  lmg: { ds: 'Пулемёт с пограничных застав. «Молотилкой» его прозвали за характерный стук, который по мере разгона сливается в сплошной гул.', nm: 'Пулемёт «Молотилка»', proj: 'bullet', slot: 'primary', mag: 60, reload: 2.2, mode: 'auto', pellets: 1, spread: 0.08, rate: 11, spinup: true, m: ['weapons', 'rifle', 1.25, true], grip: [.62, .2], sup: [.82, .45], muz: [0, .65], kick: .3, snd: ['osa_f1', 'osa_f2'], ro: 'rifleout', ri: 'riflein', draw: 'dw_carbine' },
+  dbl: { ds: 'Охотничья двустволка из Окутамы. Когда в горах появились первые группы Порченных, лесничества раздали свои запасы местным жителям.', nm: 'Двустволка', proj: 'bullet', slot: 'primary', mag: 2, reload: 1.6, mode: 'semi', pellets: 6, spread: 0.2, rate: 3, m: 'dbl', grip: [.33, .45], sup: [.58, .55], muz: [1, .75], kick: 2.4, shove: 3.4, climb: .012, snd: ['db_f1', 'db_f2', 'db_f3'], ro: 'db_ro', ri: 'sg_ri', draw: 'dw_shotgun' },
+  // «Vanquish» — тяжёлый пистолет-револьвер, модель автора (FF/vanquish.zip → assets/guns_author.glb, tools/convert_author_guns.py, 2026-12-09).
+  // 6 в барабане, два выстрела в секунду: между ними барабан полсекунды доворачивается на камору (weapons.js cylinderPose). Сильная отдача: kick — подброс ствола и камеры (player.js), climb — прицел уходит вверх (рад за выстрел),
+  // push — толчок цели. Выстрел — звук автора (FF/sfx00050.wav → assets/sfx/vanquish_f.wav); sndRate — тон выстрела, если понадобится
+  vanquish: { ds: 'Тяжёлый револьвер для андроидов с усиленными суставами. Гражданскую версию Vanquish так и не допустили к продаже.', nm: 'Тяжёлый пистолет «Vanquish»', proj: 'magnum', slot: 'primary', mag: 6, reload: 2.0, mode: 'semi', pellets: 1, spread: 0.02, rate: 2, m: 'vanquish', grip: [.18, .3], sup: [.16, .24], muz: [1, .86], hand: 1, kick: 2.6, climb: 0.05, push: 3.5, shove: 1.4, snd: 'vanquish_f', ro: 'bulletout', ri: 'bulletin', draw: 'gun_draw' },
+  ricochet: { ds: 'Экспериментальный револьвер для боёв в подземных галереях. Его пули выдерживают два рикошета.', nm: 'Рикошетница', proj: 'bullet', slot: 'primary', mag: 6, reload: 1.2, mode: 'semi', pellets: 1, spread: 0.03, rate: 4, bounce: 2, m: ['weapons', 'revolver', 1.1], grip: [.28, .3], sup: [.26, .25], muz: [1, .8], hand: 1, kick: .95, snd: ['e_rev1', 'e_rev2', 'e_rev3'], ro: 'bulletout', ri: 'bulletin', draw: 'gun_draw' },
+  civar: { ds: 'Винтовка для гражданских нужд. Защита дома, спортивная стрельба, отстрел диких дронов и киберкабанов.', nm: 'XTREME CivAR Mk1', proj: 'civilian', slot:'primary', mag:30, reload:98/40.2, mode:'auto', pellets:1, spread:.032, rate:10.5, m:'civar', flip:true, grip:[.293,.36], sup:[.65,.53], muz:[1,.695], kick:.66, climb:.0075, snd:'rifleshot', ro:'rifleout', ri:'riflein', draw:'dw_carbine' },
+  carbine: { ds: 'Карабин железнодорожной охраны. Его выдавали бригадам сопровождения на грузовых линиях между портом и столицей.', nm: 'Карабин', proj: 'rifle', slot: 'primary', mag: 10, reload: 1.2, mode: 'semi', pellets: 1, spread: 0.012, rate: 4, m: 'carbine', grip: [.47, .22], sup: [.68, .5], muz: [1, .7], kick: .9, climb: .012, snd: 'carbine_new', ro: 'rifleout', ri: 'riflein', draw: 'dw_carbine' },
+  xbow: { ds: 'Магазинный арбалет горных охотников. После Великого Сна его выпуском занялась артель Свободных в Окутаме.', nm: 'Арбалет-репитёр', proj: 'bolt', slot: 'primary', mag: 8, reload: 1.5, mode: 'semi', pellets: 1, spread: 0.01, rate: 2.5, pierce: 3, m: 'xbow', flip: true, grip: [.35, .3], sup: [.6, .45], muz: [1, .6], kick: .55, snd: 'rifleshot', ro: 'rifleout', ri: 'riflein', draw: 'dw_carbine' },
+  railgun: { ds: 'Оружие нового поколения. Создано, чтобы сбивать тяжёлые винтокрылы и выводить из строя боевых мехов.', nm: 'Рельсотрон', proj: 'rail', slot: 'primary', mag: 3, reload: 1.8, mode: 'semi', pellets: 1, spread: 0, rate: 1.2, m: 'railgun', grip: [.25, .15], sup: [.55, .45], muz: [1, .6], kick: 2.1, shove: 1.1, climb: .03, snd: ['rg_f1', 'rg_f2'], ro: 'rg_ro', ri: 'rg_ri', draw: 'dw_railgun' },
+  sniper: { ds: 'Винтовка береговой охраны Токийского залива. Её заказали для борьбы с беспилотными катерами, прорывавшимися в порт.', nm: 'Снайперка', proj: 'rail', slot: 'primary', mag: 3, reload: 1.6, mode: 'semi', pellets: 1, spread: 0, rate: 1.0, ads: true, m: ['weapons', 'sniper', .85], grip: [.32, .3], sup: [.55, .5], muz: [1, .65], kick: 2.3, shove: 1.2, climb: .045, snd: 'rifleshot', ro: 'rifleout', ri: 'riflein', draw: 'dw_railgun' },
+  flamer: { ds: 'Огнемёт портовой санитарной службы. Им выжигали колонии чужеродных организмов в трюмах грузовых судов.', nm: 'Огнемёт', proj: 'fire', slot: 'primary', mag: 0, reload: 0, mode: 'auto', pellets: 1, spread: 0.12, rate: 12, m: 'flamer', grip: [.3, .35], sup: [.6, .45], muz: [1, .6], kick: .04, snd: 'flame_f', draw: 'dw_rocket' },
+  rocket: { ds: 'Компактная модификация боевого ракетомёта. Береговая охрана заказала её для экипажей малых патрульных катеров.', nm: 'Ракетница', proj: 'rocket', slot: 'primary', mag: 1, reload: 1.5, mode: 'semi', pellets: 1, spread: 0.01, rate: 2, m: 'rocket', grip: [.59, .22], sup: [.72, .47], muz: [1, .72], shoulder: true, kick: 1.8, shove: 2, climb: .02, snd: 'rocketshot', ro: 'rocketout', ri: 'rocketin', draw: 'dw_rocket' },
+  chicken: { ds: 'Экспериментальная система срочной доставки живой птицы. Испытания прекратили после первой же жалобы из соседней префектуры.', nm: 'Куриная «Кудах-3000»', proj: 'chicken', slot: 'primary', mag: 4, reload: 1.8, mode: 'semi', pellets: 1, spread: 0.05, rate: 3, m: 'chicken', grip: [.15, .2], sup: [.5, .45], muz: [1, .6], kick: .9, shove: .4, snd: ['chick0', 'chick1', 'chick2'], ro: 'rocketout', ri: 'rocketin', draw: 'dw_rocket' },
 };
-export const GUN_RARITY = { smg: 'common', shotgun: 'common', dbl: 'uncommon', carbine: 'uncommon', ricochet: 'uncommon', eshotgun: 'rare', chicken: 'rare', xbow: 'rare', flamer: 'rare', railgun: 'epic', lmg: 'epic', rocket: 'legend', sniper: 'legend' };
+export const GUN_RARITY = { smg: 'common', shotgun: 'common', dbl: 'uncommon', carbine: 'uncommon', civar: 'rare', ricochet: 'uncommon', vanquish: 'rare', eshotgun: 'rare', chicken: 'rare', xbow: 'rare', flamer: 'rare', railgun: 'epic', lmg: 'epic', rocket: 'legend', sniper: 'legend' };
 for (const id in GUNS) GUNS[id].rr = GUN_RARITY[id] || null;
-export const GUN_PRICE = { pistol: 150, smg: 320, shotgun: 340, dbl: 300, ricochet: 380, lmg: 520, carbine: 300, xbow: 420, railgun: 600, sniper: 680, flamer: 440, rocket: 700, chicken: 560, eshotgun: 400 };
+export const GUN_PRICE = { pistol: 150, smg: 320, shotgun: 340, dbl: 300, ricochet: 380, vanquish: 460, lmg: 520, carbine: 300, civar: 440, xbow: 420, railgun: 600, sniper: 680, flamer: 440, rocket: 700, chicken: 560, eshotgun: 400 };
 export const gunPrice = (id, z) => Math.round((GUN_PRICE[id] || 600) * 1.5 * (1 + 0.15 * (z - 1)) / 10) * 10;
 export const dropGunIds = () => Object.keys(GUNS).filter((k) => !GUNS[k].start);
 
 export const AFFIXES = {
   sharp: { nm: 'Заточенный', ds: '+50% урона снаряда' }, fast: { nm: 'Ускоренный', ds: 'скорострельность ×2' },
   wide: { nm: 'Расширенный', ds: '+50% магазина' }, feed: { nm: 'Прямое питание', ds: 'не требует перезарядки — тянет прямо из запаса' },
-  akimbo: { nm: 'Акимбо', ds: 'второй ствол: залп ×2, магазин ×2' }, vamp: { nm: 'Кровопийца', ds: 'убитые роняют лечащие сгустки вдвое щедрее' },
+  akimbo: { nm: 'Акимбо', ds: 'второй ствол: бьют по очереди, темп ×2, магазин ×2' }, vamp: { nm: 'Кровопийца', ds: 'убитые роняют лечащие сгустки вдвое щедрее' },
   light: { nm: 'Облегчённый', ds: 'патроны тратятся вдвое медленнее' }, choke: { nm: 'Кучность', ds: 'только дробовики: дробь собирается к центру' },
   ap: { nm: 'Бронебойный', ds: 'пробивает на 2 цели больше' }, preda: { nm: 'Хищный', ds: '+12% шанса крита' },
 };
@@ -115,28 +124,114 @@ export function effReload(p, g) { return GUNS[g.id].reload * (GUNS[g.id].slot ==
 
 // ---------------------------------------------------------------- модель
 const box = new THREE.Box3();
-export function gunModel(id) {
+// ось трубы: средняя точка вершин у дула (z дальше zMin) в системе держателя
+function tubeAxis(obj, zMin) {
+  const v = new THREE.Vector3(); let sx = 0, sy = 0, n = 0;
+  obj.traverse((o) => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.z > zMin) { sx += v.x; sy += v.y; n++; } } });
+  return n ? { x: sx / n, y: sy / n } : null;
+}
+// Сменный элемент рельсотрона. Общая геометрия и пиксельная обёртка для всех экземпляров.
+let cellMesh;
+function railCell() {
+  if (!cellMesh) {
+    const canvas=document.createElement('canvas');
+    canvas.width=32; canvas.height=32;
+    const c=canvas.getContext('2d');
+    c.fillStyle='#252932'; c.fillRect(0,0,32,32);
+    for(let i=0;i<32;i+=8){
+      c.fillStyle='#515964'; c.fillRect(i,5,7,22);
+      c.fillStyle='#323943'; c.fillRect(i+1,7,5,17);
+      c.fillStyle='#84efff'; c.fillRect(i+2,9,3,11);
+      c.fillStyle='#defaff'; c.fillRect(i+2,9,1,11);
+    }
+    c.fillStyle='#98a3ae'; c.fillRect(0,3,32,1); c.fillRect(0,27,32,2);
+    c.fillStyle='#e3ad52'; c.fillRect(0,23,32,2);
+    const map=new THREE.CanvasTexture(canvas);
+    map.magFilter=map.minFilter=THREE.NearestFilter; map.generateMipmaps=false;
+    map.colorSpace=THREE.SRGBColorSpace;
+    const cap=new THREE.MeshLambertMaterial({color:0x343b45});
+    cellMesh=new THREE.Mesh(new THREE.CylinderGeometry(.036,.036,.112,10),
+      [new THREE.MeshBasicMaterial({map}),cap,cap]);
+    cellMesh.name='rail_cell';
+    cellMesh.position.set(0,.002,.138);
+  }
+  return cellMesh.clone();
+}
+
+export function gunModel(id, o = {}) {   // o.noRoll — без поворота вокруг ствола (иконки, лежащие и подбираемые стволы)
   const d = GUNS[id];
-  let src, scale = 1, flipSrc = !!d.flip, srcFwdPlusZ = false;
+  let src, scale = (id === 'pistol' || id === 'epistol') ? 1.1 : 1, flipSrc = !!d.flip, srcFwdPlusZ = false;
   if (Array.isArray(d.m)) {
     const [lib, name, s, plusZ] = d.m; src = ASSETS.weapons[name]; scale = s || 1; srcFwdPlusZ = !!plusZ;
   } else src = ASSETS.guns?.[d.m];
   const holder = new THREE.Group();
   if (!src) { const m = new THREE.Mesh(new THREE.BoxGeometry(.06, .12, .5), new THREE.MeshLambertMaterial({ color: 0x333333 })); holder.add(m); return { obj: holder, info: { grip: new THREE.Vector3(0, -.05, -.1), sup: new THREE.Vector3(0, 0, .1), muz: new THREE.Vector3(0, 0, .25), len: .5 } }; }
   const m = src.clone(true);
+  if (id === 'xbow') m.rotation.z += Math.PI / 2;
+  const cyl = craneCylinder(m);
   // источники: дуло в -Z glTF (Blender +Y); у xbow наоборот. Приводим к «дуло в +Z».
   const inner = new THREE.Group(); inner.add(m);
   if (!(flipSrc || srcFwdPlusZ)) inner.rotation.y = Math.PI;
   inner.scale.setScalar(scale);
   holder.add(inner);
   holder.updateMatrixWorld(true);
-  box.setFromObject(inner);
+  // Боковая деталь pipegun не смещает центр корпуса.
+  box.setFromObject(m.getObjectByName('pipe_body') || inner);
   const mn = box.min, mx = box.max, sz = box.getSize(new THREE.Vector3());
-  const P = (u, v) => new THREE.Vector3((mn.x + mx.x) / 2, mn.y + sz.y * v, mn.z + sz.z * u);
+  let P = (u, v) => new THREE.Vector3((mn.x + mx.x) / 2, mn.y + sz.y * v, mn.z + sz.z * u);
+  // трубчатый ствол (tube): ось трубы — по вершинам у дула; точки хвата на оси со сдвигом по высоте, а не по габариту
+  // точки на оси; сдвиг руки от оси (вниз под трубу) — после поворота, в системе, где верх уже верх
+  if (d.tube) { const T = tubeAxis(inner, mn.z + sz.z * 0.85); if (T) P = (u) => new THREE.Vector3(T.x, T.y, mn.z + sz.z * u); }
   // muz[0]=0 у M4: значит дуло у противоположного края — у нас уже развёрнуто, берём u=1
   const info = { grip: P(d.grip[0], d.grip[1]), sup: P(d.sup[0], d.sup[1]), muz: P(1, d.muz[1]), len: sz.z, size: sz, bot: -sz.y * d.grip[1], top: sz.y * (1 - d.grip[1]), rear: -sz.z * d.grip[0] };   // bot/top/rear — края корпуса от рукояти (для перезарядки)
+  if (id==='epistol') info.grip.x=info.sup.x=info.muz.x=0;
+  if (id==='pistol'||id==='epistol') sidearm(holder,id);
   // pivot = рукоять
   inner.position.sub(info.grip);
   info.sup.sub(info.grip); info.muz.sub(info.grip); info.grip.set(0, 0, 0);
+  // поворот вокруг ствола (roll): Габарит и края корпуса — уже после поворота
+  if (d.roll && !o.noRoll) {
+    const rg = new THREE.Group(); holder.remove(inner); rg.add(inner); rg.rotation.z = d.roll; holder.add(rg);
+    const Z = new THREE.Vector3(0, 0, 1); info.sup.applyAxisAngle(Z, d.roll); info.muz.applyAxisAngle(Z, d.roll);
+    holder.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(holder); info.size = b2.getSize(new THREE.Vector3()); info.top = b2.max.y; info.bot = b2.min.y;
+  }
+  if (d.tube) {
+    // рука под трубой: правая — у спусковой скобы на grip[1] ниже оси, левая — на кожухе на sup[1] ниже оси
+    const body = holder.children[0], gdy = d.grip[1] || 0; body.position.y -= gdy; info.sup.y += (d.sup[1] || 0) - gdy; info.muz.y -= gdy;
+    holder.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(holder); info.size = b2.getSize(new THREE.Vector3()); info.top = b2.max.y; info.bot = b2.min.y; info.rear = b2.min.z;
+  }
+  if (id==='railgun') holder.add(railCell());
+  if (cyl) holder.userData.cyl = cyl;
   return { obj: holder, info };
+}
+
+// ---------------------------------------------------------------- барабан револьвера
+// Барабан — отдельный узел «*_cyl» модели (tools/convert_author_guns.py): начало координат на его оси, ось — локальная Z (вдоль ствола).
+// Кладём его в «кран»: ось крана тоже вдоль ствола, под барабаном и у левого бока (в glTF-модели левый бок — −X, дуло −Z),
+// поворот крана на swing выкидывает барабан влево-вниз из паза рамки, как у настоящего револьвера
+function craneCylinder(m) {
+  let c = null; m.traverse((o) => { if (!c && /_cyl$/.test(o.name)) c = o; });
+  if (!c || !c.parent) return null;
+  const bb = new THREE.Box3().setFromObject(c), sz = bb.getSize(new THREE.Vector3()), r = Math.max(sz.x, sz.y) / 2;
+  const crane = new THREE.Group(); crane.name = 'crane';
+  crane.position.copy(c.position).add(new THREE.Vector3(-r * 0.6, -r, 0));
+  c.parent.add(crane); crane.add(c); c.position.sub(crane.position);
+  // rear — точка у казённого торца барабана (к рукояти, +Z модели): сюда тянется рука и отсюда сыплются гильзы
+  return { crane, cyl: c, r, rear: sz.z * 0.4, swing: 0.95, open: 0, spin: null };   // swing ≈ 55°: на 100° барабан улетал слишком далеко
+}
+// поза барабана каждый кадр. Выстрел (player.fire: C.n += 1, C.dur = C.left = пауза этого ствола) — сразу после него барабан
+// заметно и плавно доворачивается на следующую камору ровно за паузу; у Vanquish 0,5 с, с аффиксами скорострельности
+// поворот ужимается вместе с ней. Счёт у каждой модели свой: в акимбо крутится только выстреливший ствол. На перезарядке u — её доля по стилю 'cyl' (reloadanim.js:
+// откинуть к 0,16, гильзы 0,18, ускоритель 0,7, защёлкнуть к 0,81); u < 0 — не перезаряжаем
+export function cylinderPose(obj, u, dt) {
+  const C = obj && obj.userData.cyl; if (!C) return;
+  const sm = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  if (u >= 0) C.open = sm((u - 0.07) / 0.09) * (1 - sm((u - 0.75) / 0.06));
+  else C.open += (0 - C.open) * Math.min(1, dt * 14);
+  C.crane.rotation.z = C.open * C.swing;
+  if (C.left > 0) C.left = Math.max(0, C.left - dt);
+  const n = C.n || 0, t = n > 0 && C.dur > 0 ? 1 - C.left / C.dur : 1;
+  const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;   // разгон и торможение, без рывка
+  C.spin = (n > 0 ? n - 1 + e : 0) * Math.PI / 3;
+  C.cyl.rotation.z = -C.spin;
 }

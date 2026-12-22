@@ -34,7 +34,7 @@ function piece(Pw, uvs, mat, name) {
   return m;
 }
 // скин → детали по костям: вершины в текущей позе (скиннинг на процессоре), треугольник — к кости своей первой вершины
-function bakeSkinned(mesh, out) {
+function bakeSkinned(mesh, out, guardian = false) {
   const geo = mesh.geometry, pos = geo.attributes.position, uv = geo.attributes.uv, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
   if (!pos || !si || !sw || !mesh.skeleton) return;
   mesh.skeleton.update();
@@ -42,7 +42,8 @@ function bakeSkinned(mesh, out) {
   for (let i = 0; i < n; i++) {
     mesh.getVertexPosition(i, V).applyMatrix4(mesh.matrixWorld); W3[i * 3] = V.x; W3[i * 3 + 1] = V.y; W3[i * 3 + 2] = V.z;
     let bi = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; bi = si.getComponent(i, k); } }
-    part[i] = partBone(bones[bi]) || bones[bi];
+    // Клинок Гвардейца привязан к hand. Отделяем его от предплечья.
+    part[i] = guardian && bones[bi].name==='hand' ? bones[bi] : partBone(bones[bi]) || bones[bi];
   }
   const idx = geo.index ? geo.index.array : null, tri = (idx ? idx.length : n) / 3, groups = new Map();
   for (let t = 0; t < tri; t++) {
@@ -68,16 +69,26 @@ function bakeRigid(mesh, out) {
 export function clearGibs() { for (const r of live) if (!r.removed) r.life = Math.min(r.life, 0.4); live = []; }
 // разобрать врага на детали; true — разобран (модель спрятана), false — нечем (тогда обычная смерть)
 export function gibEnemy(e, o = {}) {
-  const root = e.rig ? e.rig.root : e.model; if (!root || !W.phys || !W.room) return false;
+  const guardian=e.guardian?.rig?.mesh;
+  const root = guardian || (e.rig ? e.rig.root : e.model); if (!root || !W.phys || !W.room) return false;
   if (liveRoom !== W.room) { live = []; liveRoom = W.room; }
+  if(guardian){
+    e.group.updateMatrixWorld(true);
+    guardian.material.emissive.setHex(0);
+  }
   root.updateMatrixWorld(true); if (e.gun) e.gun.updateMatrixWorld(true);
   const parts = [];
-  root.traverse((m) => { if (!m.isMesh || !m.visible || m.material?.transparent && m.material.opacity < 0.5) return; if (m.isSkinnedMesh) bakeSkinned(m, parts); else bakeRigid(m, parts); });
+  root.traverse((m) => { if (!m.isMesh || !m.visible || m.material?.transparent && m.material.opacity < 0.5) return; if (m.isSkinnedMesh) bakeSkinned(m, parts, !!guardian); else bakeRigid(m, parts); });
   if (e.gun && e.gun.visible) e.gun.traverse((m) => { if (m.isMesh) bakeRigid(m, parts); });
   if (!parts.length) return false;
+  if(guardian){
+    e.guardian.trail.clear();
+    e.guardian.action=null;
+    e.group.visible=false;
+  }
   root.visible = false; if (e.gun) e.gun.visible = false; if (e.shadow) e.shadow.visible = false;
   const c = e.chestPos ? e.chestPos() : e.pos.clone().setY(1);
-  const blast = o.kind === 'blast' || !!o.blast, hard = blast ? 1 : clamp((o.push || 0) / 5, 0.1, 1);
+  const blast = !!guardian || o.kind === 'blast' || !!o.blast, hard = blast ? 1 : clamp((o.push || 0) / 5, 0.1, 1);
   const dir = o.dir ? V2.copy(o.dir).setY(0).normalize().clone() : null;
   for (const m of parts) {
     W.room.group.add(m);
@@ -85,12 +96,14 @@ export function gibEnemy(e, o = {}) {
     const half = { type: 'box', hx: Math.max(0.035, sz.x / 2), hy: Math.max(0.035, sz.y / 2), hz: Math.max(0.035, sz.z / 2) };
     if (m.userData.shared) { const ctr = bb.getCenter(new THREE.Vector3()).multiply(m.scale).applyQuaternion(m.quaternion); m.position.add(ctr); m.geometry = m.geometry.clone(); m.geometry.translate(-bb.getCenter(V).x, -bb.getCenter(V).y, -bb.getCenter(V).z); m.userData.shared = false; }
     const rec = W.phys.dynamic(m, half, { groups: GROUPS.debris, life: rand(12, 18), density: 260, rest: 0.22, friction: 0.8, ldamp: 0.12, adamp: 0.35, ccd: blast });
+    if(guardian) rec.onExpire=()=>m.geometry.dispose();
     rec.baseScale = 1; m.userData.s = [m.scale.x, m.scale.y, m.scale.z];
     // скорость: от центра наружу + по выстрелу + вверх
     const outV = m.position.clone().sub(c); outV.y = Math.max(outV.y, 0) + 0.25; outV.normalize();
     const v = outV.multiplyScalar(blast ? rand(4.5, 8.5) : rand(0.8, 1.8) + hard * 3.5);
     if (dir) v.addScaledVector(dir, (blast ? 2.5 : 1 + hard * 3.5) * rand(0.6, 1.2));
     v.y += blast ? rand(3, 6.5) : rand(0.6, 2) + hard * 1.5;
+    if(guardian && o.kind==='train' && dir)v.addScaledVector(dir,6);
     if (o.head && /head/i.test(m.name)) { v.y += rand(4, 6); if (dir) v.addScaledVector(dir, 2); }
     rec.body.setLinvel({ x: v.x, y: v.y, z: v.z }, true);
     const sp = blast ? 14 : 4 + hard * 8; rec.body.setAngvel({ x: rand(-sp, sp), y: rand(-sp, sp), z: rand(-sp, sp) }, true);
@@ -99,6 +112,6 @@ export function gibEnemy(e, o = {}) {
   // лишние детали — старые тают
   live = live.filter((r) => !r.removed);
   for (let i = 0; i < live.length - MAX; i++) live[i].life = Math.min(live[i].life, 0.8);
-  if (W.fx) { W.fx.sparks(c, blast ? 40 : 24, dir, 0xffd080); W.fx.blood(c, dir, blast ? 22 : 12); W.fx.smoke(c, blast ? 6 : 3); }
+  if (W.fx) { W.fx.sparks(c, blast ? 40 : 24, dir, 0xffd080); if(!guardian) W.fx.blood(c, dir, blast ? 22 : 12); W.fx.smoke(c, blast ? 6 : 3); }
   return true;
 }

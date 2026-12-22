@@ -24,7 +24,8 @@
   "mutator",
   "duel",
   "columns",
-  "colonnade"
+  "colonnade",
+  "vending"
  ],
  "weight": 1,
  "on": true,
@@ -915,10 +916,13 @@
   {
    "k": "prop",
    "id": "vending",
-   "x": 11,
-   "z": -2.6,
+   "x": 6,
+   "z": -3,
    "r": 270,
-   "seed": 895624972
+   "seed": 895624972,
+   "only": [
+    "vending"
+   ]
   },
   {
    "k": "prop",
@@ -1183,6 +1187,25 @@
    "seed": 926064135,
    "y": 1.04,
    "s": 1.45
+  },
+  {
+   "k": "prop",
+   "id": "vending",
+   "x": 6,
+   "z": -2,
+   "r": 270,
+   "seed": 250004226,
+   "only": [
+    "vending"
+   ]
+  },
+  {
+   "k": "prop",
+   "id": "vending",
+   "x": 11,
+   "z": -2.5,
+   "r": 270,
+   "seed": 493336802
   }
  ],
  "replaces": "vestibule",
@@ -1206,5 +1229,7 @@
    "w": 3.4,
    "closed": "laser"
   }
- ]
+ ],
+ "maxPer": 1,
+ "doorsMin": 4
 }

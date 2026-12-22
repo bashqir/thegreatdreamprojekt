@@ -1,7 +1,7 @@
 // Face sheets contain six visemes across and two eye states for each emotion down.
 export const emotions = Object.freeze(['neutral', 'joy', 'angry', 'sad']);
 export const mouths = Object.freeze(['rest', 'A', 'EI', 'O', 'U', 'MBP']);
-const characters = ['Kanna', 'Patch', 'Rivet', 'Wick', 'Mora', 'Doc', 'Sanko'];
+const characters = ['Kanna', 'Patch', 'Rivet', 'Wick', 'Mora', 'Doc', 'Sanko', 'Medic'];
 const blinkFrame = 1 / 12;
 
 export function attachDialogueFace(root, { autoBlink = true, random = Math.random } = {}) {

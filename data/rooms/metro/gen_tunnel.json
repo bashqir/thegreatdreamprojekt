@@ -2152,28 +2152,6 @@
    "seed": 974231600
   },
   {
-   "k": "patch",
-   "x": 0,
-   "z": 6.9,
-   "w": 22,
-   "d": 3.4,
-   "tex": "ballast",
-   "y": 0.01,
-   "tile": 1.5,
-   "seed": 797466185
-  },
-  {
-   "k": "patch",
-   "x": 0,
-   "z": -6.9,
-   "w": 22,
-   "d": 3.4,
-   "tex": "ballast",
-   "y": 0.01,
-   "tile": 1.5,
-   "seed": 823800343
-  },
-  {
    "k": "enemy",
    "x": -6.608,
    "z": 1.803,
@@ -2189,8 +2167,9 @@
    "id": "rail",
    "o": {
     "len": 45,
-    "portal": false,
-    "contact": "1"
+    "portal": true,
+    "contact": "1",
+    "trains": "pass"
    },
    "x": 1.4,
    "z": -6.9,
@@ -2298,9 +2277,9 @@
    "id": "rail",
    "o": {
     "len": 32,
-    "portal": false,
+    "portal": true,
     "contact": -1,
-    "trains": "",
+    "trains": "pass",
     "edge": 0
    },
    "x": 0.6,

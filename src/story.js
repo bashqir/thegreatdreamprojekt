@@ -12,6 +12,7 @@ import { hubState, modLv, hasRes, addRes } from './hideout.js';
 import { spawnResident } from './shop.js';
 import { newUid, autoPlace } from './loot.js';
 import { GROUPS } from './physics.js';
+import { kitPanel } from './pixui.js';
 import { STORY, act, cond, questTick, questLinesOf, dlgOf, resolve, textOf, optsOf, speaker, fill } from './storydata.js';
 import { music } from './music.js';
 import { clearProjectiles } from './combat.js';
@@ -95,15 +96,21 @@ css.textContent = `#cineFade{position:fixed;inset:0;background:#000;opacity:0;po
 #cineCard{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;z-index:61;pointer-events:none;opacity:0;transition:opacity .8s;text-align:center}
 #cineCard .cineName{font-size:var(--t3)}
 #cineCard small{display:block;font-size:var(--t1);color:var(--dim);margin-top:var(--p4)}
-#cineDlg{position:fixed;left:3vw;bottom:calc(11vh + 2vh);z-index:62;display:none;pointer-events:none;max-width:min(calc(var(--s) * 420px),60vw)}
+/* окно реплики (автор: «закрывает экран»): нижняя полоса кадра во всю ширину, поверх чёрной полосы кино; ответы в один ряд */
+#cineDlg{position:fixed;left:50%;transform:translateX(-50%);bottom:1.5vh;z-index:62;display:none;pointer-events:none;box-sizing:border-box;width:min(calc(var(--s) * 360px),72vw)}
+#cineDlg.kpanel{padding:calc(var(--s) * (var(--kb) + var(--kph) + 5) * 1px) calc(var(--s) * (var(--kb) + 9) * 1px) calc(var(--s) * (var(--kb) + 6) * 1px) !important}
+#cineDlg .cineWho{font-weight:normal;margin-right:var(--p4)}
+#cineDlg .ktitle .cineName{font-size:var(--t0);text-shadow:none}
+#cineDlg .ktitle .cineRole{font-size:var(--tm)}
+#cineDlg .cineOpts{border:none!important;border-image:none!important;padding:0!important;margin-top:var(--p3)!important}
 .cineName{font-family:'SGPix','Tiny5',monospace;font-size:var(--t2);line-height:1;text-shadow:var(--p2) var(--p2) 0 var(--ink2)}
 .cineRole{color:var(--dim);font-size:var(--t0)}
 #cineDlg .shopplate{margin-bottom:var(--p2)}
-#cineDlg .cineLine{min-height:3.2em;padding:var(--p2) var(--p6);font-size:var(--t1);line-height:1.15;color:#ece4d8}
-.cineNext{display:inline-block;width:calc(var(--s) * 6px);height:calc(var(--s) * 9px);margin-left:var(--p2);vertical-align:middle;background:var(--f-arrow) center/contain no-repeat;image-rendering:pixelated;transform:rotate(90deg);animation:cineBlink 1s steps(2) infinite}
+#cineDlg .cineLine{min-height:2.4em;padding:0 var(--p8) 0 0;font-size:var(--t0);line-height:1.2;color:#ece4d8}
+.cineNext{position:absolute;right:calc(var(--s) * (var(--kb) + 5) * 1px);bottom:calc(var(--s) * (var(--kb) + 3) * 1px);display:inline-block;width:calc(var(--s) * 6px);height:calc(var(--s) * 9px);background:var(--f-arrow) center/contain no-repeat;image-rendering:pixelated;transform:rotate(90deg);animation:cineBlink 1s steps(2) infinite}
 @keyframes cineBlink{50%{opacity:0}}
 #cineDlg .cineOpts{margin-top:var(--p2);padding:var(--p1) var(--p4);pointer-events:auto}
-#cineDlg .cineOpt{font-size:var(--t1);line-height:1.15;padding:var(--p1) var(--p2);cursor:pointer;color:#ece4d8}
+#cineDlg .cineOpt{font-size:var(--t0);line-height:1.15;padding:var(--p1) var(--p2);cursor:pointer;color:#ece4d8}
 #cineDlg .cineOpt b{color:var(--dim);margin-right:var(--p2);font-weight:normal}
 #cineDlg .cineOpt.on{color:var(--gold)}
 #cineCap{position:fixed;left:50%;top:calc(11vh + 2vh);transform:translateX(-50%);z-index:62;display:none;pointer-events:none;max-width:min(calc(var(--s) * 460px),80vw);padding:var(--p2) var(--p6);font-size:var(--t1);line-height:1.15;color:#ece4d8}
@@ -125,10 +132,22 @@ function say(who, text, o = {}) {
     const npc = o.npc || null; if (npc && npc.face && o.emo) try { npc.face.setEmotion(o.emo); } catch (e) { }
     dlgEl.style.display = 'block'; let n = 0, done = false;
     const col = o.col || COL[who] || '#ffd060', role = o.role ?? ROLE[who];
-    const draw = () => { dlgEl.innerHTML = `<div class="shopplate"><span class="cineName" style="color:${col}">${who}</span>${role ? `<small class="cineRole">${role}</small>` : ''}</div><div class="cineLine pf">${text.slice(0, n)}${done ? '<span class="cineNext"></span>' : ''}</div>`; };
+    // окно реплики по рефу автора: панель с вкладкой-именем (pixui.js kitPanel), текст внутри, стрелка «дальше» в углу.
+    // Каркас строится раз на реплику, по буквам меняется только текст
+    dlgEl.classList.add('kpanel');
+    // окно реплики — нижняя полоса кадра во всю ширину (автор: окно не должно закрывать экран): имя цветом в начале строки,
+    // без подписи роли, текст в одну-две строки. Портрета нет: лицо говорящего и так крупно показывает камера диалога
+    // окно по центру внизу, на чёрной полосе кадра; имя — во вкладке, как у панелей инвентаря
+    dlgEl.dataset.plate = 'none';   // имя прямо во вкладке, без плашки с рамкой (автор)
+    dlgEl.innerHTML = `<div class="ktitle"><span class="cineName" style="color:${col}">${who}</span></div><div class="cineLine"><span class="cineTxt"></span></div>`;
+    const line = dlgEl.querySelector('.cineTxt'); kitPanel(dlgEl);
+    const draw = () => { line.innerHTML = `${text.slice(0, n)}${done ? '<span class="cineNext"></span>' : ''}`; };
     if (npc) npc.talk = Math.max(1.2, text.length * 0.045);
     const fin = () => { if (o.noWait) { cine.next = null; res(); } };   // ответы появляются сразу, без лишнего нажатия
-    const tick = globalThis.setInterval(() => { n += 2; if (n >= text.length) { n = text.length; done = true; globalThis.clearInterval(tick); fin(); } draw(); if (n % 6 === 0 && audio.ready) audio.play('btn0', { vol: 0.08, rev: 0, rate: o.hero ? 1.2 : 1.5 }); }, 28);
+    const speak = audio.dialogue(o.key, text, o.pitch, 14);
+    let clock = 0;
+    if (npc && speak) npc.talk = speak.seconds;
+    const tick = globalThis.setInterval(() => { clock += 2; n = speak ? speak.visible(clock) : clock; if (n >= text.length) { n = text.length; done = true; globalThis.clearInterval(tick); fin(); } draw(); if (speak) speak(clock); else if (n % 6 === 0 && audio.ready) audio.play('btn0', { vol: 0.08, rev: 0, rate: o.hero ? 1.2 : 1.5 }); }, 28);
     draw();
     cine.next = () => { if (!done) { n = text.length; done = true; globalThis.clearInterval(tick); draw(); if (npc) npc.talk = 0.4; fin(); return; } globalThis.clearInterval(tick); cine.next = null; dlgEl.style.display = 'none'; if (npc) npc.talk = 0; res(); };
     cine.skipNow = () => { globalThis.clearInterval(tick); dlgEl.style.display = 'none'; res(); };
@@ -136,9 +155,17 @@ function say(who, text, o = {}) {
 }
 // подпись поверх игры (не останавливает бой): голос ДРЁМЫ по рации
 export function caption(who, text, sec = 5) {
-  const c = STORY.chars[who] || {}; capEl.innerHTML = `<span class="cineName" style="color:${c.col || '#fff'};font-size:var(--t1)">${c.nm || who}</span> ${text}`; capEl.style.display = 'block';
+  const c = STORY.chars[who] || {}; audio.greet(who, text, c.voice); capEl.innerHTML = `<span class="cineName" style="color:${c.col || '#fff'};font-size:var(--t1)">${c.nm || who}</span> ${text}`; capEl.style.display = 'block';
+  caption.until = performance.now() + sec * 1000;
   globalThis.clearTimeout(caption.t); caption.t = globalThis.setTimeout(() => { capEl.style.display = 'none'; }, sec * 1000);
 }
+// реплика спутницы в рейде (companions.js say): строкой титров, как у врагов и динамиков (автор: отдельное окошко лишнее),
+// имя её цветом. Пока висит подпись рации ДРЁМЫ — молчит; false — промолчала
+W.hooks.allyBark = (who, text, sec) => {
+  if (cine || performance.now() < (caption.until || 0)) return false;
+  const c = STORY.chars[who] || {};
+  hud.subtitle(`<span style="color:${c.col || '#ffd060'}">${c.nm || who}</span>`, text, sec * 1000); return true;
+};
 addEventListener('keydown', (e) => {
   if (!cine) return;
   if (cine.pick) {
@@ -160,10 +187,19 @@ function choose(labels) {
     const box = document.createElement('div'); box.className = 'cineOpts pf'; dlgEl.appendChild(box); dlgEl.style.display = 'block';
     const nx = dlgEl.querySelector('.cineNext'); if (nx) nx.remove();
     const P = cine.pick = { n: labels.length, i: 0, done: null, move: null };
-    const draw = () => { box.innerHTML = labels.map((t, k) => `<div class="cineOpt${k === P.i ? ' on' : ''}" data-k="${k}"><b>${k + 1}.</b>${t}</div>`).join('');
-      for (const el of box.querySelectorAll('.cineOpt')) { el.onmouseenter = () => { P.i = +el.dataset.k; draw(); }; el.onclick = (ev) => { ev.stopPropagation(); P.done(+el.dataset.k); }; } };
-    P.move = (d) => { P.i = (P.i + d + P.n) % P.n; draw(); if (audio.ready) audio.play('btn0', { vol: 0.2, rev: 0 }); };
-    P.done = (k) => { cine.pick = null; box.remove(); if (audio.ready) audio.play('btn1', { vol: 0.4, rev: 0.05 }); res(k); };
+    // варианты — компактные плашки по размеру текста в ряд, номер на клавише; выбранная — жёлтая, с жёлтыми скобками
+    // плашки строятся один раз; наведение и стрелки только переключают подсветку (перерисовка под мышью съедала клик)
+    input.unlock();
+    box.innerHTML = labels.map((t, k) => `<div class="cineOpt" data-k="${k}"><kbd>${k + 1}</kbd><span>${t}</span></div>`).join('');
+    const els = [...box.querySelectorAll('.cineOpt')];
+    const draw = () => els.forEach((el, k) => el.classList.toggle('on', k === P.i));
+    for (const el of els) {
+      el.onmouseenter = () => { if (P.i !== +el.dataset.k) { P.i = +el.dataset.k; draw(); if (audio.ready) audio.cue('hover', 'btn0', { vol: 0.15, rev: 0 }); } };
+      el.onmousedown = (ev) => { ev.stopPropagation(); };
+      el.onclick = (ev) => { ev.stopPropagation(); P.done(+el.dataset.k); };
+    }
+    P.move = (d) => { P.i = (P.i + d + P.n) % P.n; draw(); if (audio.ready) audio.cue('tick', 'btn0', { vol: 0.2, rev: 0 }); };
+    P.done = (k) => { cine.pick = null; box.remove(); if (audio.ready) audio.cue('click', 'btn1', { vol: 0.4, rev: 0.05 }); res(k); };
     draw();
   });
 }
@@ -177,7 +213,7 @@ async function playDialogue(id, v, o = {}) {
     const m = loadRaid(), r = resolve(m, D, cur); if (!r) break;
     const n = r.n, sp = speaker(D, n.who), opts = optsOf(m, n);
     if (n.text != null && n.text !== '') {
-      await say(sp.nm, textOf(m, n), { npc: sp.hero ? W.player : v, emo: n.emo || 'neutral', col: sp.col, role: sp.role, hero: sp.hero, noWait: opts.length > 0, shot: o.establish && first ? false : undefined });
+      await say(sp.nm, textOf(m, n), { key: sp.key, pitch: sp.voice, npc: sp.hero ? W.player : v, emo: n.emo || 'neutral', col: sp.col, role: sp.role, hero: sp.hero, noWait: opts.length > 0, shot: o.establish && first ? false : undefined });
       if (o.establish && first) dxBegin();
       first = false;
     }
@@ -199,11 +235,15 @@ export async function runDialogue(id, v) {
     if (d0 < MIN || d0 > MAX) {
       const ux = d0 > 0.05 ? dx / d0 : Math.sin(v.rot || 0), uz = d0 > 0.05 ? dz / d0 : Math.cos(v.rot || 0);
       const at = standNear(v.pos, Math.atan2(ux, uz), AT, p.pos);
-      if (at) p.enterRoom(new THREE.Vector3(at.x, p.pos.y, at.z), p.yaw);   // нет свободного места — разговор с того места, где стоит
+      // нет свободного места — разговор с того места, где стоит. В рейде — шаг на месте (enterRoom ставит на пол и чистит гильзы комнаты)
+      if (at && W.run && !W.run.hub && p.ch) { W.phys.placeCharacter(p.ch, at.x, p.pos.y + 0.8, at.z); p.pos.set(at.x, p.pos.y, at.z); p.group.position.copy(p.pos); }
+      else if (at) p.enterRoom(new THREE.Vector3(at.x, p.pos.y, at.z), p.yaw);
     }
     const yaw = Math.atan2(v.pos.x - p.pos.x, v.pos.z - p.pos.z);
     p.yaw = p.camYaw = yaw; p.rig.root.rotation.y = yaw; p.rig.update(0);
-    const r = Math.atan2(p.pos.x - v.pos.x, p.pos.z - v.pos.z); v.rot = r; v.group.rotation.y = r; v.rig.update(0);
+    // собеседница поворачивается к Санко; у спутницы поворот свой (модель внутри группы с полоской здоровья)
+    const r = Math.atan2(p.pos.x - v.pos.x, p.pos.z - v.pos.z);
+    if (v.setYaw) v.setYaw(r); else { v.rot = r; v.group.rotation.y = r; v.rig.update(0); }
     dxBegin();
   }
   const post = await playDialogue(id, v);
@@ -670,7 +710,7 @@ async function cutStep(s, K, fast) {
         if (other && other !== W.player && cine.npc !== other) { cine.npc = other; dxBegin(); }
         else if (other && !cine.dx) dxBegin();
       }
-      await say(ch.nm || who, fill(loadRaid(), s.text || ''), { npc: v || (hero ? W.player : residentOf(who)), emo: s.emo || 'neutral', col: ch.col, role: ch.role, hero, shot: s.cam === 'dx' ? undefined : false });
+      await say(ch.nm || who, fill(loadRaid(), s.text || ''), { key: who, pitch: ch.voice, npc: v || (hero ? W.player : residentOf(who)), emo: s.emo || 'neutral', col: ch.col, role: ch.role, hero, shot: s.cam === 'dx' ? undefined : false });
       return;
     }
     case 'dialogue': {

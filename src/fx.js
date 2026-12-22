@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { sparkTex, blobTex } from './textures.js';
 import { mat, PS1 } from './ps1.js';
 import { rand } from './util.js';
+import { W } from './state.js';
 
 const MAXP = 5000;
 export class FX {
@@ -86,9 +87,9 @@ export class FX {
     this.emit(p.x, p.y, p.z, 24, { col: 0xffa040, col2: 0xff5010, speed: r * 1.4, life: 0.55, size: 0.45, grav: -2, drag: 4, grow: 0.4, up: 1.2 });
     this.ring(p, r);
   }
-  ring(p, r, col = 0xffb070, t = 0.35) {
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    m.rotation.x = -Math.PI / 2; m.position.set(p.x, p.y - 0.3 > 0.05 ? 0.06 : 0.06, p.z); this.scene.add(m);
+  ring(p, r, col = 0xffb070, t = 0.35, sector = null) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 24, 1, sector ? sector.yaw - Math.PI/2 - sector.half : 0, sector ? 2*sector.half : Math.PI*2), new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2; m.position.set(p.x, sector ? p.y + .06 : .06, p.z); this.scene.add(m);
     this.rings.push({ m, t: 0, max: t, r });
   }
   // --- трассер
@@ -105,9 +106,12 @@ export class FX {
   }
   flash(p, s = 0.6, t = 0.05, col = 0xffd080) {
     const sp = new THREE.Sprite(this.flashMat.clone()); sp.material.color.set(col);
-    sp.position.copy(p); sp.scale.setScalar(s); this.scene.add(sp); this.flashes.push({ s: sp, t: 0, max: t, s0: s });
+    sp.position.copy(p); sp.scale.setScalar(s); this.scene.add(sp); this.flashes.push({ s: sp, t: 0, max: t, s0: s, k0: W.noFlash ? 0.45 : 1 });
   }
+  // вспышка света. W.noFlash (режим без мерцания): выстрелы почти не светят — очередь иначе мигает комнатой с частотой
+  // стрельбы; взрыв светит слабее и разгорается-гаснет мягко, без удара светом
   light(p, col, intensity, dist, t) {
+    if (W.noFlash) { if (t < 0.15) intensity *= 0.15; else { intensity *= 0.35; t *= 2.5; } }
     let best = this.dyn[0]; for (const d of this.dyn) if (d.t <= 0 || d.t < best.t) best = d;
     best.l.position.copy(p); best.l.color.set(col); best.l.distance = dist; best.max = t; best.t = t; best.i0 = intensity; best.l.intensity = intensity;
   }
@@ -143,7 +147,7 @@ export class FX {
     }
     const tg = this.tracerLines.geometry; tg.setDrawRange(0, tn * 2); tg.attributes.position.needsUpdate = true; tg.attributes.color.needsUpdate = true;
     // вспышки
-    for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t += dt; const k = 1 - f.t / f.max; f.s.material.opacity = k; f.s.scale.setScalar(f.s0 * (0.8 + 0.4 * k)); if (f.t >= f.max) { this.scene.remove(f.s); f.s.material.dispose(); this.flashes.splice(i, 1); } }
+    for (let i = this.flashes.length - 1; i >= 0; i--) { const f = this.flashes[i]; f.t += dt; const k = 1 - f.t / f.max; f.s.material.opacity = k * (f.k0 ?? 1); f.s.scale.setScalar(f.s0 * (0.8 + 0.4 * k)); if (f.t >= f.max) { this.scene.remove(f.s); f.s.material.dispose(); this.flashes.splice(i, 1); } }
     for (let i = this.rings.length - 1; i >= 0; i--) { const r = this.rings[i]; r.t += dt; const k = r.t / r.max; r.m.scale.setScalar(0.2 + r.r * k); r.m.material.opacity = 1 - k; if (r.t >= r.max) { this.scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); this.rings.splice(i, 1); } }
     for (const d of this.dyn) { if (d.t > 0) { d.t -= dt; d.l.intensity = Math.max(0, d.i0 * (d.t / d.max)); } else d.l.intensity = 0; }
   }

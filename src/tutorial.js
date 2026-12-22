@@ -17,7 +17,7 @@ import { vendKey } from './shop.js';
 export const TUT_COINS = 600;        // столько монет на счету после охраны (Двойка V2)
 export const TUT_GUARD_HP = 150;     // здоровье охраны: успеть пострелять, кинуть гранату, пнуть
 export const TUT_RICOCHET = 500;     // цена рикошетницы в автомате обучения
-const CHEST_LOOT = ['ammo', 'bandage', 'medkit', 'tushonka', 'tape'];
+const CHEST_LOOT = ['ammo', 'tape', 'medkit', 'tushonka'];
 
 // ---------------------------------------------------------------- пиктограммы
 const MOUSE = (b) => `<svg class="tm" viewBox="0 0 12 18" width="14" height="21"><rect x="1" y="1" width="10" height="16" rx="5" fill="#1a1a1e" stroke="#c8c0a8" stroke-width="1.2"/>`
@@ -54,7 +54,7 @@ const STEPS = {
     { id: 'coins', k: ['COIN'], t: 'С противника и из некоторых разрушенных предметов выпадают монеты. А также иногда здоровье и патроны.', done: () => W.run.coins >= TUT_COINS },
   ],
   tut_3: [
-    { id: 'chest', k: ['E'], t: 'Обыскать контейнер.', done: (T, S, R) => (R.loot || []).some((L) => L.opened) },
+    { id: 'chest', k: ['F'], t: 'Разбить ящик.', done: (T, S, R) => (R.loot || []).some((L) => L.spilled) },
     { id: 'inv', k: ['Tab'], t: 'Инвентарь', done: () => (W.run.invOpens || 0) > 0 },
     { id: 'tre', k: ['E'], t: 'Пилоны усиляют Синко до конца рейда', done: (T, S, R) => R.cell.state.taken.has('tre') },
     { id: 'buy', k: ['E', 'COIN'], t: 'По пути вам будут встречаться торговцы, у которых можно покупать снарягу. Попробуйте купить револьвер в торговом автомате', done: () => hasGun('ricochet') },
@@ -65,7 +65,7 @@ const STEPS = {
   tut_4: [
     { id: 'fight', k: ['DOOR'], t: 'Чтобы пройти дальше ликвидируйте всех врагов.', info: 7 },
     { id: 'repair', k: ['H'], t: 'Ремкомплект быстро латает корпус. Когда кончаются ремкомплекты используются лечащие предметы из инвентаря.', done: (T, S) => S.repair < T.rep0 },
-    { id: 'item', k: ['Tab', 'HEART'], t: 'Еда, бинты, аптечки лечат и из инвентаря (TAB): двойной клик по предмету', done: () => (W.run.itemsUsed || 0) > 0 },
+    { id: 'item', k: ['Tab', 'HEART'], t: 'Еда, изолента, аптечки лечат и из инвентаря (TAB): двойной клик по предмету', done: () => (W.run.itemsUsed || 0) > 0 },
     { id: 'restock', k: ['COIN'], t: 'Ремкомплекты пополняют продавцы в лавках - "Пополнить аптечки"', info: 9 },
   ],
   tut_5: [
@@ -128,7 +128,7 @@ W.hooks.tutorialRoom = (cell) => {
     S.bombs = Math.max(S.bombs || 0, 1);   // стену с трещинами берёт только взрыв
     // ящик: свой лут (в нём и лечилки для комнаты лечения), автомат: только рикошетница
     const st = cell.state; st.pl ||= {};
-    for (const L of R.loot || []) { if (L.G || st.pl[L.key]) continue; const G = grid(5, 3); for (const it of CHEST_LOOT) autoPlace(G, { uid: newUid(), id: it, x: 0, y: 0, r: 0 }); L.G = G; st.pl[L.key] = G; }
+    for (const L of R.loot || []) { if (L.G || st.pl[L.key]) continue; const G = grid(5, 3); for (const it of CHEST_LOOT) autoPlace(G, { uid: newUid(), id: it, x: 0, y: 0, r: 0, ...(it === 'ammo' ? { n: 30 } : {}) }); L.G = G; st.pl[L.key] = G; }
     const vm = (R.props || []).find((p) => p.def && p.def.interact === 'vending');
     if (vm) { cell.vend ||= {}; const key = vendKey(vm); if (!cell.vend[key]) { const g = makeLootGun('ricochet'); g.affixes = []; g.defects = []; cell.vend[key] = [{ kind: 'gun', gun: g, price: TUT_RICOCHET }]; } }
   }
@@ -163,7 +163,7 @@ W.hooks.tutorialTick = (dt) => {
     if (ok) {
       T.done.add(s.id); T.flash.add(s.id); changed = true;
       (W.run.tut[T.id] ||= []).push(s.id);
-      if (!s.info && audio.ready) audio.play('btn1', { vol: 0.35, rev: 0.05, rate: 1.3 });
+      if (!s.info && audio.ready) audio.cue('click', 'btn1', { vol: 0.35, rev: 0.05, rate: 1.3 });
       const sid = s.id, me = T; setTimeout(() => { if (T === me) { me.flash.delete(sid); render(); } }, 1600);
       for (const n of T.steps) if (!T.done.has(n.id) && !vis.has(n.id)) T.fresh.add(n.id);
     }

@@ -343,14 +343,6 @@
    "seed": 515446922
   },
   {
-   "k": "prop",
-   "id": "truck",
-   "x": -1.5,
-   "z": -11,
-   "r": 150,
-   "seed": 501871081
-  },
-  {
    "k": "model",
    "id": "neon_android_adult",
    "solid": false,
@@ -381,16 +373,26 @@
    "seed": 791064688,
    "y": 6.28,
    "s": 8
+  },
+  {
+   "k": "prop",
+   "id": "fleet_semi",
+   "x": 11.5,
+   "z": -16,
+   "r": 0,
+   "seed": 82710475
   }
  ],
  "doorCfg": [
   {
-   "w": 16
+   "w": 16,
+   "open": "frame"
   },
   null,
   {
    "h": 4.5,
-   "w": 12
+   "w": 12,
+   "open": "frame"
   },
   null
  ]

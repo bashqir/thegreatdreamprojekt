@@ -6,9 +6,10 @@
 
 // ---------------------------------------------------------------- палитра (снята с листа)
 export const PAL = {
-  out0: [38, 27, 33], out1: [63, 45, 53],                 // контур: внешний, внутренний
-  hi: [150, 122, 124], bev: [132, 106, 108], lo: [98, 78, 86],   // фаска: свет сверху-слева, середина, тень
-  ink: [16, 12, 15], ink2: [7, 5, 7],                     // нутро и тень под фаской
+  // цвета сняты с листа интерфейса автора (2026-11-30): чёрный контур, светлый кант, бежевая фаска, тёмная линия, нутро с шумом
+  out0: [4, 3, 3], out1: [12, 10, 12],                    // контур: внешний, внутренний
+  hi: [208, 188, 177], bev: [142, 122, 117], lo: [104, 90, 86],   // фаска: кант, середина, внутренний край
+  ink: [25, 22, 25], ink2: [10, 8, 10],                   // нутро и тень под фаской
   gold: [216, 170, 92], goldHi: [240, 206, 130], goldLo: [150, 110, 52],
   red: [200, 64, 58], redHi: [232, 96, 84], redLo: [130, 34, 34],
   txt: '#ece4da', dim: '#9a8a8a', gold_: '#e8be68', red_: '#e0574a', green_: '#9cc44a', blue_: '#7ac8e8',
@@ -44,7 +45,12 @@ function applyScale(force) {
 addEventListener('resize', () => applyScale(false));
 
 // ---------------------------------------------------------------- холсты
-export function cv(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return c; }
+// Для рамок и клеток, которые сразу читаем как PNG, не ждём очередь WebGL при toDataURL.
+export function cv(w, h, readback = false) {
+  const c = document.createElement('canvas'); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0);
+  const g = c.getContext('2d', readback ? { willReadFrequently: true } : undefined);
+  g.imageSmoothingEnabled = false; return c;
+}
 // показать холст арта на экране: размер в пикселях арта × S
 export function fit(el, w, h) { el.style.width = (w ?? el.width) * PIX.S + 'px'; el.style.height = (h ?? el.height) * PIX.S + 'px'; }
 const hn = (x, y, s = 0) => { let h = (x * 374761393 + y * 668265263 + s * 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -67,9 +73,20 @@ function depth(mask, w, h) {
   }
   return D;
 }
-// нарисовать форму рамкой: inside(x, y) → bool; o: { ol, bv, tint, inset, seed, fill }
+// состояния рамок по листу автора: наведение светлее, нажатие темнее, выключено серым, зелёная «влезает», красная «не влезает».
+// br — жёлтые уголки выбора длиной br пикселей (выбранный слот, вариант ответа)
+export const KIT = {
+  hov: { hi: [227, 207, 195], bev: [168, 150, 143], lo: [128, 114, 109], ink: [38, 34, 37] },
+  in: { hi: [159, 142, 137], bev: [97, 88, 89], lo: [78, 70, 71], ink: [27, 24, 28] },
+  red: { hi: [224, 131, 118], bev: [181, 86, 79], lo: [128, 56, 50] },
+  ok: { hi: [194, 209, 128], bev: [135, 167, 96], lo: [90, 118, 62] },
+  off: { hi: [202, 186, 179], bev: [139, 123, 120], lo: [108, 96, 94], ink: [73, 68, 70] },
+};
+const BRC = [[255, 224, 120], [240, 193, 49], [150, 112, 24]];
+// нарисовать форму рамкой: inside(x, y) → bool; o: { ol, bv, tint, inset, seed, fill, dir, br }
+// фаска кольцом (как на листе автора): снаружи кант, дальше середина, внутренний край темнее; dir — старое освещение сверху-слева
 export function paint(w, h, inside, o = {}) {
-  const c = cv(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), A = im.data;
+  const c = cv(w, h, true), g = c.getContext('2d'), im = g.createImageData(w, h), A = im.data;
   const mask = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) mask[y * w + x] = inside(x, y) ? 1 : 0;
   const D = depth(mask, w, h), OL = o.ol ?? 2, BV = o.bv ?? 3, seed = o.seed || 0;
   const hi = o.hi || PAL.hi, bev = o.bev || PAL.bev, lo = o.lo || PAL.lo, ink = o.ink || PAL.ink;
@@ -79,11 +96,15 @@ export function paint(w, h, inside, o = {}) {
     let col;
     if (d < OL) col = d === 0 ? PAL.out0 : PAL.out1;
     else if (d < OL + BV) {
-      // свет — со стороны, где край выше и левее
-      const s = (dAt(x + 1, y) + dAt(x, y + 1)) - (dAt(x - 1, y) + dAt(x, y - 1));
-      col = (o.inset ? -s : s) > 0 ? hi : (o.inset ? -s : s) < 0 ? lo : bev;
-      if (d === OL + BV - 1 && BV > 2) col = sh(col, 0.9);
-      col = sh(col, 0.9 + hn(x, y, seed) * 0.2);
+      const k = d - OL;
+      if (o.dir) {
+        // свет — со стороны, где край выше и левее
+        const s = (dAt(x + 1, y) + dAt(x, y + 1)) - (dAt(x - 1, y) + dAt(x, y - 1));
+        col = (o.inset ? -s : s) > 0 ? hi : (o.inset ? -s : s) < 0 ? lo : bev;
+        if (d === OL + BV - 1 && BV > 2) col = sh(col, 0.9);
+      } else col = k === 0 ? hi : (k === BV - 1 && BV > 2) ? lo : bev;
+      if (o.br && Math.min(x, w - 1 - x) < o.br && Math.min(y, h - 1 - y) < (o.brY ?? o.br)) col = BRC[k === 0 ? 0 : (k === BV - 1 && BV > 2) ? 2 : 1];
+      col = sh(col, 0.92 + hn(x, y, seed) * 0.16);
     } else if (d === OL + BV && o.fill !== false) col = PAL.ink2;
     else { if (o.fill === false) continue; col = sh(ink, 0.85 + hn(x, y, seed + 7) * 0.3); }
     A[i * 4] = col[0]; A[i * 4 + 1] = col[1]; A[i * 4 + 2] = col[2]; A[i * 4 + 3] = 255;
@@ -267,23 +288,190 @@ export function gunIcon(id, url, w = 50, h = 24, electro = false) {
 // рамки генерируются под палитру и отдаются CSS как border-image (срез 7 пикселей арта)
 export function frameURL(kind) {
   const o = {
-    pf: {}, hov: { hi: PAL.goldHi, bev: PAL.gold, lo: PAL.goldLo }, sel: { hi: PAL.goldHi, bev: PAL.gold, lo: PAL.goldLo, ink: [26, 20, 12] },
-    in: { inset: true, ink: [10, 8, 10] }, red: { hi: PAL.redHi, bev: PAL.red, lo: PAL.redLo }, dim: { hi: [92, 76, 80], bev: [78, 64, 68], lo: [60, 50, 54] },
+    pf: {}, hov: { br: 8 }, sel: { br: 8 }, in: KIT.in, red: KIT.red, ok: KIT.ok, dim: KIT.off,
     clear: { fill: false }, term: { hi: [120, 200, 230], bev: [64, 150, 190], lo: [36, 96, 130], ink: [6, 18, 26] },
   }[kind] || {};
   return panel(24, 24, { c: 5, ...o, seed: kind.length }).toDataURL();
 }
 export function chipURL(kind) {
-  const o = { chip: {}, chiphov: { hi: PAL.goldHi, bev: PAL.gold, lo: PAL.goldLo }, chipin: { inset: true }, chipred: { hi: PAL.redHi, bev: PAL.red, lo: PAL.redLo } }[kind] || {};
+  const o = { chip: {}, chiphov: KIT.hov, chipin: KIT.in, chipred: KIT.red, chipok: KIT.ok, chipsel: { br: 3, brY: 99 }, chipoff: KIT.off }[kind] || {};
   return panel(14, 14, { c: 3, ol: 1, bv: 2, ...o, seed: 5 }).toDataURL();
+}
+// фон сетки инвентаря по рефу автора: тёмное поле, тонкие линии и точки на пересечениях. Линии у клетки справа и снизу,
+// слева и сверху сетку закрывает её рамка (.igrid). n — сторона клетки в пикселях арта
+const CELLS = new Map();
+export const GRIDLINE = [112, 98, 94], GRIDDOT = [158, 140, 133];
+export function cellURL(n) {
+  let u = CELLS.get(n); if (u) return u;
+  const c = cv(n, n, true), g = c.getContext('2d');
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = css(sh(PAL.ink, 0.85 + hn(x, y, 31) * 0.3)); g.fillRect(x, y, 1, 1); }
+  g.fillStyle = css(GRIDLINE); g.fillRect(n - 1, 0, 1, n); g.fillRect(0, n - 1, n, 1);
+  // точка 3×3 на пересечении (угол клетки справа снизу; с повтором фона она собирается целиком)
+  g.fillStyle = css(GRIDDOT); for (const x of [n - 2, n - 1, 0]) for (const y of [n - 2, n - 1, 0]) g.fillRect(x, y, 1, 1);
+  u = c.toDataURL(); CELLS.set(n, u); return u;
+}
+// ---------------------------------------------------------------- панель с вкладкой (реф автора): толстая рамка, слева сверху поднятая
+// вкладка с тёмной плашкой заголовка, дальше кромка спускается под 45°. Рисуется под точный размер элемента (.kpanel),
+// заголовок — дочерний .ktitle. KP.b — толщина рамки, KP.lift — насколько вкладка выше кромки, плашка — по высоте шрифта
+export const KP = { b: 5, lift: 6, ph: 20 };
+// lift — насколько вкладка выше кромки; у окна реплики вкладка высокая (data-lift="tab"): плашка с именем целиком над кромкой
+// plate — тёмная плашка с рамкой вокруг заголовка во вкладке (у окна реплики её нет: data-plate="none")
+export function kitPanelCanvas(w, h, tabW, lift = KP.lift, plate = true) {
+  const out = cv(w, h, true), g = out.getContext('2d');
+  if (tabW > 0) {
+    g.drawImage(tabPanel(w, h, tabW, lift, { c: 4, ol: 2, bv: 3, seed: 21 }), 0, 0);
+    if (plate) g.drawImage(panel(Math.max(8, tabW - KP.b - 3), KP.ph, { c: 3, ol: 1, bv: 1, ink: [12, 10, 12], hi: [176, 158, 150], bev: [126, 109, 104], seed: 22 }), KP.b + 1, KP.b);
+  } else g.drawImage(panel(w, h, { c: 4, ol: 2, bv: 3, seed: 21 }), 0, 0);
+  return out;
+}
+const KRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver((es) => { for (const e of es) { const p = e.target.closest('.kpanel'); if (p) skinPanel(p); } }) : null;
+// ---------------------------------------------------------------- вкладки-ушки (автор 2026-12-09, как в Deus Ex): у .kpanel вместо .ktitle
+// ряд .ktabs > .ktab > span. Выбранная (.on) — поднятое ушко, слитое с рамкой; остальные — тёмные ушки за кромкой.
+// Порядок вкладок не меняется; ушко рисуется там, где стоит подпись. Клик переключает (kitTabs)
+const KT = { lift: KP.ph + 2, gap: 6, K: 3 };
+function tabEars(el, S, pad) {
+  let x = KP.b + 1; const ears = [];
+  for (const b of el.querySelectorAll(':scope > .ktabs > .ktab')) {
+    if (b.style.display === 'none') continue;
+    const sp = b.firstElementChild || b, w = Math.ceil(sp.offsetWidth / S) + pad * 2;
+    ears.push({ b, x, w, on: b.classList.contains('on') }); x += w + KT.gap;
+  }
+  return { ears, need: x - KT.gap + KP.b + 6 };
+}
+export function kitTabsCanvas(w, h, ears) {
+  const out = cv(w, h, true), g = out.getContext('2d'), L = KT.lift, act = ears.find((e) => e.on) || ears[0], c = 4;
+  // тёмные ушки — за панелью: низ уходит под кромку
+  for (const e of ears) if (e !== act) g.drawImage(panel(e.w, L + 6, { c: 3, ol: 2, bv: 2, ...KIT.in, seed: 23 }), e.x, 2);
+  const a0 = act.x - KP.b - 1, a1 = act.x + act.w + 1;
+  const top = (x) => Math.min(L, Math.max(0, (a0 - x) * KT.K, (x - a1) * KT.K));
+  g.drawImage(paint(w, h, (x, y) => y >= top(x) && x + (y - top(x)) >= c && x + (h - 1 - y) >= c && (w - 1 - x) + (y - top(x)) >= c && (w - 1 - x) + (h - 1 - y) >= c, { c, ol: 2, bv: 3, seed: 21 }), 0, 0);
+  return out;
+}
+// кегль подписей: самый крупный, при котором ушки влезают в ширину панели (на 1024×768 — мелкий, на больших экранах крупнее; автор 2026-12-09)
+const KT_F = [['var(--t0)', 8], ['var(--tm)', 6], ['var(--tm)', 4]];   // кегль и поля подписи в ушке
+function skinTabs(el, S) {
+  const w = Math.ceil(el.offsetWidth / S), h = Math.ceil(el.offsetHeight / S); if (w < 16 || h < 16) return;
+  let ears, need;
+  for (const [f, pad] of KT_F) { if (el.style.getPropertyValue('--ktf') !== f) el.style.setProperty('--ktf', f); ({ ears, need } = tabEars(el, S, pad)); if (need <= w) break; }
+  if (!ears.length) return;
+  if (w < need) { el.style.minWidth = need * S + 'px'; return; }
+  for (const e of ears) { e.b.style.left = e.x * S + 'px'; e.b.style.width = e.w * S + 'px'; }
+  const key = [w, h, S, ears.map((e) => e.x + ':' + e.w + (e.on ? '*' : '')).join('/')].join(); if (el._kk === key) return; el._kk = key;
+  el.style.backgroundImage = `url(${kitTabsCanvas(w, h, ears).toDataURL()})`; el.style.backgroundSize = `${w * S}px ${h * S}px`;
+}
+// клики по ушкам: выбранная вкладка .on, у панели data-view = её data-t, рамка перерисовывается; onPick(t) — после
+export function kitTabs(el, onPick) {
+  if (!el) return;
+  for (const b of el.querySelectorAll(':scope > .ktabs > .ktab')) b.onclick = () => {
+    if (b.classList.contains('on')) return;
+    for (const x of b.parentNode.children) x.classList.toggle('on', x === b);
+    el.dataset.view = b.dataset.t; el._kk = null; skinPanel(el); if (onPick) onPick(b.dataset.t);
+  };
+  const on = el.querySelector(':scope > .ktabs > .ktab.on'); if (on) el.dataset.view = on.dataset.t;
+}
+function skinPanel(el) {
+  if (el.querySelector(':scope > .ktabs')) return skinTabs(el, PIX.S);
+  const S = PIX.S, t = el.querySelector(':scope > .ktitle');
+  const w = Math.ceil(el.offsetWidth / S), h = Math.ceil(el.offsetHeight / S); if (w < 16 || h < 16) return;
+  const tw = t && t.offsetWidth ? Math.ceil(t.offsetWidth / S) + KP.b + 10 : 0;
+  // панель не уже своей вкладки с заголовком (иначе «ИНВЕНТАРЬ 120 КР» вылезает за край); размер сменится — придёт новый вызов
+  const lift = el.dataset.lift === 'tab' ? KP.ph + 2 : KP.lift;
+  const need = tw ? tw + lift + 8 : 0;
+  if (need && w < need) { el.style.minWidth = need * S + 'px'; return; }
+  const plate = el.dataset.plate === 'on';   // плашку с обводкой вокруг заголовка автор убрал 2026-12-09: ушко и так декоративное
+  const key = [w, h, tw, S, lift, plate].join(); if (el._kk === key) return; el._kk = key;
+  el.style.backgroundImage = `url(${kitPanelCanvas(w, h, Math.min(tw, w - 12), lift, plate).toDataURL()})`; el.style.backgroundSize = `${w * S}px ${h * S}px`;
+}
+export function kitPanel(el) {
+  if (!el) return;
+  if (!el._kp) { el._kp = true; if (KRO) { KRO.observe(el); const t = el.querySelector(':scope > .ktitle'); if (t) KRO.observe(t); for (const s of el.querySelectorAll(':scope > .ktabs > .ktab > span')) KRO.observe(s); } }
+  skinPanel(el);
+}
+export function kitPanels(root = document) { for (const el of root.querySelectorAll('.kpanel')) kitPanel(el); }
+// размер клетки инвентаря (кратен PIX.S) — сразу и картинка клетки под него
+export function setCell(px) { const R = document.documentElement.style; R.setProperty('--cell', px + 'px'); R.setProperty('--f-cell', `url(${cellURL(Math.max(6, Math.round(px / PIX.S)))})`); }
+// клетки инвентаря под экран (автор 2026-12-09: «растяжение инвентаря по размеру экрана», крупно, как в Deus Ex):
+// самая крупная клетка от lo до hi пикселей арта, при которой экран sc не вылезает по ширине, колонки cols не заходят
+// ниже нижнего запаса (строка подсказок, кнопка прокачки), а scrolls не прокручиваются. Сетки grids ({ el, w, h })
+// Измеряем только открытую вкладку. Иконки внутри сеток обрезаются по их границе.
+export function fitCells(sc, grids, o = {}) {
+  const S = PIX.S, lo = o.lo || 13, hi = o.hi || 40;
+  if (!sc || !sc.clientWidth) return 0;
+  const bot = sc.clientHeight - (o.bottom ?? 40) * S;
+  const apply = (n) => { const c = n * S; document.documentElement.style.setProperty('--cell', c + 'px'); for (const g of grids) if (g.el && g.w) { g.el.style.width = g.w * c + 'px'; g.el.style.height = g.h * c + 'px'; } };
+  const fitsNow = () => {
+    if (sc.scrollWidth > sc.clientWidth) return false;   // даже лишний пиксель — уже полоса прокрутки
+    for (const el of o.cols || []) { const r = el && el.getBoundingClientRect(); if (r && r.height && r.bottom > bot + 1) return false; }
+    for (const el of o.scrolls || []) if (el && el.offsetHeight && el.scrollHeight > el.clientHeight + 1) return false;
+    return true;
+  };
+  sc.scrollTop = 0; sc.scrollLeft = 0;
+  let a = lo, z = hi, best = lo;
+  while (a <= z) { const n = (a + z) >> 1; apply(n); if (fitsNow()) { best = n; a = n + 1; } else z = n - 1; }
+  setCell(best * S); apply(best);
+  return best * S;
 }
 export function installCSS() {
   let st = document.getElementById('pixcss'); if (!st) { st = document.createElement('style'); st.id = 'pixcss'; document.head.appendChild(st); }
-  const v = []; for (const k of ['pf', 'hov', 'sel', 'in', 'red', 'dim', 'clear', 'term']) v.push(`--f-${k}:url(${frameURL(k)});`);
-  for (const k of ['chip', 'chiphov', 'chipin', 'chipred']) v.push(`--f-${k}:url(${chipURL(k)});`);
+  const v = []; for (const k of ['pf', 'hov', 'sel', 'in', 'red', 'ok', 'dim', 'clear', 'term']) v.push(`--f-${k}:url(${frameURL(k)});`);
+  for (const k of ['chip', 'chiphov', 'chipin', 'chipred', 'chipok', 'chipsel', 'chipoff']) v.push(`--f-${k}:url(${chipURL(k)});`);
+  // рамки панели осмотра (реф автора): общая толстая, окно модели с большими срезами, плашка названия, поле описания
+  v.push(`--f-kpan:url(${panel(24, 24, { c: 4, ol: 2, bv: 3, seed: 21 }).toDataURL()});`);
+  v.push(`--f-kwin:url(${panel(32, 32, { c: 9, ol: 1, bv: 2, ink: [12, 10, 12], seed: 23 }).toDataURL()});`);
+  v.push(`--f-kbar:url(${panel(20, 14, { c: 4, ol: 1, bv: 2, ink: [12, 10, 12], seed: 24 }).toDataURL()});`);
+  v.push(`--f-kbox:url(${panel(20, 20, { c: 4, ol: 1, bv: 2, ink: [16, 13, 16], seed: 25 }).toDataURL()});`);
+  // слоты (реф автора): толстая рамка со срезанными углами; выбранный — жёлтые уголки, «влезает» / «не влезает» — зелёный / красный
+  v.push(`--f-slot:url(${panel(16, 16, { c: 4, ol: 2, bv: 3, seed: 15 }).toDataURL()});`);
+  v.push(`--f-slotsel:url(${panel(16, 16, { c: 4, ol: 2, bv: 3, br: 6, seed: 15 }).toDataURL()});`);
+  v.push(`--f-slotok:url(${panel(16, 16, { c: 4, ol: 2, bv: 3, ...KIT.ok, seed: 15 }).toDataURL()});`);
+  v.push(`--f-slotbad:url(${panel(16, 16, { c: 4, ol: 2, bv: 3, ...KIT.red, seed: 15 }).toDataURL()});`);
+  // высота плашки заголовка панели — по шрифту заголовка (--t0), в пикселях арта
+  KP.ph = Math.ceil((parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t0')) || 24) / PIX.S) + 2;
+  v.push(`--kb:${KP.b};--kph:${KP.ph};--klift:${KP.lift};`);
+  // мышка для подсказок управления (hints.js): подсвечена левая, правая кнопка или колесо
+  const MOUSE = ['.#####.', '#..#..#', '#..#..#', '#..#..#', '#######', '#.....#', '#.....#', '#.....#', '#.....#', '.#####.'];
+  for (const [k, zone] of [['mousel', (x, y) => y >= 1 && y <= 3 && x >= 1 && x <= 2], ['mouser', (x, y) => y >= 1 && y <= 3 && x >= 4 && x <= 5], ['mousem', (x, y) => y >= 1 && y <= 3 && x === 3]]) {
+    const c = cv(7, 10), g = c.getContext('2d');
+    MOUSE.forEach((row, y) => [...row].forEach((ch, x) => {
+      const inside = x > 0 && x < 6 && y > 0 && y < 9;
+      if (ch === '#') { g.fillStyle = css(k === 'mousem' && zone(x, y) ? PAL.goldHi : PAL.hi); g.fillRect(x, y, 1, 1); }
+      else if (inside) { g.fillStyle = css(zone(x, y) ? PAL.gold : PAL.ink); g.fillRect(x, y, 1, 1); }
+    }));
+    v.push(`--f-${k}:url(${c.toDataURL()});`);
+  }
+  // «держать E — подлатать» одной иконкой (автор 2026-12-02: вместо длинной подсказки): клавиша E и гаечный ключ
+  // на её углу. Клавиша заливается снизу, пока E держат: --f-hold0 … --f-hold6 (game.js interactText)
+  const KEYE = ['#####', '#....', '#....', '####.', '#....', '#....', '#####'];
+  const WRENCH = ['....#.#', '....###', '...##..', '..##...', '.##....', '##.....', '#......'];
+  for (let s = 0; s <= 6; s++) {
+    const c = cv(17, 14), g = c.getContext('2d'), px = (x, y, col) => { g.fillStyle = css(col); g.fillRect(x, y, 1, 1); };
+    const full = Math.round(s / 6 * 8);
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) {
+      if ((x === 0 || x === 11) && (y === 0 || y === 11)) continue;
+      const edge = x === 0 || y === 0 || x === 11 || y === 11, rim = x === 1 || y === 1 || x === 10 || y === 10;
+      px(x, y, edge ? PAL.out0 : rim ? (x === 10 || y === 10 ? PAL.lo : PAL.hi) : 9 - y < full ? PAL.goldLo : PAL.ink);
+    }
+    KEYE.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') px(3 + x, 2 + y, PAL.goldHi); }));
+    const wx = 9, wy = 6, on = (x, y) => (WRENCH[y] || '')[x] === '#';
+    WRENCH.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (!on(x + dx, y + dy)) px(wx + x + dx, wy + y + dy, PAL.out0); }));
+    WRENCH.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') px(wx + x, wy + y, y < 2 ? PAL.hi : PAL.bev); }));
+    v.push(`--f-hold${s}:url(${c.toDataURL()});`);
+  }
+  // вариант ответа в диалоге (лист автора): обычный и выбранный — жёлтые скобки во всю высоту по краям
+  v.push(`--f-opt:url(${panel(16, 14, { c: 3, ol: 1, bv: 2, seed: 14 }).toDataURL()});`);
+  v.push(`--f-optsel:url(${panel(16, 14, { c: 3, ol: 1, bv: 2, br: 5, brY: 99, seed: 14 }).toDataURL()});`);
+  // полоса прокрутки: дорожка (утоплена), ползунок и кнопки со стрелками
+  v.push(`--f-strack:url(${panel(10, 14, { c: 2, ol: 1, bv: 1, ...KIT.in, ink: [12, 10, 12], seed: 11 }).toDataURL()});`);
+  v.push(`--f-sthumb:url(${panel(10, 14, { c: 2, ol: 1, bv: 2, seed: 12 }).toDataURL()});`);
+  for (const [k, up] of [['sup', true], ['sdn', false]]) {
+    const a = cv(10, 10), ag = a.getContext('2d'); ag.drawImage(panel(10, 10, { c: 2, ol: 1, bv: 2, seed: 13 }), 0, 0); ag.fillStyle = css(PAL.hi);
+    for (let r = 0; r < 3; r++) ag.fillRect(5 - 1 - r, up ? 3 + r : 6 - r, 2 + r * 2, 1);
+    v.push(`--f-${k}:url(${a.toDataURL()});`);
+  }
   // курсор-стрелка для пунктов меню
   const ar = cv(6, 9), ag = ar.getContext('2d'); const shape = ['100000', '110000', '111000', '111100', '111110', '111100', '111000', '110000', '100000'];
   shape.forEach((row, y) => [...row].forEach((b, x) => { if (b === '1') { ag.fillStyle = css(x === 0 || row[x + 1] !== '1' ? PAL.goldLo : PAL.goldHi); ag.fillRect(x, y, 1, 1); } }));
   v.push(`--f-arrow:url(${ar.toDataURL()});`);
   st.textContent = `:root{${v.join('')}}`;
+  kitPanels();   // панели с вкладкой перерисовать под новый масштаб
 }

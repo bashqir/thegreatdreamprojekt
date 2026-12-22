@@ -6,7 +6,7 @@
 @font-face { font-family:'SGPix'; src:url('../assets/fonts/sgpix.ttf') format('truetype'); font-display:block; }   /* пиксельный Cornerita: tools/build_pixfont.py */
 :root { --s:2; --p1:calc(var(--s) * 1px); --p2:calc(var(--s) * 2px); --p3:calc(var(--s) * 3px); --p4:calc(var(--s) * 4px); --p6:calc(var(--s) * 6px); --p8:calc(var(--s) * 8px); --p12:calc(var(--s) * 12px); --p16:calc(var(--s) * 16px);
   --tm:16px; --t0:24px; --t1:32px; --t2:48px; --t3:64px; --t4:96px;
-  --fg:#ece4da; --dim:#a89898; --dim2:#6e6062; --gold:#e8be68; --red:#e0574a; --green:#9cc44a; --blue:#7ac8e8; --ink:#100c0f; --ink2:#070507; --bev:#866a6c; --line:#3f2d35;
+  --fg:#ece4da; --dim:#a89898; --dim2:#6e6062; --gold:#e8be68; --red:#e0574a; --green:#9cc44a; --blue:#7ac8e8; --ink:#191619; --ink2:#0a080a; --bev:#8e7a75; --line:#3a3236;
   --hp:#c63634; --sh:#4a9cd6; --cell:calc(22px * var(--s));
   --out:var(--p1) 0 0 var(--ink2), calc(var(--p1) * -1) 0 0 var(--ink2), 0 var(--p1) 0 var(--ink2), 0 calc(var(--p1) * -1) 0 var(--ink2), var(--p1) var(--p1) 0 var(--ink2);
   --sh2:var(--p1) var(--p1) 0 var(--ink2); }
@@ -31,6 +31,17 @@ kbd { font-family:'SGPix','Tiny5',monospace; font-size:var(--t0); color:var(--go
 #wtag span { display:block; font-size:var(--t0); color:var(--green); }
 #wtag i { font-style:normal; color:var(--red); }
 #hudX { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); }
+/* запал гранаты под прицелом, пока держишь G; меньше секунды — красный и мигает */
+#grenT { position:fixed; left:50%; top:calc(50% + var(--p6, 12px) * 2.6); transform:translateX(-50%); display:none; pointer-events:none; z-index:6;
+  font-family:'SGPix','Tiny5',monospace; font-size:var(--t0); color:#ffd060; text-shadow:2px 0 #0a080a, -2px 0 #0a080a, 0 2px #0a080a, 0 -2px #0a080a; }
+#grenT.hot { color:#ff5a40; animation:grenBlink .25s steps(2) infinite; }
+@keyframes grenBlink { 50% { opacity:.35; } }
+/* оптика снайперки от первого лица: круг обзора, тёмные края, сетка с просветом у центра */
+#scopeov { position:fixed; inset:0; pointer-events:none; display:none; background:radial-gradient(circle at 50% 50%, transparent 0, transparent 41vmin, rgba(0,0,0,.88) 42.5vmin, #000 44vmin); }
+#scopeov i { position:absolute; left:50%; top:50%; background:rgba(10,8,10,.9); }
+#scopeov .sv { width:2px; height:84vmin; transform:translate(-50%, -50%); -webkit-mask:linear-gradient(to bottom, #000 0 47%, transparent 47% 53%, #000 53%); mask:linear-gradient(to bottom, #000 0 47%, transparent 47% 53%, #000 53%); }
+#scopeov .sh { height:2px; width:84vmin; transform:translate(-50%, -50%); -webkit-mask:linear-gradient(to right, #000 0 47%, transparent 47% 53%, #000 53%); mask:linear-gradient(to right, #000 0 47%, transparent 47% 53%, #000 53%); }
+#scopeov .sd { width:4px; height:4px; transform:translate(-50%, -50%); background:#e8503a; }
 #minibox { position:absolute; right:var(--p6); top:var(--p6); display:flex; flex-direction:column; align-items:flex-end; }
 #zname { margin-top:var(--p2); font-size:var(--t0); text-shadow:var(--out); }
 #zname span { color:var(--gold); }
@@ -39,10 +50,21 @@ kbd { font-family:'SGPix','Tiny5',monospace; font-size:var(--t0); color:var(--go
 #subs div { margin:var(--p2) 0; transition:opacity .4s steps(4); } #subs b { color:var(--gold); font-weight:normal; }
 #toasts { position:absolute; left:50%; top:calc(var(--s) * 36px); transform:translateX(-50%); text-align:center; display:flex; flex-direction:column; align-items:center; }
 #toasts div { padding:0 var(--p4); margin:var(--p1); font-size:var(--t1); white-space:nowrap; text-shadow:var(--sh2); }
+/* поднятая вещь: «+ Название» над портретом, кружок слева — цвет редкости */
+#pickups { position:absolute; display:flex; flex-direction:column; align-items:flex-start; gap:var(--p1); pointer-events:none; }
+#pickups .pk { display:flex; align-items:center; gap:var(--p4); font-size:var(--t0); line-height:1; color:var(--fg); text-shadow:var(--sh2); animation:pkIn .16s steps(2) both; }
+#pickups .pk.out { animation:pkOut .4s steps(4) forwards; }
+#pickups .pk canvas { width:calc(var(--s) * 9px); height:calc(var(--s) * 9px); flex:none; }
+@keyframes pkIn { from { opacity:0; transform:translateY(calc(var(--s) * 3px)); } }
+@keyframes pkOut { to { opacity:0; transform:translateY(calc(var(--s) * -4px)); } }
 #boss { position:absolute; left:50%; top:var(--p6); transform:translateX(-50%); display:none; text-align:center; }
 #boss .nm { font-size:var(--t1); margin-bottom:var(--p2); color:#f0c8a0; text-shadow:var(--out); }
 #boss canvas { margin:0 auto; }
 #prompt { position:absolute; left:50%; top:62%; transform:translateX(-50%); padding:0 var(--p4); display:none; white-space:nowrap; font-size:var(--t1); text-shadow:var(--sh2); }
+/* «держать E — подлатать»: одна пиксельная иконка (pixui.js --f-hold0…6), клавиша заливается, пока E держат */
+.khold { display:inline-block; vertical-align:middle; width:calc(var(--s) * 17px); height:calc(var(--s) * 14px); background:center / 100% 100% no-repeat; image-rendering:pixelated; margin:0 var(--p1); }
+.khold.k0 { background-image:var(--f-hold0); } .khold.k1 { background-image:var(--f-hold1); } .khold.k2 { background-image:var(--f-hold2); } .khold.k3 { background-image:var(--f-hold3); }
+.khold.k4 { background-image:var(--f-hold4); } .khold.k5 { background-image:var(--f-hold5); } .khold.k6 { background-image:var(--f-hold6); }
 #clickhint { pointer-events:auto; cursor:pointer; position:absolute; left:50%; top:46%; transform:translateX(-50%); color:var(--gold); padding:var(--p1) var(--p6); display:none; font-size:var(--t1); }
 #dmg { position:absolute; inset:0; overflow:hidden; }
 #dmg canvas { position:absolute; image-rendering:pixelated; }
@@ -56,7 +78,7 @@ kbd { font-family:'SGPix','Tiny5',monospace; font-size:var(--t0); color:var(--go
 .btn { pointer-events:auto; font-size:var(--t1); line-height:1.1; color:var(--fg); padding:var(--p1) var(--p8); margin:var(--p2); cursor:pointer; min-width:calc(var(--s) * 150px); text-shadow:var(--sh2); }
 .btn:hover, .btn:focus-visible { border-image-source:var(--f-chiphov); color:var(--gold); outline:none; }
 .btn:active { border-image-source:var(--f-chipin); }
-.btn:disabled { opacity:.45; cursor:default; border-image-source:var(--f-chip); color:var(--dim); }
+.btn:disabled { cursor:default; border-image-source:var(--f-chipoff); color:var(--dim2); }
 .cards { display:flex; gap:var(--p6); flex-wrap:wrap; justify-content:center; }
 .card { pointer-events:auto; width:calc(var(--s) * 150px); min-height:calc(var(--s) * 170px); padding:var(--p2) var(--p4); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:var(--p4); }
 .card:hover { border-image-source:var(--f-hov); transform:translateY(calc(var(--s) * -2px)); }
@@ -74,10 +96,6 @@ kbd { font-family:'SGPix','Tiny5',monospace; font-size:var(--t0); color:var(--go
 .keys b { color:var(--gold); font-weight:normal; display:inline-block; min-width:calc(var(--s) * 80px); }
 /* ---------- главное меню на фоне планеты */
 #menucv { position:fixed; inset:0; z-index:8; display:none; image-rendering:pixelated; }
-/* голограмма на экране навигации: чёрное прозрачно (screen), депо за ней притушено; мышью не крутится */
-#menucv.holo { mix-blend-mode:screen; pointer-events:none; opacity:.9; }
-#glabels.holo { display:none !important; }   /* на голограмме подписей зон нет — только метки и дуги */
-body.navholo #gl { filter:brightness(.38) saturate(.6); }
 #glabels { position:fixed; inset:0; z-index:9; pointer-events:none; display:none; }
 .gmark { position:absolute; left:0; top:0; font-size:var(--t0); color:rgba(160,210,230,.65); white-space:nowrap; margin:-8px 0 0 10px; text-shadow:var(--sh2); }
 .gmark.on { color:var(--gold); }
@@ -96,9 +114,6 @@ body.navholo #gl { filter:brightness(.38) saturate(.6); }
 .scr.side .routeview { flex-direction:column; align-items:stretch; margin:0 0 var(--p8); }
 .scr.side .routeview em { display:none; }
 .scr.side .routeview div { width:calc(var(--s) * 270px); }
-/* Система навигации: ур. 1 — одна рыжая кнопка по центру; ур. 2–3 — квадратные карточки точек высадки (2×2, 2×4) и кнопка под ними.
-   Закрытая карточка — просто «???», без подсказок */
-#routeScr { background:none; }
 /* прилавок торговца в правой колонке экрана склада */
 #stashScr .trhead { font-size:var(--t1); color:var(--gold); margin:0 0 var(--p2); }
 #stashScr .trhead b { font-weight:normal; }
@@ -122,39 +137,70 @@ body.navholo #gl { filter:brightness(.38) saturate(.6); }
 #resultScr.dead .btn { text-align:center; margin-top:var(--p8); }
 #resultScr .btn.late { visibility:hidden; }
 @keyframes deadIn { from { opacity:0; } to { opacity:1; } }
-#routeScr .navgrid { display:grid; gap:var(--p4); margin:0 0 var(--p8); }
-#routeScr .navgrid.g4 { grid-template-columns:repeat(2, auto); }
-#routeScr .navgrid.g8 { grid-template-columns:repeat(4, auto); }
-#routeScr .navcard { pointer-events:auto; cursor:pointer; box-sizing:border-box; width:calc(var(--s) * 100px); height:calc(var(--s) * 100px); display:flex; flex-direction:column; align-items:center; gap:var(--p3);
-  padding:var(--p2) var(--p2) var(--p3); color:#c8c0b8; border:calc(var(--s) * 4px) solid transparent; border-image:var(--f-chip) 4 fill / calc(var(--s) * 4px) repeat; image-rendering:pixelated; }
-#routeScr .navcard i { display:block; align-self:stretch; height:calc(var(--s) * 4px); background:var(--c); box-shadow:inset 0 calc(var(--s) * -1px) 0 rgba(0,0,0,.35); }
-#routeScr .navcard b { font-weight:normal; font-size:var(--t1); line-height:1; margin-top:auto; }
-#routeScr .navcard small { font-size:var(--t0); line-height:1.05; color:var(--dim); margin-bottom:auto; }
-#routeScr .navcard:hover b { color:var(--gold); }
-#routeScr .navcard.on { border-image-source:var(--f-chiphov); }
-#routeScr .navcard.on b { color:var(--gold); }
-#routeScr .navcard.lock { cursor:default; justify-content:center; color:var(--dim2); }
-#routeScr .navcard.lock b { margin:0; }
-#routeScr .navgo { pointer-events:auto; cursor:pointer; font-family:'SGPix','Tiny5',monospace; font-size:var(--t3); line-height:1; color:#2a1206; background:#d8742a;
-  padding:var(--p4) var(--p16); margin:0 0 var(--p6); border:calc(var(--s) * 2px) solid #2a1206; image-rendering:pixelated;
-  box-shadow:inset var(--p2) var(--p2) 0 #f4a858, inset calc(var(--s) * -2px) calc(var(--s) * -3px) 0 #9a4a16, 0 var(--p3) 0 #120804; }
-#routeScr .navgo.solo { font-size:var(--t4); padding:var(--p8) calc(var(--s) * 24px); margin-top:38vh; }
-#routeScr .navgo:hover, #routeScr .navgo:focus-visible { background:#ec8a36; outline:none; }
-#routeScr .navgo:active { transform:translateY(var(--p2)); box-shadow:inset var(--p2) var(--p2) 0 #9a4a16, 0 var(--p1) 0 #120804; }
+body:has(#routeScr.on) {
+  --beam:rgb(61 255 242 / .85);
+  --dim-beam:rgb(61 255 242 / .58);
+  --trace:rgb(61 255 242 / .28);
+  --plate:rgb(0 0 0 / .7);
+}
+body:has(#routeScr.on) #modUpBtn, body:has(#routeScr.on) #khints kbd {
+  border-image:none; background:var(--plate); border:var(--p1) solid var(--dim-beam); color:var(--beam);
+}
+body:has(#routeScr.on) #modUpBtn small, body:has(#routeScr.on) #khints :is(b,small) { color:var(--dim-beam); }
+body:has(#routeScr.on) #khints .kmouse.l {
+  background:var(--beam);
+  mask:var(--f-mousel) center / 100% 100% no-repeat luminance;
+}
+body:has(#routeScr.on) #hud { visibility:hidden; }
+#routeScr { background:transparent; align-items:flex-start; padding:0; overflow:hidden; }
+#navSide { position:relative; z-index:2; margin-left:3vw; width:min(35vw,50vh); display:flex; flex-direction:column; max-height:86vh; text-align:left; }
+body:has(#routeScr.on) #khints { background:var(--plate); color:var(--beam); padding:var(--p2) var(--p4); }
+#navSide h1 { font-size:clamp(21px,4.6vh,68px); color:var(--beam); letter-spacing:.04em; text-shadow:var(--p1) var(--p1) #000; margin:0 0 1.6vh; }
+#routeView { overflow:auto; border-top:var(--p1) solid var(--beam); background:var(--plate); scrollbar-width:thin; }
+.navPlace { display:grid; grid-template-columns:12% 1fr 10%; align-items:center; width:100%; text-align:left; cursor:pointer;
+  border:none; border-bottom:1px solid var(--trace); background:none; padding:.55vh 2%; min-height:6.25vh;
+  font-size:clamp(15px,min(2.85vh,2.1vw),42px); line-height:1; color:var(--beam); }
+.navPlace b { font-weight:normal; }
+.navPlace span, .navPlace i { grid-row:1/3; justify-self:center; font-size:.77em; color:var(--dim-beam); }
+.navPlace i { grid-column:3; width:0; height:0; border:.46em solid transparent; border-right:0; border-left:.7em solid currentColor; }
+.navPlace small { grid-column:2; font-size:.79em; color:var(--dim-beam); }
+.navPlace small:empty { display:none; }
+.navPlace.locked { color:var(--dim-beam); background:var(--plate); }
+.navPlace.locked[aria-pressed=true] { background:var(--plate); color:var(--beam); box-shadow:inset var(--p2) 0 var(--beam); }
+.navPlace.locked i { position:relative; border:none; width:.9em; height:.59em; margin-top:.33em; background:currentColor; }
+.navPlace.locked i::before { content:''; position:absolute; bottom:100%; left:15%; width:70%; height:.45em; box-sizing:border-box; border:.14em solid currentColor; border-bottom:none; }
+.navPlace:hover, .navPlace:focus-visible { background:var(--trace); outline:none; }
+.navPlace[aria-pressed=true] { color:#000; background:var(--beam); }
+.navPlace[aria-pressed=true] > * { color:inherit; }
+#navPin { position:absolute; z-index:1; color:var(--beam); pointer-events:none; font-size:clamp(15px,2.6vh,44px); }
+#navPin.locked { color:var(--dim-beam); }
+#navPin.locked::after { opacity:.67; }
+#navPin::after { content:''; position:absolute; width:calc(13 * var(--map-px)); height:calc(13 * var(--map-px));
+  transform:translate(-50%,-50%); image-rendering:pixelated; opacity:.85;
+  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2213%22%20height%3D%2213%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22black%22%20d%3D%22M6%200h1v1H6ZM5%201h3v1H5ZM4%202h5v1H4ZM3%203h7v1H3ZM2%204h9v1H2ZM1%205h11v1H1ZM0%206h13v1H0ZM1%207h11v1H1ZM2%208h9v1H2ZM3%209h7v1H3ZM4%2010h5v1H4ZM5%2011h3v1H5ZM6%2012h1v1H6Z%22%2F%3E%3Cpath%20fill%3D%22%233dfff2%22%20d%3D%22M6%201h1v1H6ZM5%202h3v1H5ZM4%203h5v1H4ZM3%204h7v1H3ZM2%205h9v1H2ZM1%206h11v1H1ZM2%207h9v1H2ZM3%208h7v1H3ZM4%209h5v1H4ZM5%2010h3v1H5ZM6%2011h1v1H6Z%22%2F%3E%3Cpath%20fill%3D%22black%22%20d%3D%22M6%203h1v1H6ZM5%204h3v1H5ZM4%205h5v1H4ZM3%206h7v1H3ZM4%207h5v1H4ZM5%208h3v1H5ZM6%209h1v1H6Z%22%2F%3E%3Cpath%20fill%3D%22%233dfff2%22%20d%3D%22M6%205h1v1H6ZM5%206h3v1H5ZM6%207h1v1H6Z%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat; }
+#navLabel { position:absolute; bottom:1.55em; left:0; transform:translateX(-50%); white-space:nowrap; padding:.2em .55em; background:var(--plate); border:var(--p1) solid; }
+#navLabel::after { content:''; position:absolute; top:100%; left:50%; transform:translateX(-50%); width:var(--map-px); height:1.55em; background:currentColor; }
+#routeScr .navgo:disabled { color:var(--dim-beam); background:var(--plate); border-color:var(--trace); box-shadow:none; cursor:default; transform:none; }
+#navSide #bGo { font-size:clamp(18px,3.8vh,64px); margin:1.6vh 0 .6vh; padding:.7vh 0; }
+#routeScr .navgo { cursor:pointer; font-family:'SGPix','Tiny5',monospace; line-height:1; color:#000; background:var(--beam);
+  border:var(--p1) solid #000; box-shadow:0 0 0 var(--p1) var(--beam); }
+#routeScr .navgo:enabled:is(:hover,:focus-visible) { background:#000; color:var(--beam); border-color:currentColor; outline:none; }
+#routeScr .navgo:enabled:active { transform:translateY(var(--p1)); }
 #ticker { position:fixed; left:0; right:0; bottom:0; height:calc(var(--t0) + var(--p4)); z-index:11; overflow:hidden; background:var(--ink2); border-top:var(--p1) solid var(--line); display:none; font-size:var(--t0); line-height:calc(var(--t0) + var(--p3)); color:#8aa8b8; }
 body:has(.invscr.on) #ticker { display:none !important; }
+body:has(.invscr.on) #nowPlaying { display:none !important; }   /* плашка «сейчас играет» налезала на панель осмотра и прилавок */
 #tickerin { white-space:nowrap; position:absolute; animation:tick 70s steps(1400) infinite; padding-left:100%; }
 @keyframes tick { to { transform:translateX(-100%); } }
 /* ---------- склад, итог, настройки */
 .tabs { display:flex; gap:var(--p2); margin:var(--p2) 0 var(--p4); }
 .tab { pointer-events:auto; font-size:var(--t0); color:var(--dim); padding:0 var(--p4); cursor:pointer; }
-.tab.on { border-image-source:var(--f-chiphov); color:var(--gold); }
-.stashbody { width:min(calc(var(--s) * 340px),86vw); max-height:52vh; overflow:auto; pointer-events:auto; scrollbar-width:thin; scrollbar-color:var(--bev) var(--ink); }
+.tab.on { border-image-source:var(--f-chipsel); color:var(--gold); }
+.stashbody { width:min(calc(var(--s) * 340px),86vw); max-height:52vh; overflow:auto; pointer-events:auto; }
 .item { display:flex; align-items:center; gap:var(--p4); padding:var(--p1) var(--p4); margin:var(--p1) 0; cursor:pointer; font-size:var(--t0); line-height:1.1; }
 .item:hover { border-image-source:var(--f-chiphov); }
 .item .nm { flex:1; } .item .nm small { display:block; color:var(--dim); font-size:var(--tm); margin-top:var(--p1); }
 .item .pr { color:var(--gold); font-size:var(--t0); white-space:nowrap; }
-.item.eq .pr { color:var(--green); } .item.eq { border-image-source:var(--f-chipin); }
+.item.eq .pr { color:var(--green); } .item.eq { border-image-source:var(--f-chipsel); }
 .item.no { opacity:.45; cursor:default; }
 .slotline { font-size:var(--t0); color:#9ab; margin:var(--p4) 0 var(--p2); }
 .rankbig { font-family:'SGPix','Tiny5',monospace; font-size:var(--t4); line-height:1; margin-bottom:var(--p2); text-shadow:var(--p4) var(--p4) 0 var(--ink2); animation:rankin .9s steps(9) both; }
@@ -172,7 +218,7 @@ input[type=checkbox] { accent-color:var(--gold); width:var(--p8); height:var(--p
 #flash { position:fixed; inset:0; z-index:40; pointer-events:none; background:radial-gradient(circle, #fff6e0 0%, #ffb060 40%, rgba(255,120,40,0) 75%); opacity:0; }
 /* ---------- инвентарь */
 .scr.invscr { flex-direction:row; align-items:flex-start; justify-content:center; gap:var(--p12); padding:4vh 2vw 0; background:rgba(5,4,6,.92); text-align:left; overflow:auto; }
-#invScr.scr.invscr { background:rgba(5,4,6,.78); }
+#invScr.scr.invscr { background:rgba(5,4,6,.78); justify-content:center; }
 .invscr h1 { font-size:var(--t1); }   /* крупный шрифт SGPix: заголовок экрана инвентаря поменьше, чтобы колонки влезли */
 .invcol { display:flex; flex-direction:column; align-items:flex-start; gap:var(--p1); pointer-events:auto; }
 .invcol h1 { font-size:var(--t2); margin:0; }
@@ -180,12 +226,14 @@ input[type=checkbox] { accent-color:var(--gold); width:var(--p8); height:var(--p
 .invcol h3 { font-size:var(--t0); color:var(--dim); margin:var(--p4) 0 var(--p1); font-weight:normal; }
 .invhint { position:fixed; left:0; right:0; bottom:var(--p4); text-align:center; font-size:var(--t0); color:var(--dim2); pointer-events:none; }
 .igrid, .islot { position:relative; flex:none; box-sizing:content-box; border:calc(var(--s) * 4px) solid transparent; border-image:var(--f-chipin) 4 fill / calc(var(--s) * 4px) repeat; image-rendering:pixelated; }
-.igrid { background-image:linear-gradient(rgba(134,106,108,.22) var(--p1), transparent var(--p1)), linear-gradient(90deg, rgba(134,106,108,.22) var(--p1), transparent var(--p1)); background-size:var(--cell) var(--cell); background-origin:padding-box; background-clip:padding-box; }
+.igrid { overflow:clip; border:none; border-image:none; border-left:var(--p1) solid rgb(112,98,94); border-top:var(--p1) solid rgb(112,98,94); background-image:var(--f-cell); background-repeat:repeat; background-size:var(--cell) var(--cell); image-rendering:pixelated; background-origin:padding-box; background-clip:padding-box; }
 .islot { box-sizing:border-box; }
 .iitem { position:absolute; box-sizing:border-box; border:var(--p1) solid; overflow:hidden; cursor:grab; user-select:none; touch-action:none; box-shadow:inset 0 0 0 var(--p1) rgba(0,0,0,.6); }
 .iitem .iic { position:absolute; left:0; top:0; image-rendering:pixelated; pointer-events:none; }
 .iitem .inm { position:absolute; right:var(--p1); top:var(--p1); font-size:var(--tm); color:var(--fg); text-shadow:var(--sh2); pointer-events:none; white-space:nowrap; line-height:1; }
 .iitem .ipr { position:absolute; left:var(--p1); bottom:var(--p1); font-size:var(--tm); pointer-events:none; line-height:1; }
+.iitem .icnt { position:absolute; right:var(--p1); bottom:var(--p1); font-size:var(--tm); pointer-events:none; line-height:1; color:#f0e6c8; text-shadow:var(--p1) 0 0 #000, 0 var(--p1) 0 #000, calc(-1*var(--p1)) 0 0 #000, 0 calc(-1*var(--p1)) 0 #000; }
+.iitem.ghost.out { opacity:.55; }
 .iitem.hid { background:#141012 !important; cursor:progress; }
 .iitem .iq { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:var(--t1); color:var(--dim2); animation:qpulse 1s steps(2) infinite; }
 @keyframes qpulse { 50% { opacity:.35; } }
@@ -193,18 +241,100 @@ input[type=checkbox] { accent-color:var(--gold); width:var(--p8); height:var(--p
 .ghost { pointer-events:none; z-index:200; opacity:.88; }
 .ihl { position:absolute; pointer-events:none; z-index:3; }
 .ihl.ok { background:rgba(156,196,74,.3); outline:var(--p1) solid var(--green); } .ihl.bad { background:rgba(224,87,74,.3); outline:var(--p1) solid var(--red); }
-.islot.hlok { border-image-source:var(--f-chiphov); } .islot.hlbad { border-image-source:var(--f-chipred); }
+.islot { border:calc(var(--s) * 6px) solid transparent; border-image:var(--f-slot) 6 fill / calc(var(--s) * 6px) repeat; }
+.islot.hlok { border-image-source:var(--f-slotok); } .islot.hlbad { border-image-source:var(--f-slotbad); }
+.slotimp.islot { border-width:calc(var(--s) * 4px); border-image:var(--f-chip) 4 fill / calc(var(--s) * 4px) repeat; }
 .islot.locked .iitem { cursor:default; }
 .islotlbl { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:var(--t0); color:var(--dim2); pointer-events:none; }
 .slotgun { width:calc(var(--cell) * 5); height:calc(var(--cell) * 2); }
 .improw { display:flex; gap:var(--p2); }
 .slotimp { width:var(--cell); height:var(--cell); }
 .isell { width:calc(var(--cell) * 10); margin-top:var(--p4); color:var(--gold); padding:var(--p4); text-align:center; font-size:var(--t0); pointer-events:auto; }
-.isell.hlok { border-image-source:var(--f-chiphov); color:#ffe8a0; }
-.stashwrap { max-height:62vh; overflow-y:auto; overflow-x:hidden; padding-right:var(--p4); scrollbar-width:thin; scrollbar-color:var(--bev) var(--ink); }
+.isell.hlok { border-image-source:var(--f-chipok); color:#e8f4b0; }
+.stashwrap { max-height:calc(100vh - var(--s) * 110px); overflow-y:auto; overflow-x:hidden; padding-right:var(--p4); }
 .shopcol .stashbody { width:min(calc(var(--s) * 230px),28vw); max-height:68vh; }
 .shopcol .item img { width:calc(var(--cell) * 1.2); height:var(--cell); object-fit:contain; image-rendering:pixelated; flex:none; }
+/* сетка крафта Латки 3×3 → результат (main.js craftBox), в центре экрана Латки */
+/* ячейка сетки не зависит от --cell (клетки склада ужимаются под ширину экрана): --cc и фон --f-ccell ставит main.js fitCraft */
+.craftbox { --cc:calc(var(--s) * 20px); display:flex; align-items:center; gap:var(--p4); margin:var(--p2) 0 var(--p4); }
+.cgrid { display:grid; grid-template-columns:repeat(3, var(--cc)); grid-template-rows:repeat(3, var(--cc)); border-left:var(--p1) solid rgb(112,98,94); border-top:var(--p1) solid rgb(112,98,94); }
+.ccell.islot { width:var(--cc); height:var(--cc); border:none; border-image:none; background-image:var(--f-ccell); background-size:100% 100%; image-rendering:pixelated; }
+.ccell.islot.hlok { background-color:rgba(156,196,74,.3); box-shadow:inset 0 0 0 var(--p1) var(--green); }
+.ccell.islot.hlbad { background-color:rgba(224,87,74,.3); box-shadow:inset 0 0 0 var(--p1) var(--red); }
+.cres.islot { width:calc(var(--cc) * 1.5); height:calc(var(--cc) * 1.5); }
+.ccell .iitem .iic, .cres .iitem .iic { inset:var(--p1) !important; width:calc(100% - var(--p2)) !important; height:calc(100% - var(--p2)) !important; }   /* в маленькой ячейке иконка почти во всю клетку */
+.carrow { font-size:var(--t1); color:var(--dim); }
+.ctier.shut, .item.shut .nm { color:var(--dim2); }
+.item.still { cursor:default; } .item.still:hover { border-image-source:var(--f-chip); }
 .invscr .btn { margin:var(--p4) 0 0; min-width:0; }
+/* стойка быстрого снаряжения в Tab-инвентаре, в том же виде, что у торговцев */
+#ri_gunRack { position:absolute; left:0; right:0; bottom:calc(var(--s) * 26px); display:flex; justify-content:center; gap:var(--p8); pointer-events:none; }
+#ri_gunRack .rk { position:relative; pointer-events:auto; }
+#ri_gunRack .slotgun { width:max(calc(var(--s) * 90px), 12vw); height:auto; aspect-ratio:9 / 4; }
+#ri_gunRack .iitem .iic { inset:0 !important; width:100% !important; height:100% !important; }
+#ri_gunRack .rk > i { position:absolute; left:calc(var(--s) * 8px); top:calc(var(--s) * 6px); z-index:2; font-style:normal; font-size:var(--tm); line-height:1; color:var(--dim); pointer-events:none; }
+/* ---------- прилавок крупно (main.js layoutTrade, автор 2026-12-09, ориентир RE4 и Deus Ex): шапка строкой сверху,
+   слева товары плитками, в центре крупный осмотр и «Купить» (у Латки — большая сетка крафта), справа склад или инвентарь вкладкой */
+#stashScr.tmode { gap:var(--p8); padding-top:calc(2vh + var(--s) * 34px); }
+#stashScr.tmode > .eqcol { position:absolute; left:2vw; right:2vw; top:2vh; flex-direction:row; align-items:center; gap:var(--p8); }
+#stashScr.tmode > .eqcol > .kpanel { display:none; }
+#stashScr.tmode > .eqcol h2 { margin:0; }
+#stashScr.tmode > .eqcol #bStashBack { margin:0 0 0 auto; }
+#stashScr.tmode .shopcol { flex:none; width:clamp(calc(var(--s) * 120px), 25.5vw, calc(var(--s) * 260px)); }
+#stashScr.tmode #sl_bench { width:calc(var(--s) * 120px); height:calc(var(--s) * 48px); }   /* верстак не растёт вместе с клетками склада */
+#stashScr.tmode .shopcol .stashbody { width:auto; align-self:stretch; max-height:calc(100vh - var(--s) * 110px - var(--rackh, calc(var(--s) * 72px))); }   /* снизу стойка стволов */
+/* стойка стволов снизу у торговцев (main.js gunRack; --rackh — сколько она занимает от низа экрана вместе со строкой подсказок, ставит fitStash) */
+#gunRack { position:absolute; left:0; right:0; bottom:calc(var(--s) * 26px); display:flex; justify-content:center; gap:var(--p8); pointer-events:none; }
+#gunRack .slotgun.gearslot, #ri_gunRack .slotgun.gearslot { width:max(calc(var(--s) * 40px), 5.33333vw); aspect-ratio:1; }
+.gearslot .gearbase { position:absolute; inset:17%; opacity:.73; }
+.gearbase img,.gearbase svg { width:100%; height:100%; object-fit:contain; image-rendering:pixelated; }
+.gearslot .iitem img { transform:rotate(-40deg); }
+#sl_gadget .iitem img, #ri_gadget .iitem img { transform:none; }
+@media (max-width: 930px) {
+  #gunRack .rk .slotgun:not(.gearslot), #ri_gunRack .rk .slotgun:not(.gearslot) { width:21vw; }
+  #gunRack .slotgun.gearslot, #ri_gunRack .slotgun.gearslot { width:9.33vw; }
+  #gunRack, #ri_gunRack { gap:1vw; }
+}
+#gunRack .rk { position:relative; pointer-events:auto; }
+#gunRack .slotgun { width:max(calc(var(--s) * 90px), 12vw); height:auto; aspect-ratio:9 / 4; }   /* на больших экранах крупнее */
+@media (min-width: 1500px) { #gunRack .rk > i { font-size:var(--t0); } }   /* слоты крупнее — и цифра */
+#gunRack .iitem .iic { inset:0 !important; width:100% !important; height:100% !important; }   /* у иконки ствола свои поля: в узком слоте без отступа */
+#gunRack .rk > i { position:absolute; left:calc(var(--s) * 8px); top:calc(var(--s) * 6px); z-index:2; font-style:normal; font-size:var(--tm); line-height:1; color:var(--dim); pointer-events:none; }
+/* центр не уже этого: остальное место забирает склад справа (main.js fitStash растягивает клетки); у Латки центр шире — сетка крафта крупнее клеток склада */
+#trShow { flex:1 1 0; min-width:clamp(calc(var(--s) * 120px), 22vw, calc(var(--s) * 240px)); max-width:calc(var(--s) * 320px); align-items:stretch; gap:var(--p4); container-type:inline-size; }
+#trShow .insp { --insp:min(calc(100cqw - var(--s) * 12px), 50vh, var(--trv, calc(98vh - var(--s) * 182px - var(--rackh, calc(var(--s) * 72px))))); width:100%; }   /* --trv: main.js fitShow, чтобы центр не налезал на стойку стволов */
+#trShow .insp .iv { align-self:center; }
+#trShow.tight .insp .in { font-size:var(--tm); }   /* не влезает над стойкой: название мельче (main.js fitShow) */
+#stashScr.tfab #trShow .insp { --insp:min(calc(100cqw - var(--s) * 12px), var(--fabv, 22vh)); }
+#stashScr.tfab .trbuy { display:none; }
+#stashScr.tfab #trShow { min-width:clamp(calc(var(--s) * 120px), 28vw, calc(var(--s) * 320px)); }
+#stashScr.tfab .shopcol { width:clamp(calc(var(--s) * 120px), 22vw, calc(var(--s) * 260px)); }   /* книга рецептов короткая: колонка уже, склад шире */
+.trbuy { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--p6); }
+.trbuy.off { visibility:hidden; }
+.trbuy .trp { font-size:var(--t1); color:var(--gold); }
+#trShow .trbuy .btn { margin:0; }
+.trbuy .btn, .trbuy .trp { flex:none; white-space:nowrap; }
+@container (max-width: 390px) {
+  #trShow .trbuy .trp, #trShow .trbuy .btn { font-size:var(--tm); }
+}
+#trShow .itx { min-width:0; overflow-wrap:anywhere; }
+.trcraft.kpanel { padding:calc(var(--s) * 10px) !important; align-self:center; }
+.trcraft .craftbox { margin:0; }
+#trSide { flex:none; }
+#trSide .trtabs { margin:0 0 var(--p2); }
+#trSide:not(.vinv) > .trinv, #trSide.vinv > .trst { display:none; }
+/* плитки: чётное число колонок (ствол — две клетки, как в сетке склада): 4 в узкой колонке, 6 в широкой */
+#stashScr.tmode .shopcol .stashbody { container-type:inline-size; }
+.trtiles { display:grid; grid-template-columns:repeat(4, 1fr); gap:var(--p2); margin:var(--p1) 0 var(--p4); }
+@container (min-width: 420px) { .trtiles { grid-template-columns:repeat(6, 1fr); } }
+.trtile { aspect-ratio:1; min-width:0; position:relative; display:flex; align-items:center; justify-content:center; border:calc(var(--s) * 4px) solid transparent; border-image:var(--f-chip) 4 fill / calc(var(--s) * 4px) repeat; image-rendering:pixelated; cursor:pointer; font-size:var(--t1); color:var(--dim2); }
+.trtile:hover { border-image-source:var(--f-chiphov); }
+.trtile.sel { border-image-source:var(--f-chipsel); }
+.trtile.wide { grid-column:span 2; aspect-ratio:2 / 1; }
+.trtile img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; image-rendering:pixelated; pointer-events:none; }
+.trtile .tp { position:absolute; right:calc(var(--s) * -1px); bottom:calc(var(--s) * -2px); font-size:var(--tm); line-height:1; color:var(--gold); text-shadow:var(--out); white-space:nowrap; }
+.trtile.no img { opacity:.45; } .trtile.no .tp { color:var(--red); }
+.trtile.lock { cursor:default; } .trtile.lock:hover { border-image-source:var(--f-chip); }
 .itip { position:fixed; z-index:220; display:none; pointer-events:none; padding:var(--p1) var(--p4); font-size:var(--t0); max-width:calc(var(--s) * 200px); color:#d8ccc4; line-height:1.15; }
 .itip b { display:block; font-weight:normal; font-size:var(--t1); line-height:1.05; margin-bottom:var(--p1); } .itip small { color:var(--dim); font-size:var(--t0); } .itip .iuse { color:var(--green); margin-top:var(--p2); } .itip .ipr2 { color:var(--gold); margin-top:var(--p2); }
 /* ---------- катсцена перехода */
@@ -229,7 +359,7 @@ body.letterbox .lb { height:11vh; }
 .shopright { width:min(calc(var(--s) * 300px),42vw); padding:var(--p1); }
 .shophead { font-size:var(--t0); color:var(--dim); margin-bottom:var(--p4); display:flex; justify-content:space-between; }
 #shopCoins { color:var(--gold); }
-#shopLots { max-height:46vh; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--bev) var(--ink); }
+#shopLots { max-height:46vh; overflow:auto; }
 .lot { display:flex; align-items:center; gap:var(--p4); padding:var(--p1) var(--p4); margin:var(--p1) 0; cursor:pointer; }
 .lot:hover { border-image-source:var(--f-chiphov); transform:translateX(var(--p2)); }
 .lot.mod .lnm b { color:#c8a2ff; }
@@ -244,7 +374,7 @@ body.letterbox .lb { height:11vh; }
 #title { position:fixed; inset:0; z-index:30; background:#2a1440; overflow:hidden; cursor:pointer; transition:opacity .7s steps(7); }
 #title.leaving { opacity:0; }
 #titlebg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 60%; image-rendering:pixelated; }
-#titleart { position:absolute; right:0; bottom:0; height:70vh; width:auto; z-index:3; pointer-events:none; }   /* Санко справа, поверх «II»: место и размер ставит title.js (placeSanko) */
+#titleart { position:absolute; right:0; bottom:0; height:70vh; width:auto; z-index:3; pointer-events:none; image-rendering:pixelated; }   /* Санко справа, поверх «II»: место и размер ставит title.js (placeSanko); картинку пикселизирует pixelateArt */
 #titlelogocv { position:absolute; left:0; top:6%; z-index:2; pointer-events:none; image-rendering:pixelated; }   /* размер и место ставит title.js: целое увеличение пикселя арта */
 #titlelogo { display:none; position:absolute; left:0; right:0; top:6%; text-align:center; font-family:'SGPix','Tiny5',monospace; font-size:clamp(34px,8vw,150px); line-height:1; }
 #titlelogo .w { color:#ece8e0; } #titlelogo .o { color:#ff5a14; }
@@ -278,3 +408,119 @@ body.letterbox .lb { height:11vh; }
 .invcol h3.colhead .krv { font-size:var(--t0); }
 #modUpPop .ud span { display:block; margin-top:var(--p1); color:var(--dim); }
 .lvrow b { margin-right:var(--p3); }
+
+/* ---------- панель осмотра предмета (inspect.js): окно с 3D моделью, название, описание. У торговца — компактно, над прилавком */
+#ri_inspCol { --insp:min(calc(var(--s) * 210px), 42vh, 36vw); margin-top:calc(var(--s) * (var(--kb) + var(--kph) + 4) * 1px); }
+#inspCol { --insp:min(calc(var(--s) * 210px), 42vh, 36vw); }
+/* склад (не торговец): колонка осмотра убрана, окно с вещью всплывает у курсора (main.js popmode/popShow) */
+#stashScr.popmode #inspCol { display:none; }
+/* Скупка в том же виде, что склад: колонки продавца нет, её реплики и сообщения переезжают под кнопку продажи (main.js buildStash) */
+#stashScr.popmode #bSellAll { width:calc(var(--cell) * 10); white-space:normal; font-size:var(--t0); }
+/* реплики продавца и строка сообщений у Скупки — в левой колонке под «Назад», по ширине панели снаряжения */
+#stashScr.popmode #stashBody, #stashScr.popmode #stashNote { width:calc(var(--cell) * 6); max-width:calc(var(--cell) * 6); max-height:none; }
+/* чистый склад: в левой колонке остались бы только заголовок, деньги и «Назад» (панель снаряжения спрятана),
+   поэтому колонки нет — они строкой сверху, как у торговцев (main.js buildStash → класс cleanstash) */
+#stashScr.cleanstash { padding-top:calc(2vh + var(--s) * 34px); }
+#stashScr.cleanstash > .eqcol { position:absolute; left:2vw; right:2vw; top:2vh; flex-direction:row; flex-wrap:wrap; align-items:center; gap:var(--p8); }
+#stashScr.cleanstash > .eqcol h1, #stashScr.cleanstash > .eqcol h2 { margin:0; }
+#stashScr.cleanstash > .eqcol #bStashBack { margin:0 0 0 auto; }
+.inspop { position:fixed; left:0; top:0; z-index:30; display:none; pointer-events:none; }
+.inspop.on { display:block; }
+#stashScr .inspop .insp { --insp:min(calc(var(--s) * 150px), 26vh, 24vw); }
+.inspop .insp { background:#08070a; }            /* окно висит над сеткой склада: своя подложка, иначе клетки просвечивают */
+.inspop .insp .iv { background:#0c0a0c; }
+.inspop .insp .id { max-height:52vh; overflow:hidden; }
+#stashScr .inspop .insp .id { font-size:calc(var(--tm) * .85); }   /* описание в узком окне: мельче, иначе длинный текст обрезается по max-height */
+.insp { display:flex; flex-direction:column; gap:var(--p3); width:var(--insp); pointer-events:none; }
+.insp .iv { width:var(--insp); height:var(--insp); background:#0c0a0c; position:relative; flex:none; }
+.insp .iv canvas { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; display:block; }
+.insp .in { font-size:var(--t0); line-height:1.1; min-height:1.1em; }
+.insp .id { font-size:var(--tm); color:var(--dim); line-height:1.3; }
+.insp .id .iu { color:#8ad06a; } .insp .id .it { color:#e8be68; } .insp .id .ix { color:var(--fg); margin-top:var(--p2); } .insp .id .ip { margin-top:var(--p2); }
+.shopcol { --insp:min(calc(var(--s) * 70px), 16vh); }   /* размер окна осмотра у торговца: им же считается высота прилавка */
+.insp.compact { flex-direction:row; width:auto; margin-bottom:var(--p3); }
+.insp.compact .itx { flex:1; min-width:0; }
+.shopcol .insp.compact ~ .stashbody { max-height:calc(68vh - var(--insp) - var(--p8)); }
+
+/* ---------- по листу автора (2026-11-30): прокрутка, шапки колонок, варианты ответа */
+::-webkit-scrollbar { width:calc(var(--s) * 10px); height:calc(var(--s) * 10px); }
+::-webkit-scrollbar-track { border:calc(var(--s) * 3px) solid transparent; border-image:var(--f-strack) 3 fill / calc(var(--s) * 3px) stretch; image-rendering:pixelated; }
+::-webkit-scrollbar-thumb { border:calc(var(--s) * 3px) solid transparent; border-image:var(--f-sthumb) 3 fill / calc(var(--s) * 3px) stretch; image-rendering:pixelated; min-height:calc(var(--s) * 14px); }
+::-webkit-scrollbar-thumb:hover { filter:brightness(1.15); }
+::-webkit-scrollbar-button:single-button:vertical { height:calc(var(--s) * 10px); background-size:100% 100%; background-repeat:no-repeat; image-rendering:pixelated; }
+::-webkit-scrollbar-button:single-button:vertical:decrement { background-image:var(--f-sup); }
+::-webkit-scrollbar-button:single-button:vertical:increment { background-image:var(--f-sdn); }
+::-webkit-scrollbar-corner { background:transparent; }
+.invcol h3.colhead { border:calc(var(--s) * 4px) solid transparent; border-image:var(--f-chip) 4 fill / calc(var(--s) * 4px) repeat; image-rendering:pixelated; padding:0 var(--p3); align-self:stretch; align-items:center; }
+/* варианты ответа (автор): столбиком слева от окна реплики, вплотную, по низу окна; окно при выборе не меняет высоту */
+#cineDlg.kpanel .cineOpts { position:absolute; right:calc(100% + var(--p6)); bottom:0; display:flex; flex-direction:column; align-items:stretch; gap:var(--p3); width:max-content; max-width:min(26vw, calc(var(--s) * 200px)); margin:0 !important; }
+#cineDlg .cineOpt { flex:0 0 auto; box-sizing:border-box; display:flex; align-items:center; gap:var(--p3); padding:0 var(--p4) !important; }
+#cineDlg .cineOpt kbd { margin:0; font-size:var(--tm); color:var(--dim); }
+#cineDlg .cineOpt.on kbd { color:var(--gold); }
+#cineDlg .cineOpt:hover { color:var(--fg); }
+#cineDlg .cineOpt { border-style:solid; border-color:transparent; border-width:calc(var(--s) * 4px) calc(var(--s) * 5px); border-image:var(--f-opt) 4 5 fill / calc(var(--s) * 4px) calc(var(--s) * 5px) repeat; image-rendering:pixelated; padding:0 var(--p3); }
+#cineDlg .cineOpt.on { border-image-source:var(--f-optsel); }
+.insp .id:empty, .insp .in:empty { display:none; }
+
+/* ---------- компоновка по рефу автора: панели с вкладкой-заголовком (pixui.js kitPanel), сетка линиями с точками, слоты, осмотр */
+.kpanel { position:relative; background-repeat:no-repeat; image-rendering:pixelated; padding:calc(var(--s) * (var(--kb) + var(--kph) + 4) * 1px) calc(var(--s) * (var(--kb) + 4) * 1px) calc(var(--s) * (var(--kb) + 4) * 1px) !important; }
+.kpanel > .ktitle { position:absolute; left:calc(var(--s) * (var(--kb) + 5) * 1px); top:calc(var(--s) * var(--kb) * 1px); height:calc(var(--s) * var(--kph) * 1px); display:flex; align-items:center; gap:var(--p3); font-size:var(--t0); white-space:nowrap; color:var(--fg); }
+.kpanel > .ktitle:empty { display:none; }
+/* вкладки-ушки (pixui.js kitTabs, автор 2026-12-09, как в Deus Ex): выбранная — поднятое ушко, остальные мельче и темнее; позиции ставит pixui */
+.kpanel > .ktabs { position:absolute; left:0; top:0; right:0; height:calc(var(--s) * 27px); pointer-events:none; }
+.kpanel > .ktabs > .ktab { position:absolute; top:calc(var(--s) * 2px); height:calc(var(--s) * 20px); display:flex; align-items:center; justify-content:center; margin:0; padding:0; border:none; background:none; font-family:inherit; font-size:var(--ktf, var(--tm)); color:var(--dim); white-space:nowrap; cursor:pointer; pointer-events:auto; }
+.kpanel > .ktabs > .ktab:hover { color:var(--fg); }
+.kpanel > .ktabs > .ktab.on { top:calc(var(--s) * 5px); color:var(--fg); cursor:default; }
+.kpanel > .ktabs > .ktab span { display:inline-flex; align-items:center; gap:var(--p3); }
+.kpanel > .ktabs > .ktab .krv { font-size:var(--tm); }
+/* виды под ушками: размер панели задаёт первый (инвентарь), остальные лежат поверх него */
+.kviews { position:relative; align-self:stretch; }
+.kviews > .kview { display:flex; flex-direction:column; align-items:flex-start; gap:var(--p1); }
+.kviews > .kview:not(:first-child) { position:absolute; inset:0; overflow:hidden; }
+.kviews > .kview:not(.on) { visibility:hidden; }
+#riVal:not(:empty) { align-self:flex-end; margin-top:var(--p2); }
+.kimp { align-items:stretch !important; gap:var(--p4) !important; }
+.kimp .ksil { flex:1 1 0; min-height:0; display:flex; justify-content:center; align-items:center; overflow:hidden; }
+.kimp .ksil canvas { flex:none; image-rendering:pixelated; }   /* размер ставит raidinv.js drawSilhouette, ровно ×PIX.S */
+.kimp .ksil canvas:not([width]) { display:none; }   /* картинки силуэта ещё нет */
+.kimplist { display:flex; flex-direction:column; gap:var(--p1); font-size:var(--tm); }
+.kimplist .kir { display:flex; align-items:center; gap:var(--p3); }
+.kimplist .kir img { width:calc(var(--s) * 14px); height:calc(var(--s) * 14px); object-fit:contain; image-rendering:pixelated; }
+.kimplist .kir small { color:var(--dim); font-size:var(--tm); margin-left:auto; }
+/* бафы за забег — столбиком клеток 1×1, не влезли — следующий столбик */
+.kbuffs { display:flex; flex-direction:column; flex-wrap:wrap; align-content:flex-start; gap:var(--p1); height:100%; }
+.kbuff { width:var(--cell); height:var(--cell); flex:none; }
+.kbuff canvas { width:100%; height:100%; image-rendering:pixelated; display:block; }
+.kpanel > .ktitle .krv { font-size:var(--tm); }
+.kpanel.kcol { display:flex; flex-direction:column; align-items:flex-start; gap:var(--p1); }
+.kpanel h3:first-of-type { margin-top:0; }
+.insp:not(.compact) { box-sizing:border-box; width:calc(var(--insp) + var(--s) * 12px); border:calc(var(--s) * 6px) solid transparent; border-image:var(--f-kpan) 8 fill / calc(var(--s) * 6px) repeat; image-rendering:pixelated; padding:var(--p2); gap:var(--p2); }
+.insp:not(.compact) .iv { width:calc(var(--insp) - var(--s) * 4px); height:calc(var(--insp) - var(--s) * 4px); border:calc(var(--s) * 9px) solid transparent; border-image:var(--f-kwin) 10 fill / calc(var(--s) * 9px) repeat; image-rendering:pixelated; box-sizing:border-box; background:none; }
+.insp:not(.compact) .in { border:calc(var(--s) * 4px) solid transparent; border-image:var(--f-kbar) 5 fill / calc(var(--s) * 4px) repeat; image-rendering:pixelated; padding:0 var(--p3); min-height:calc(var(--s) * 18px); display:flex; align-items:center; }
+.insp:not(.compact) .id { border:calc(var(--s) * 4px) solid transparent; border-image:var(--f-kbox) 6 fill / calc(var(--s) * 4px) repeat; image-rendering:pixelated; padding:var(--p2) var(--p3); min-height:calc(var(--s) * 48px); }
+.insp:not(.compact) .in:empty, .insp:not(.compact) .id:empty { display:block; }
+
+/* ---------- подсказки управления в меню (hints.js): клавиши клавишами, кнопки мыши мышкой */
+#khints { position:fixed; left:50%; bottom:var(--p6); transform:translateX(-50%); z-index:230; display:none; gap:var(--p12); align-items:center; pointer-events:none; font-size:var(--tm); color:var(--dim); white-space:nowrap; }
+#khints .kh { display:flex; align-items:center; gap:var(--p1); }
+#khints .kh > span { margin-left:var(--p2); }
+#khints kbd { font-size:var(--tm); margin:0; }
+#khints b { font-weight:normal; color:var(--dim2); margin:0 var(--p1); }
+#khints small { font-size:var(--tm); color:var(--gold); margin-left:var(--p1); }
+.kmouse { display:inline-block; flex:none; width:calc(var(--s) * 7px); height:calc(var(--s) * 10px); background-size:100% 100%; background-repeat:no-repeat; image-rendering:pixelated; }
+.kmouse.l { background-image:var(--f-mousel); } .kmouse.r { background-image:var(--f-mouser); } .kmouse.m { background-image:var(--f-mousem); }
+/* выноска вещи на полу (floorloot.js): чёрная плашка, янтарная рамка модели, имя и подсказки E */
+#fcall { position:fixed; left:0; top:0; z-index:6; pointer-events:none; display:none; }
+#fcall .fcl { position:absolute; left:0; top:0; image-rendering:pixelated; }
+#fcall .fcb { position:absolute; display:flex; align-items:center; gap:0; padding:0; white-space:nowrap; }
+#fcall .fcw { position:relative; flex:none; border:var(--p1) solid #e8be68; background:#0a0809; line-height:0; }
+#fcall .fcm { display:block; width:calc(var(--s) * 60px); height:calc(var(--s) * 60px); image-rendering:pixelated; }
+#fcall .fcf { display:none; position:absolute; left:calc(var(--s) * 3px); right:calc(var(--s) * 3px); bottom:calc(var(--s) * 3px); height:calc(var(--s) * 4px); background:#120c08; border:var(--p1) solid #e8be68; }
+#fcall .fcf i { display:block; height:100%; width:0; background:#e8be68; }
+#fcall .fct { display:flex; flex-direction:column; align-items:flex-start; gap:calc(var(--s) * 3px); }
+#fcall .fcn { padding-left:calc(var(--s) * 6px); font-size:var(--t1); line-height:1; text-shadow:var(--p1) var(--p1) 0 #12060a; }
+#fcall .fcu { position:relative; align-self:stretch; height:var(--p1); margin-top:calc(var(--s) * 2px); background:#e8be68; }
+#fcall .fcu::after { content:''; position:absolute; right:0; top:0; width:var(--p1); height:calc(var(--s) * 10px); background:#e8be68; transform-origin:top right; transform:rotate(-45deg); }
+#fcall .fchs { display:flex; flex-direction:column; gap:calc(var(--s) * 2px); padding-left:calc(var(--s) * 6px); }
+#fcall .fch { display:flex; align-items:center; gap:calc(var(--s) * 3px); font-size:var(--tm); line-height:1; color:#cfc5b6; text-shadow:var(--p1) var(--p1) 0 #12060a; }
+#fcall .fch kbd { margin:0; font-size:var(--tm); }

@@ -140,6 +140,10 @@ export class PS1Post {
       uniforms: this.uniforms, depthTest: false, depthWrite: false,
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: `
+        #ifdef NAV_HOLO
+          uniform sampler2D tDepot;
+          uniform float uSurface;
+        #endif
         uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uFade, uHurt, uLow, uTime, uFlash, uDither, uSlow;
         varying vec2 vUv;
         float bayer(vec2 p){
@@ -171,6 +175,20 @@ export class PS1Post {
           // 15-бит + Байер
           float d = bayer(px) * uDither;
           c = floor(c * 31.0 + 0.5 + d) / 31.0;
+          #ifdef NAV_HOLO
+            float edge = smoothstep(0.35,1.12,length((uv-vec2(0.66,0.5))*vec2(1.92,1.47)));
+            float cover = max(1.0-smoothstep(0.18,0.49,uv.x),edge*0.83);
+            // Два цвета проекции. Фон берём из уже отрисованного кадра депо.
+            vec3 phosphor = vec3(0.24, 1.0, 0.95);
+            vec3 weights = vec3(0.25, 0.60, 0.15);
+            float light = dot(c,weights);
+            float ink = clamp((light-0.09)*1.5,0.0,1.0);
+            ink *= 1.0 - 0.16 * step(3.0,mod(gl_FragCoord.y,4.0));
+            ink *= (1.0-cover)*uSurface;
+            float depot = dot(toSRGB(max(texture2D(tDepot,vUv).rgb,vec3(0.0))),weights);
+            float opacity = mix(0.70,0.85,ink);
+            c = phosphor * mix(sqrt(clamp(depot,0.0,1.0)),ink,opacity);
+          #endif
           c *= (1.0 - uFade);
           gl_FragColor = vec4(c, 1.0);
         }`,
@@ -185,6 +203,7 @@ export class PS1Post {
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(f.bw, f.bh, false);
     this.rt.setSize(W, H);
+    this.lastScene = null;
     this.uniforms.uRes.value.set(W, H);
     this.aspect = W / H;
     PS1.uniforms.uSnap.value.set(W * 0.6, H * 0.6);
@@ -193,6 +212,7 @@ export class PS1Post {
   render(scene, camera) {
     const r = this.renderer;
     r.setRenderTarget(this.rt); r.clear(); r.render(scene, camera);
+    this.lastScene = scene;
     r.setRenderTarget(null); r.render(this.scene, this.cam);
   }
 }

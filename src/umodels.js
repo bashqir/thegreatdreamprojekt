@@ -5,6 +5,7 @@
 //   textures: [dataURL], token: { img, h, thick, thr, res, edge, back, glow, flat } — исходник жетона для пересборки
 import * as THREE from 'three';
 import { patchMaterial } from './ps1.js';
+const FINE_MAT = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
 // ---------------------------------------------------------------- base64 ⇄ массивы
 export function b64of(arr) {
@@ -56,8 +57,10 @@ export function modelItem(B, it, doc, X, Z, rad, Y0 = 0) {
   const s = +it.s > 0 ? +it.s : 1, y = (it.y || 0) + Y0, G = geosOf(doc), M = matsOf(doc);
   B._recOff = (B._recOff || 0) + 1;   // в запись комнаты — элементом «model», а не россыпью треугольников
   try {
-    G.forEach((g0, i) => { const g = g0.clone(); if (s !== 1) g.scale(s, s, s); g.rotateY(rad); g.translate(X, y, Z); B.addStatic(g, M[i]); });
-    if (it.solid !== false) { const [w, h, d] = (doc.size || [1, 1, 1]).map((v) => v * s); if (w > 0.05 && h > 0.05 && d > 0.05) B.solidBox(X, y + h / 2, Z, w, h, d, null, 0xffffff, { hide: true, ry: rad }); }
+    // fine — треугольники модели в мире для точной проверки пуль (не в сцене, только для луча)
+    const fine = new THREE.Group();
+    G.forEach((g0, i) => { const g = g0.clone(); if (s !== 1) g.scale(s, s, s); g.rotateY(rad); g.translate(X, y, Z); B.addStatic(g, M[i]); fine.add(new THREE.Mesh(g, FINE_MAT)); });
+    if (it.solid !== false) { const [w, h, d] = (doc.size || [1, 1, 1]).map((v) => v * s); if (w > 0.05 && h > 0.05 && d > 0.05) B.solidBox(X, y + h / 2, Z, w, h, d, null, 0xffffff, { hide: true, ry: rad, fine }); }
   } finally { B._recOff--; }
 }
 

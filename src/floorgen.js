@@ -21,7 +21,7 @@ const CLASS_CAP = { trial: 99, fight: 3, reward: 1, trade: 2, rest: 1 };
 // оружейный прилавок (wshop) — тоже лавка: на этаже лавка одна (game.js oneLavka), поэтому здесь только мастерская
 const WEAPON_ROOMS = ['forge'];
 export const COMBAT_TYPES = new Set(['normal', 'lshape', 'tshape', 'cross', 'colonnade', 'columns', 'corridor', 'vault', 'mini', 'duel', 'champion', 'arena', 'mutator', 'nest', 'hives', 'switches', 'timedfight', 'trap', 'boss']);
-export const PEACE_TYPES = new Set(['transit', 'tut', 'start', 'shop', 'treasure', 'mystery', 'secret', 'wshop', 'vending', 'sacrifice', 'quiet', 'forge', 'augment']);
+export const PEACE_TYPES = new Set(['transit', 'tut', 'start', 'point', 'shop', 'treasure', 'mystery', 'secret', 'wshop', 'vending', 'sacrifice', 'quiet', 'forge', 'augment']);
 
 function pickSpecialType(used, clsUsed) {
   const av = SPECIAL_ROOMS.filter((s) => (used[s.t] || 0) < s.max && (clsUsed[s.cls] || 0) < (CLASS_CAP[s.cls] ?? 99));
@@ -31,7 +31,61 @@ function pickSpecialType(used, clsUsed) {
   return av[av.length - 1].t;
 }
 
+function assignRoles(cells) {
+  const list = [...cells.values()].filter((c) => c.type === 'normal');
+  const dead = (arr) => arr.filter((c) => c.doors.filter(Boolean).length === 1);
+  const de = dead(list);
+  const boss = (de.length ? de : list).slice().sort((a, b) => b.dist - a.dist)[0]; boss.type = 'boss';
+  const rest = list.filter((c) => c !== boss);
+  const shop = dead(rest).length ? pick(dead(rest)) : pick(rest); shop.type = 'shop';
+  const rest2 = rest.filter((c) => c !== shop);
+  const tre = dead(rest2).length ? pick(dead(rest2)) : pick(rest2); tre.type = 'treasure';
+  { const pool = list.filter((c) => c.type === 'normal'); if (pool.length && RNG() < 0.25) pick(pool).type = 'augment'; }
+  let normals = shuffle(list.filter((c) => c.type === 'normal'));
+  const totalFree = normals.length;
+  const normalCount = Math.max(1, Math.round(totalFree * rand(0.5, 0.6)));
+  const shapes = ['lshape', 'tshape', 'cross', 'colonnade'];
+  for (let i = 0; i < normalCount && i < totalFree; i++) normals[i].type = RNG() < 0.2 ? 'mini' : RNG() < 0.55 ? 'normal' : pick(shapes);
+  const used = {}, clsUsed = {};
+  let wIdx = -1;
+  if (totalFree > normalCount) { wIdx = normalCount; const wt = pick(WEAPON_ROOMS); normals[wIdx].type = wt; used[wt] = 1; }
+  for (let i = normalCount; i < totalFree; i++) {
+    if (i === wIdx) continue;
+    const t = pickSpecialType(used, clsUsed);
+    if (!t) { normals[i].type = 'normal'; continue; }
+    normals[i].type = t; used[t] = (used[t] || 0) + 1;
+    const d = SPECIAL_ROOMS.find((s) => s.t === t); if (d) clsUsed[d.cls] = (clsUsed[d.cls] || 0) + 1;
+  }
+}
+
+// Один этаж башни. Центральное ядро, четыре угловых кабинета и 20 фасадов.
+// Тайники входят в 25 клеток. До открытия соседние проёмы скрыты.
+export function generateOffice() {
+  const x = Math.floor(GW / 2), y = Math.floor(GH / 2);
+  const cells = new Map(), key = (i,j) => i + ',' + j;
+  const corners = shuffle([[-2,-2], [2,-2], [-2,2], [2,2]]);
+  const hidden = corners.slice(0, RNG() < .5 ? 1 : 2);
+  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+    const type = !i && !j ? 'start' : hidden.some(([u,v]) => u === i && v === j) ? 'secret' : 'normal';
+    cells.set(key(x+i,y+j), { x:x+i, y:y+j, dist:Math.abs(i)+Math.abs(j), type, doors:[], secret:[] });
+  }
+  for (const c of cells.values()) {
+    c.doors = DIRS.map(([dx,dy],s) => {
+      const n = cells.get(key(c.x+dx,c.y+dy));
+      if (n?.type === 'secret') { c.secret.push(s); return false; }
+      return !!n;
+    });
+  }
+  // Спуск на B1 занимает одну внутреннюю клетку. Все внешние окна остаются.
+  const [dx,dy] = pick([[-1,-1],[1,-1],[-1,1],[1,1]]);
+  cells.get(key(x+dx,y+dy)).type='point';
+  assignRoles(cells);
+  for (const c of cells.values()) prepCell(c);
+  return { cells, key, start:{x,y}, officeGrid:true };
+}
+
 export function generateFloor(zoneIdx, opts = {}) {
+  if (opts.office) return generateOffice();
   const secretCount = 1 + (RNG() < 0.5 ? 1 : 0);
   // комнат больше с каждой зоной глубже — как в первой SCAPEGOAT: 13 + (этаж−1)·(2…5), до 25 вместе с тайниками
   const target = clamp(13 + (zoneIdx - 1) * randi(2, 5), 13, 25 - secretCount);
@@ -71,30 +125,7 @@ export function generateFloor(zoneIdx, opts = {}) {
   // BFS от старта
   const start = cells.get(key(cx, cy)); start.dist = 0; const bq = [start];
   while (bq.length) { const c = bq.shift(); for (let d = 0; d < 4; d++) { if (!c.doors[d]) continue; const n = cells.get(key(c.x + DIRS[d][0], c.y + DIRS[d][1])); if (n && n.dist === undefined) { n.dist = c.dist + 1; bq.push(n); } } }
-  const list = [...cells.values()].filter((c) => c.type !== 'start');
-  const dead = (arr) => arr.filter((c) => c.doors.filter(Boolean).length === 1);
-  const de = dead(list);
-  const boss = (de.length ? de : list).slice().sort((a, b) => b.dist - a.dist)[0]; boss.type = 'boss';
-  const rest = list.filter((c) => c !== boss);
-  const shop = dead(rest).length ? pick(dead(rest)) : pick(rest); shop.type = 'shop';
-  const rest2 = rest.filter((c) => c !== shop);
-  const tre = dead(rest2).length ? pick(dead(rest2)) : pick(rest2); tre.type = 'treasure';
-  { const pool = list.filter((c) => c.type === 'normal'); if (pool.length && RNG() < 0.25) pick(pool).type = 'augment'; }
-  let normals = shuffle(list.filter((c) => c.type === 'normal'));
-  const totalFree = normals.length;
-  const normalCount = Math.max(1, Math.round(totalFree * rand(0.5, 0.6)));
-  const shapes = ['lshape', 'tshape', 'cross', 'colonnade'];
-  for (let i = 0; i < normalCount && i < totalFree; i++) normals[i].type = RNG() < 0.2 ? 'mini' : RNG() < 0.55 ? 'normal' : pick(shapes);
-  const used = {}, clsUsed = {};
-  let wIdx = -1;
-  if (totalFree > normalCount) { wIdx = normalCount; const wt = pick(WEAPON_ROOMS); normals[wIdx].type = wt; used[wt] = 1; }
-  for (let i = normalCount; i < totalFree; i++) {
-    if (i === wIdx) continue;
-    const t = pickSpecialType(used, clsUsed);
-    if (!t) { normals[i].type = 'normal'; continue; }
-    normals[i].type = t; used[t] = (used[t] || 0) + 1;
-    const d = SPECIAL_ROOMS.find((s) => s.t === t); if (d) clsUsed[d.cls] = (clsUsed[d.cls] || 0) + 1;
-  }
+  assignRoles(cells);
   // секретки: слот граничит только с хозяином, вход — взрывом стены
   const hosts = shuffle([...cells.values()].filter((c) => ['normal', 'shop', 'treasure', 'lshape', 'mini'].includes(c.type)));
   let made = 0;
@@ -179,7 +210,7 @@ export function prepCell(c) {
     lshape: [R(18, 24), R(18, 24)], tshape: [R(18, 24), R(18, 24)], cross: [R(18, 24), R(18, 24)], corridor: [R(26, 32), R(11, 13)], colonnade: [R(24, 30), R(11, 13)],
     arena: [R(20, 24), R(20, 24)], mutator: [R(20, 24), R(20, 24)], nest: [R(16, 20), R(16, 20)], duel: [R(16, 20), R(16, 20)], vault: [R(16, 20), R(16, 20)],
     trap: [R(14, 18), R(14, 18)], sacrifice: [11, 11], quiet: [11, 11], forge: [12, 12], augment: [12, 12], switches: [R(17, 21), R(17, 21)],
-    hives: [R(19, 24), R(19, 24)], timedfight: [R(17, 21), R(17, 21)], mini: [R(9, 12), R(9, 12)],
+    hives: [R(19, 24), R(19, 24)], timedfight: [R(17, 21), R(17, 21)], mini: [R(9, 12), R(9, 12)], point: [R(18, 22), R(18, 22)],
   }[T] || [R(14, 26), R(14, 26)];
   c.w = sz[0]; c.d = sz[1];
   if (c.big) { c.w = R(42, 54); c.d = R(40, 52); }

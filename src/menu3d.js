@@ -1,7 +1,5 @@
 // Главное меню: вращающаяся планета (день/ночь, огни городов, очаги пост-андрогенных бедствий, облака, атмосфера),
 // орбиты со спутниками, метки 10 зон и дуги маршрута забега.
-// Голограмма (setHolo) — экран Системы навигации в депо: планета как проекция терминала — голубые контуры суши, сетка,
-// строки развёртки, бегущая полоса и мерцание; без звёзд и облаков. Холст накладывается «экраном» (CSS screen) поверх депо.
 import * as THREE from 'three';
 import { fbm, hash2 } from './util.js';
 import { ZONES, ZONE_IDS } from './zones.js';
@@ -67,27 +65,10 @@ export class MenuGlobe {
     const tx = planetTextures();
     this.light = new THREE.Vector3(-0.6, 0.35, 0.72).normalize();
     this.planetMat = new THREE.ShaderMaterial({
-      uniforms: { tDay: { value: tx.day }, tNight: { value: tx.night }, tRot: { value: tx.rot }, uL: { value: this.light }, uT: { value: 0 }, uHolo: { value: 0 }, uRes: { value: new THREE.Vector2(480, 270) } },
+      uniforms: { tDay: { value: tx.day }, tNight: { value: tx.night }, tRot: { value: tx.rot }, uL: { value: this.light }, uT: { value: 0 } },
       vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position,1.); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `uniform sampler2D tDay, tNight, tRot; uniform vec3 uL; uniform float uT, uHolo; uniform vec2 uRes; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      fragmentShader: `uniform sampler2D tDay, tNight, tRot; uniform vec3 uL; uniform float uT; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
         void main(){
-          if (uHolo > 0.5) {
-            // голограмма: суша — тусклая заливка и яркий контур, сетка 15°, кромка; очаги бедствий — рыжие; развёртка и мерцание
-            vec3 dc = texture2D(tDay, vUv).rgb;
-            float land = step(0.17, dc.r);
-            float coast = clamp(fwidth(land), 0.0, 1.0);
-            float deep = clamp(fwidth(floor(dc.b * 255.0 / 7.0)), 0.0, 1.0) * (1.0 - land);   // изобаты океана
-            float city = step(0.3, texture2D(tNight, vUv).r) * land;
-            vec2 f = abs(fract(vUv * vec2(24.0, 12.0) + 0.5) - 0.5);
-            float grid = max(1.0 - smoothstep(0.0, 0.05, f.x), 1.0 - smoothstep(0.0, 0.05, f.y));
-            float rim = pow(1.0 - max(dot(normalize(vN), vV), 0.0), 2.2);
-            float rot = texture2D(tRot, vUv).r * land; float pulse = 0.55 + 0.45 * sin(uT * 1.7 + vUv.x * 40.0);
-            float scan = 0.62 + 0.38 * step(0.5, fract(gl_FragCoord.y * 0.5));
-            float sweep = exp(-pow((fract(gl_FragCoord.y / uRes.y * 0.8 + uT * 0.11) - 0.5) * 12.0, 2.0));
-            float flick = 0.92 + 0.08 * sin(uT * 47.0) * sin(uT * 13.0);
-            vec3 c = vec3(0.28, 0.82, 1.0) * (0.05 + land * 0.24 + coast * 1.0 + deep * 0.3 + grid * 0.14 + rim * 0.85 + city * 0.6) + vec3(1.0, 0.42, 0.14) * rot * pulse * 0.55;
-            gl_FragColor = vec4(c * scan * flick * (1.0 + sweep * 0.7), 1.0); return;
-          }
           float d = dot(normalize(vN), uL); float day = smoothstep(-0.12, 0.25, d);
           vec3 c = texture2D(tDay, vUv).rgb * (0.08 + 1.05 * max(d, 0.0));
           vec3 lights = texture2D(tNight, vUv).rgb * (1.0 - day) * 1.4;
@@ -150,16 +131,6 @@ export class MenuGlobe {
     const f = pixelFit(this.cv, Math.max(270, Math.round(innerHeight * (devicePixelRatio || 1) / 2)));
     this.r.setPixelRatio(1); this.r.setSize(f.w, f.h, false);
     this.cam.aspect = f.w / f.h; this.cam.updateProjectionMatrix();
-    this.planetMat.uniforms.uRes.value.set(f.w, f.h);
-  }
-  // голограмма терминала (экран навигации) или обычная планета (итоги рейда).
-  // view — где центр планеты в кадре у голограммы: { sx, sy — доли от центра экрана к краю (sx > 0 — правее, sy > 0 — выше), z — отдаление камеры }
-  setHolo(on, view = null) {
-    on = !!on; this.view = on ? view : null; if (this.holo === on) return; this.holo = on;
-    this.planetMat.uniforms.uHolo.value = on ? 1 : 0;
-    this.clouds.visible = !on; this.stars.visible = !on;
-    this.scene.background = new THREE.Color(on ? 0x000000 : 0x020306);
-    this.cv.classList.toggle('holo', on); this.labels.classList.toggle('holo', on);
   }
   // маршрут: дуги по большому кругу, по которым бегут огоньки. edges — свои пары [откуда, куда] (дороги от точки высадки);
   // без них — по порядку маршрута; quiet — без прокрута планеты (смена точки высадки на том же экране)
@@ -227,14 +198,6 @@ export class MenuGlobe {
     // камера чуть дышит; планета справа
     const ie = easeOut(this.introT);
     let cx = -1.25 + Math.sin(this.t * 0.07) * 0.05, cy = 0.1 + Math.sin(this.t * 0.05) * 0.04, cz = 5.6 + (1 - ie) * 16, lx = -1.25, ly = 0, fov = 32 + (1 - ie) * 18;
-    // голограмма на экране навигации: своё место в кадре (над кнопкой или справа от карточек), плавно
-    const V = this.view, th = Math.tan(16 * Math.PI / 180);
-    if (V) {
-      this.vk ||= { sx: 1.25 / (5.6 * th * this.cam.aspect), sy: 0, z: 5.6 };
-      const k = Math.min(1, dt * 3); for (const a of ['sx', 'sy', 'z']) this.vk[a] += ((V[a] ?? 0) - this.vk[a]) * k;
-      const hz = this.vk.z * th; lx = -this.vk.sx * hz * this.cam.aspect; ly = -this.vk.sy * hz;
-      cx = lx + Math.sin(this.t * 0.07) * 0.05; cy = 0.1 + ly; cz = this.vk.z + (1 - ie) * 16;
-    } else this.vk = null;
     this.group.scale.setScalar(1);
     this.cam.rotation.z = 0;
     if (D) {

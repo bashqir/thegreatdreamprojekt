@@ -23,6 +23,11 @@ function build() {
 @keyframes termGl { 0% { opacity: 1; } 47% { opacity: .25; } 52% { opacity: 1; transform: translateX(var(--p1)); } 55% { transform: none; } 80% { opacity: .6; } }
 #termDlg .t-ft { color: #3a8aa8; text-transform: uppercase; display: flex; justify-content: space-between; border-top: var(--p1) solid #1e5a70; padding: var(--p2) var(--p6) var(--p2); }
 #termDlg .t-blink { animation: termBlink 1s steps(2) infinite; }
+#termDlg .t-opt { padding: var(--p2) var(--p3); margin: var(--p2) 0; cursor: pointer; border-left: var(--p1) solid #1e5a70; color: #6fb4cc; }
+#termDlg .t-opt b { color: #9ee6ff; font-weight: normal; text-transform: uppercase; }
+#termDlg .t-opt.sel { background: rgba(58,216,240,.13); border-left-color: #3ad8f0; }
+#termDlg .t-opt.sel b { color: #e8fcff; }
+#termDlg .t-opt .t-sub { display: block; margin-top: var(--p1); color: #4a9ab8; }
 @keyframes termBlink { 50% { opacity: 0; } }`;
   document.head.append(st);
   el = document.createElement('div'); el.id = 'termDlg';
@@ -51,18 +56,70 @@ export function openTerminal(pr) {
   const n = pickNews(pr);
   el.querySelector('.t-src').innerHTML = markup(n.src); el.querySelector('.t-date').innerHTML = markup(n.date || '');
   el.querySelector('.t-title').innerHTML = markup(n.title);
-  const body = el.querySelector('.t-body'); body.innerHTML = n.body.map((p) => `<p>${markup(p)}</p>`).join(''); body.scrollTop = 0;
+  el.querySelector('.t-ft').firstElementChild.textContent = '';
+  const body = el.querySelector('.t-body'); body.innerHTML = n.body.map((p) => `<p>${markup(p)}</p>`).join(''); body.scrollTop = 0; body.onclick = null;
   W.mode = 'term'; input.unlock(); hud.prompt(null);
   el.classList.add('on');
-  audio.play('btn1', { vol: 0.45, rev: 0.2, rate: 0.8 });
+  audio.cue('click', 'btn1', { vol: 0.45, rev: 0.2, rate: 0.8 });
 }
 export function closeTerminal() {
   if (!el || W.mode !== 'term') return;
   el.classList.remove('on');
   W.mode = 'play';
-  audio.play('btn0', { vol: 0.3, rev: 0, rate: 0.9 });
+  audio.cue('tick', 'btn0', { vol: 0.3, rev: 0, rate: 0.9 });
   input.lock(document.getElementById('gl'));
 }
+// терминал эвакуации: тот же оверлей, но список пунктов. Пункты и их действия готовит game.js
+let evac = null;
+export function openEvac(opts) {
+  if (W.mode !== 'play' || !opts || !opts.length) return;
+  if (!el) build();
+  el.querySelector('.t-src').textContent = 'ТЕРМИНАЛ ЭВАКУАЦИИ';
+  el.querySelector('.t-date').textContent = '';
+  el.querySelector('.t-title').textContent = 'Куда дальше?';
+  el.querySelector('.t-ft').firstElementChild.textContent = 'W/S — выбор · E — подтвердить';
+  const body = el.querySelector('.t-body');
+  body.innerHTML = '<p>Канал с Убежищем открыт. Маршрут можно выбрать здесь.</p>' +
+    opts.map((o, i) => `<div class="t-opt${i ? '' : ' sel'}" data-i="${i}"><b>${esc(o.nm)}</b>${o.sub ? `<span class="t-sub">${esc(o.sub)}</span>` : ''}</div>`).join('');
+  body.scrollTop = 0;
+  body.onclick = (e) => { const d = e.target.closest && e.target.closest('.t-opt'); if (!d || !evac) return; evacSel(+d.dataset.i); evacGo(); };
+  evac = { sel: 0, opts };
+  W.mode = 'evac'; input.unlock(); hud.prompt(null);
+  el.classList.add('on');
+  audio.cue('click', 'btn1', { vol: 0.45, rev: 0.2, rate: 0.8 });
+}
+function evacSel(i) {
+  if (!evac) return;
+  evac.sel = (i + evac.opts.length) % evac.opts.length;
+  const body = el.querySelector('.t-body'); let node = null;
+  body.querySelectorAll('.t-opt').forEach((d, k) => { d.classList.toggle('sel', k === evac.sel); if (k === evac.sel) node = d; });
+  if (node && node.scrollIntoView) node.scrollIntoView({ block: 'nearest' });
+}
+function evacHide() {
+  evac = null;
+  if (el) { el.classList.remove('on'); el.querySelector('.t-body').onclick = null; }
+}
+export function closeEvac() {
+  if (!evac || W.mode !== 'evac') return;
+  evacHide(); W.mode = 'play'; input.hit.clear();
+  audio.cue('tick', 'btn0', { vol: 0.3, rev: 0, rate: 0.9 });
+  input.lock(document.getElementById('gl'));
+}
+function evacGo() {
+  if (!evac || W.mode !== 'evac') return;
+  const o = evac.opts[evac.sel]; if (!o) return;
+  evacHide(); W.mode = 'play'; input.hit.clear();
+  audio.cue('tick', 'btn0', { vol: 0.35, rev: 0, rate: 0.9 });
+  if (o.act) o.act();   // эвакуация сама уводит в 'dead'; переход в зону оставляет 'play'
+  if (W.mode === 'play' && !input.locked) input.lock(document.getElementById('gl'));
+}
+addEventListener('keydown', (e) => {
+  if (W.mode !== 'evac' || !evac || e.repeat) return;
+  if (e.code === 'Escape') { e.preventDefault(); closeEvac(); return; }
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); evacSel(evac.sel + 1); audio.cue('tick', 'btn0', { vol: 0.25, rev: 0, rate: 1.1 }); return; }
+  if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); evacSel(evac.sel - 1); audio.cue('tick', 'btn0', { vol: 0.25, rev: 0, rate: 1.1 }); return; }
+  if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') { e.preventDefault(); evacGo(); }
+});
 addEventListener('keydown', (e) => {
   if (W.mode !== 'term' || e.repeat) return;
   if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'Space') { e.preventDefault(); closeTerminal(); }

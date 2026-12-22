@@ -2,4 +2,4 @@
 // там выключена выгрузка комнаты в редактор (F8); отладка F9 остаётся (решение автора)
 export const RELEASE = true;
 // название билда: на титульном экране справа снизу (видно и во время загрузки)
-export const BUILD = 'androsheep bliss 0.0.1';
+export const BUILD = 'akira reference? 0.0.2';

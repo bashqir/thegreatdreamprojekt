@@ -1,0 +1,35 @@
+{
+ "v": 1,
+ "kind": "prefab",
+ "title": "Мой префаб",
+ "w": 15.2,
+ "d": 1,
+ "on": false,
+ "types": [],
+ "items": [
+  {
+   "k": "uprefab",
+   "id": "moy_prefab_3",
+   "x": 7,
+   "z": 0,
+   "r": 0,
+   "seed": 809596681
+  },
+  {
+   "k": "uprefab",
+   "id": "moy_prefab_3",
+   "x": -0.1,
+   "z": 0,
+   "r": 0,
+   "seed": 450131153
+  },
+  {
+   "k": "uprefab",
+   "id": "moy_prefab_3",
+   "x": -7.2,
+   "z": 0,
+   "r": 0,
+   "seed": 844051240
+  }
+ ]
+}

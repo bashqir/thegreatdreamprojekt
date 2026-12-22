@@ -4,6 +4,8 @@
 import { GUNS, newGun } from './weapons.js';
 import { grid, autoPlace, newUid, itemPrice, gridValue, resizeGrid, itemName, itemCat, implantLine, IMPLANTS_NM, ITEMS, dims } from './loot.js';
 
+import { addAmmo, ammoRoom } from './ammo.js';
+
 const KEY = 'hood_meta_v1';
 export const CUR = 'КР';
 export const RANKS = [
@@ -13,7 +15,7 @@ export const RANKS = [
   { r: 'C', min: 2000, col: '#a8c8a0', bonus: 120, nm: 'Выживший' },
   { r: 'D', min: -1e9, col: '#9a948a', bonus: 40, nm: 'Расходник' },
 ];
-export const SHOP_GUNS = { smg: 350, shotgun: 400, dbl: 380, ricochet: 450, carbine: 520, xbow: 650, flamer: 700, eshotgun: 600, chicken: 900, railgun: 1100, lmg: 1200, sniper: 1500, rocket: 1600 };
+export const SHOP_GUNS = { smg: 350, shotgun: 400, dbl: 380, ricochet: 450, carbine: 520, civar: 740, xbow: 650, vanquish: 680, flamer: 700, eshotgun: 600, chicken: 900, railgun: 1100, lmg: 1200, sniper: 1500, rocket: 1600 };
 export const IMPLANTS = {
   dmg: { base: 12 }, hp: { base: 15 }, spd: { base: 8 }, rof: { base: 10 }, crit: { base: 5 },
   reload: { base: 12 }, armor: { base: 8 }, dash: { base: 1, int: true }, ammo: { base: 25 }, regen: { base: 0.4 },
@@ -25,8 +27,8 @@ export const TIERS = [
 ];
 // расходники в лавке дороже, чем их берёт скупщик
 export const SHOP_ITEMS = [
-  { id: 'bandage', price: 90 }, { id: 'medkit', price: 380 }, { id: 'stim', price: 680 },
-  { id: 'ammo', price: 230 }, { id: 'grenade', price: 330 }, { id: 'tushonka', price: 100 }, { id: 'water', price: 80 },
+  { id: 'medkit', price: 380 }, { id: 'stim', price: 680 },
+  { id: 'cyberkatana', price: 1200 }, { id: 'ammo', price: 300, n: 50 }, { id: 'grenade', price: 330 }, { id: 'tushonka', price: 100 }, { id: 'water', price: 80 },
 ];
 export const UPGRADES = [
   { id: 'bag2', nm: 'Туристический рюкзак', ds: 'Рюкзак 6×5 вместо 5×4', price: 1600 },
@@ -62,6 +64,10 @@ export const gunToItem = (g) => gunItem(g.id, g);
 
 export function loadRaid() {
   let m; try { m = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { m = {}; }
+  if (m.res?.jackie) {
+    ((m.story ||= {}).flags ||= {}).jackie_warm = true;
+    delete m.res.jackie;
+  }
   m.runs ??= 0; m.wins ??= 0; m.best ??= 0; m.unlocked ??= [];
   if (m.money == null) m.money = 600 + Math.round((m.shards || 0) * 30);   // старые осколки → кредиты
   m.history ??= [];
@@ -76,12 +82,14 @@ export function loadRaid() {
     }
     for (const im of old.implants || []) { const it = { uid: newUid(), id: 'imp', im: { stat: im.stat, tier: im.tier, val: im.val }, x: 0, y: 0, r: 0 }; if ((L.implants || []).includes(im.uid)) E.implants.push(it); else autoPlace(S, it); }
     for (const s of old.supplies || []) autoPlace(S, { uid: newUid(), id: s.id === 'crate' ? 'medkit' : 'cash', x: 0, y: 0, r: 0 });
-    // на старт: бинт и тушёнка в карманах
-    autoPlace(E.pockets, { uid: newUid(), id: 'bandage', x: 0, y: 0, r: 0 }); autoPlace(E.pockets, { uid: newUid(), id: 'tushonka', x: 0, y: 0, r: 0 });
+    // на старт: изолента и тушёнка в карманах
+    autoPlace(E.pockets, { uid: newUid(), id: 'tape', x: 0, y: 0, r: 0 }); autoPlace(E.pockets, { uid: newUid(), id: 'tushonka', x: 0, y: 0, r: 0 });
     m.stash = S; m.equip = E; m.v2 = true; delete m.loadout;
   }
   fitAll(m);
   m.equip.implants ??= [];
+  // бинт стал изолентой (автор 2026-12-12): в старых сохранениях это та же вещь
+  (function fix(o) { if (Array.isArray(o)) o.forEach(fix); else if (o && typeof o === 'object') { if (o.id === 'bandage') o.id = 'tape'; for (const k in o) fix(o[k]); } })(m);
   return m;
 }
 export function saveRaid(m) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { } }
@@ -104,6 +112,13 @@ export function buyImplant(m) {
 }
 export function buyItem(m, id) {
   const s = SHOP_ITEMS.find((x) => x.id === id); if (!s) return 'none'; if (m.money < s.price) return 'money';
+  if (id === 'ammo') {
+    // Продажа целой пачкой. Сначала проверяем место, затем пополняем стеки.
+    if (ammoRoom(m.stash) < s.n) return 'full';
+    addAmmo(s.n, m.stash);
+    m.money -= s.price;
+    return { id, n: s.n };
+  }
   const it = { uid: newUid(), id, x: 0, y: 0, r: 0 }; if (!autoPlace(m.stash, it)) return 'full';
   m.money -= s.price; return it;
 }
@@ -145,9 +160,11 @@ export function applyLoadout(m, S, slots, run) {
   if (m.unlocked.includes('corner3')) S.regen += 0.3;   // Уголок Санко, ур. 3
   run.inv = { backpack: clone(E.backpack), pockets: clone(E.pockets), secure: clone(E.secure) };
   run.implants = E.implants.map(clone);
-  run.startValue = gridValue(E.backpack) + gridValue(E.pockets) + gridValue(E.secure);
+  run.gear = { melee: clone(E.melee || null), gadget: clone(E.gadget || null) };
+  run.startValue = gearValue(run) + gridValue(E.backpack) + gridValue(E.pockets) + gridValue(E.secure);
 }
-export const carriedValue = (run) => (run.inv ? gridValue(run.inv.backpack) + gridValue(run.inv.pockets) + gridValue(run.inv.secure) : 0);
+const gearValue = run => Object.values(run.gear || {}).reduce((n,it) => it ? n+itemPrice(it) : n,0);
+export const carriedValue = (run) => (run.inv ? gearValue(run) + gridValue(run.inv.backpack) + gridValue(run.inv.pockets) + gridValue(run.inv.secure) + gridValue(run.inv.rig) : 0);
 
 // ---------------------------------------------------------------- итог
 export function scoreRun(run, win) {
@@ -175,11 +192,19 @@ export function settleRaid(m, run, win, slots = {}) {
   const lost = [];
   const gunOf = (g) => (g && !g.base ? gunToItem(g) : null);
   if (win) {
+    E.melee = run.gear?.melee || null; E.gadget = run.gear?.gadget || null;
     E.primary = gunOf(slots.primary); E.secondary = gunOf(slots.secondary); E.electro = gunOf(slots.electro);
     E.backpack = inv.backpack; E.pockets = inv.pockets; E.secure = inv.secure;
+    // разгрузка — только на рейд: патроны из неё уходят в рюкзак, карманы или на склад
+    for (const it of (inv.rig && inv.rig.items) || []) if (!autoPlace(E.backpack, it) && !autoPlace(E.pockets, it) && !autoPlace(m.stash, it)) lost.push(itemName(it));
     res.carried = carriedValue(run);
   } else {
     const ins = m.unlocked.includes('insurance');
+    for (const k of ['melee','gadget']) {
+      const it = run.gear?.[k];
+      if (it && !(ins && autoPlace(m.stash,it))) lost.push(itemName(it));
+      E[k] = null;
+    }
     for (const k of ['primary', 'secondary', 'electro']) {
       const g = slots[k]; if (!g || g.base) { E[k] = null; continue; }
       if (ins) { const it = gunToItem(g); if (!autoPlace(m.stash, it)) lost.push(itemName(it)); } else lost.push(GUNS[g.id].nm);
@@ -188,8 +213,8 @@ export function settleRaid(m, run, win, slots = {}) {
     const keep = E.implants.slice(0, safeImplants(m));
     for (const it of E.implants.slice(keep.length)) lost.push(implantText(it.im));
     E.implants = keep;
-    res.lostValue = gridValue(inv.backpack) + gridValue(inv.pockets);
-    const n = inv.backpack.items.length + inv.pockets.items.length;
+    res.lostValue = gridValue(inv.backpack) + gridValue(inv.pockets) + gridValue(inv.rig);
+    const n = inv.backpack.items.length + inv.pockets.items.length + ((inv.rig && inv.rig.items.length) || 0);
     if (n) lost.push(`рюкзак и карманы (${n} шт. на ${res.lostValue} ${CUR})`);
     E.backpack = grid(...BAG(m)); E.pockets = grid(4, 1); E.secure = inv.secure;
     res.kept = gridValue(inv.secure);

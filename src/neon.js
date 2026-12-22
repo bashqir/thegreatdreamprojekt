@@ -92,7 +92,7 @@ export function billboardF(B, F) {
 const ROT_IN = [0, 270, 180, 90];
 export function neonDress(B, o = {}) {
   if (!B.indoor) return;
-  const sides = [0, 1, 2, 3].filter((s) => !B.doors[s] && !B.secret.includes(s));
+  const sides = [0, 1, 2, 3].filter((s) => !B.doors[s] && !B.secret.includes(s) && !B.cell.outer?.[s]);
   if (!sides.length) return;
   const wallF = (s, along = 0) => {
     const half = s % 2 ? B.hw : B.hd, DX = [0, 1, 0, -1][s], DZ = [-1, 0, 1, 0][s];
@@ -122,9 +122,10 @@ export function cyberDress(B, o = {}) {
   };
   // у каждой двери — кодовый замок или считыватель, сбоку от проёма
   for (let s = 0; s < 4; s++) { if (!B.doors[s] || !B.chance(o.keypad ?? 0.7)) continue; const D = doorAt(B, s), u = D.off + (B.chance(0.5) ? 1 : -1) * (D.w / 2 + 0.4); onWall(s, u, B.pick(['keypad', 'keypad', 'card_reader', 'door_panel']), 0.2, 0.4, false); }
-  const blind = [0, 1, 2, 3].filter((s) => !B.doors[s] && !B.secret.includes(s));
+  const blind = [0, 1, 2, 3].filter((s) => !B.doors[s] && !B.secret.includes(s) && !B.cell.outer?.[s]);
   // камера под потолком у угла
-  if (B.chance(o.camera ?? 0.6)) { const s = B.pick([0, 1, 2, 3]), L = s % 2 ? B.d : B.w, u = (B.chance(0.5) ? 1 : -1) * (L / 2 - 0.5); const ns = s % 2 === 0, e = [-B.hd, B.hw, B.hd, -B.hw][s], [ix, iz] = inward[s]; B.put('sec_camera', ns ? u : e + ix * 0.03, ns ? e + iz * 0.03 : u, FACE[s], { force: true, y: Math.min(B.H - 0.35, 2.5) }); }
+  const mounts = [0,1,2,3].filter(s => !B.cell.outer?.[s]);
+  if (mounts.length && B.chance(o.camera ?? 0.6)) { const s = B.pick(mounts), L = s % 2 ? B.d : B.w, u = (B.chance(0.5) ? 1 : -1) * (L / 2 - 0.5); const ns = s % 2 === 0, e = [-B.hd, B.hw, B.hd, -B.hw][s], [ix, iz] = inward[s]; B.put('sec_camera', ns ? u : e + ix * 0.03, ns ? e + iz * 0.03 : u, FACE[s], { force: true, y: Math.min(B.H - 0.35, 2.5) }); }
   // свободные стены: терминал, соты, реклама, решётка
   for (const s of blind) {
     if (!B.chance(o.wall ?? 0.65)) continue;

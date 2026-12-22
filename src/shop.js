@@ -1,5 +1,7 @@
 // Продавцы-андроиды за прилавком: Рябь, Искра, Эхо. Диалог с наездом камеры на лицо,
 // 3+ лота (больше — с «Барыгой»/«Коллекционером»), пополнение патронов и аптечек, лот со случайной модификацией.
+import { addAmmo } from './ammo.js';
+import { setHints, HINT } from './hints.js';
 import * as THREE from 'three';
 import { W } from './state.js';
 import { ASSETS } from './assets.js';
@@ -10,11 +12,15 @@ import { hud } from './hud.js';
 import { BUFFS, BUFF_BY_ID, applyBuff, shopPrice, rollGunDrop, makeLootGun } from './roguelite.js';
 import { GUNS, gunPrice, rollAffix, AFFIXES } from './weapons.js';
 import { newUid, autoPlace, iconURL, ITEMS, CAT } from './loot.js';
-import { makeRng } from './util.js';
+import { makeRng, dampAngle } from './util.js';
+import { walkOf } from './hideout.js';
 import { attachDialogueFace } from './dialogue-faces.js';
 import { Life } from './life.js';
-import { dlgOf, resolve, textOf, optsOf, act, bark, charOf, speaker } from './storydata.js';
+import { dlgOf, resolve, textOf, optsOf, act, bark, charOf, speaker, STORY_VARS, STORY_COND } from './storydata.js';
 import { loadRaid, saveRaid } from './raid.js';
+import { jackiePrice } from './jackie.js';
+import { updateCrowd } from './crowd.js';
+import { freshLine, FRESH_OF, FRESH_BONUS } from './fresh.js';
 
 const $ = (id) => document.getElementById(id);
 // продавцы рейда: модель → персонаж из data/story.json. Имя, подпись, цвет, голос (voice) и реплики (barks) —
@@ -25,12 +31,19 @@ export const VENDORS = {
   Echo: { key: 'echo' },
   Wick: { key: 'wick', res: 'wick', builds: 'Оружейную' },
   Patch: { key: 'patch', res: 'patch', builds: 'Фабрикатор' },
+  // барменша клуба INSOMNIA Джеки (автор 2026-12-09, crowd.js): персонаж jackie в story.json; нет его — имя, подпись и цвет отсюда
+  Jackie: { key: 'jackie', nm: 'Джеки', role: 'бар INSOMNIA', col: '#5fe0d0', voice: 1.25 },
+  Medic: { key: 'jackie', nm: 'Джеки', role: 'бар INSOMNIA', col: '#5fe0d0', voice: 1.25 },
 };
-const vdef = (model) => { const V = VENDORS[model] || { key: String(model).toLowerCase() }, C = charOf(V.key); return { ...V, nm: C.nm, role: C.role || '', col: C.col, pitch: +C.voice || 1.2 }; };
+export const vdef = (model) => {
+  const V = VENDORS[model] || { key: String(model).toLowerCase() }, C = charOf(V.key), own = C.nm === V.key;
+  return { ...V, nm: own && V.nm ? V.nm : C.nm, role: (own ? V.role : C.role) || '', col: own && V.col ? V.col : C.col, pitch: +(own ? V.voice : C.voice) || 1.2 };
+};
 const meta = () => (W.run && W.run.meta) || loadRaid();
 const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 
 // ---------------------------------------------------------------- продавец в комнате
+import { npcFloor } from './npc-floor.js';
 export function spawnVendor(room) {
   const sp = room.vendorSpot; if (!sp) return null;
   const rng = makeRng((room.cell.seed >>> 0) + 17);
@@ -44,9 +57,10 @@ export function spawnVendor(room) {
   const asset = ASSETS.enemies[model] || ASSETS.residents[model]; if (!asset) return null;
   const rig = new Rig(asset, { ownMaterials: true });
   let face = null; try { if (ASSETS.residents[model]) face = attachDialogueFace(rig.root); } catch (e) { face = null; }
-  const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); g.rotation.y = sp.rot; g.add(rig.root);
+  const y = npcFloor(room, sp.x, sp.z, sp.y);
+  const g = new THREE.Group(); g.position.set(sp.x, y, sp.z); g.rotation.y = sp.rot; g.add(rig.root);
   room.group.add(g);
-  const v = { model, def: vdef(model), rig, face, group: g, pos: new THREE.Vector3(sp.x, 0, sp.z), rot: sp.rot, kind: sp.kind, talk: 0 };
+  const v = { model, def: vdef(model), rig, face, group: g, pos: g.position.clone(), rot: sp.rot, kind: sp.kind, talk: 0 };
   g.updateMatrixWorld(true); v.life = new Life(rig, { role: model === 'Wick' ? 'wick' : model === 'Patch' ? 'patch' : 'any' }); v.life.role = { ...v.life.role, work: null };
   room.vendor = v;
   return v;
@@ -57,8 +71,11 @@ export function spawnResident(room, sp) {
   const asset = ASSETS.residents[sp.model] || ASSETS.enemies[sp.model]; if (!asset) return null;
   const rig = new Rig(asset, { ownMaterials: true });
   let face = null; try { if (ASSETS.residents[sp.model]) face = attachDialogueFace(rig.root); } catch (e) { face = null; }
-  const g = new THREE.Group(); g.position.set(sp.x, 0, sp.z); g.rotation.y = sp.rot || 0; g.add(rig.root); room.group.add(g);
-  const v = { model: sp.model, id: sp.id, st: sp.st, rig, face, group: g, pos: new THREE.Vector3(sp.x, 0, sp.z), rot: sp.rot || 0, talk: 0, mt: 0 };
+  const y = npcFloor(room, sp.x, sp.z, sp.y);
+  const g = new THREE.Group(); g.position.set(sp.x, y, sp.z); g.rotation.y = sp.rot || 0; g.add(rig.root); room.group.add(g);
+  const v = { model: sp.model, id: sp.id, st: sp.st, rig, face, group: g, pos: g.position.clone(), rot: sp.rot || 0, talk: 0, mt: 0 };
+  // прогулки: дом — своя точка (у станции), туда жилец и возвращается
+  v.walkMode = walkOf(sp.id, sp.walk); v.wr = sp.wr > 0 ? sp.wr : 4; v.home = { x: sp.x, y, z: sp.z, rot: sp.rot || 0 }; v.atHome = true;
   g.updateMatrixWorld(true); v.life = new Life(rig, { role: sp.id });
   (room.residents ||= []).push(v);
   return v;
@@ -69,17 +86,71 @@ export function residentGreet(stId, sec = 2.2, emo = 'joy') {
   v.talk = sec; if (v.face) v.face.setEmotion(emo);
 }
 const MOUTHS = ['A', 'O', 'EI', 'MBP', 'U', 'rest'];
+// ---------------------------------------------------------------- прогулки жильцов (автор 2026-12-01)
+// постоит (у своей станции — подольше, за работой), выберет, куда пойти, дойдёт по сетке навигации шагом;
+// в зоне — точки в круге вокруг дома, свободно — по всему депо и к чужим станциям. С Санко поговорили или она стоит
+// на пути — ждёт. В катсцене не гуляет (катсцена ведёт сама), потом идёт дальше оттуда, где её оставили
+const WALK_SPD = 1.2;
+const rnd = (a, b) => a + Math.random() * (b - a);
+function walkGoal(v) {
+  const N = W.nav, H = v.home, homeP = new THREE.Vector3(H.x, H.y, H.z);
+  const okAt = (x, z) => { const [i, j] = N.cell(x, z); return N.ok(i, j); };
+  if (!v.atHome && Math.random() < 0.45) return { pos: homeP, rot: H.rot, home: true };
+  if (v.walkMode === 'free' && Math.random() < 0.4) {
+    const st = (W.room.stations || []).filter((s) => s.id !== v.st);
+    if (st.length) { const s = st[Math.floor(Math.random() * st.length)], a = Math.random() * Math.PI * 2, x = s.x + Math.cos(a) * 2, z = s.z + Math.sin(a) * 2; if (okAt(x, z)) return { pos: new THREE.Vector3(x, 0, z), rot: Math.atan2(s.x - x, s.z - z) }; }
+  }
+  for (let k = 0; k < 30; k++) {
+    let x, z;
+    if (v.walkMode === 'zone') { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * v.wr; x = H.x + Math.cos(a) * r; z = H.z + Math.sin(a) * r; }
+    else { const c = N.randomFree(); x = c.x; z = c.z; }
+    if (okAt(x, z) && Math.hypot(x - v.pos.x, z - v.pos.z) > 1.5) return { pos: new THREE.Vector3(x, 0, z), rot: null };
+  }
+  return null;
+}
+function wander(v, dt) {
+  if (v.cut || !W.nav || !v.walkMode || v.walkMode === 'stay') return 0;
+  const p = W.player;
+  // разговор, открытая станция, реплика — стоит, и ещё немного после
+  if (v.talk > 0 || v.lookTarget) v.hold = 5;
+  if (v.hold > 0) { v.hold -= dt; return 0; }
+  if (!v.path) {
+    if (v.faceTo != null) v.rot = dampAngle(v.rot, v.faceTo, 4, dt);
+    v.idleT = (v.idleT ?? rnd(3, 8)) - dt;
+    if (v.idleT > 0) return 0;
+    v.idleT = undefined;
+    const goal = walkGoal(v), path = goal && W.nav.path(v.pos, goal.pos);
+    if (!path || !path.length) { v.idleT = rnd(3, 6); return 0; }
+    if (goal.home) path.push(goal.pos.clone());
+    v.path = path; v.goal = goal; v.faceTo = null; v.atHome = false;
+  }
+  const nxt = v.path[0], to = new THREE.Vector3(nxt.x - v.pos.x, 0, nxt.z - v.pos.z), L = to.length();
+  if (L < 0.2) {
+    v.path.shift();
+    if (!v.path.length) { const g = v.goal; v.path = null; v.faceTo = g.rot; v.atHome = !!g.home; v.idleT = g.home ? rnd(12, 28) : rnd(4, 10); }
+    return 0;
+  }
+  to.divideScalar(L);
+  // Санко на пути — пропустить
+  if (p) { const tp = new THREE.Vector3(p.pos.x - v.pos.x, 0, p.pos.z - v.pos.z), dp = tp.length(); if (dp < 1.2 && tp.dot(to) > 0.3 * dp) return 0; }
+  v.pos.addScaledVector(to, Math.min(L, WALK_SPD * dt));
+  v.pos.y = npcFloor(W.room, v.pos.x, v.pos.z, v.pos.y, true);
+  v.rot = dampAngle(v.rot, Math.atan2(to.x, to.z), 7, dt);
+  return WALK_SPD / 4;
+}
 function updateResidents(dt) {
   const p = W.player;
   for (const v of W.room?.residents || []) {
     v.talk -= dt;
     // в катсцене (v.cut): идёт (walk — доля скорости бега), держит позу (pose), у станции не работает и сама на Санко не оглядывается
-    const wk = v.walk || 0;
+    const roam = v.cut ? 0 : wander(v, dt);
+    if (!v.cut && v.walkMode && v.walkMode !== 'stay') { v.group.position.copy(v.pos); v.group.rotation.y = v.rot; }
+    const wk = v.walk || roam;
     v.rig.locomotion(dt, wk, 0, wk * 4, { pose: wk ? undefined : v.pose && v.rig.actions[v.pose] ? v.pose : v.talk > 0 && v.rig.actions.Talk ? 'Talk' : undefined });
     v.rig.update(dt);
     const near = p ? p.pos.distanceTo(v.pos) : 99;
     // жизнь: работа у станции, привычки, жесты, пока говорит, кивки, пока слушает
-    if (v.life) v.life.update(dt, { talking: v.talk > 0, listening: !!v.lookTarget, near, work: !!v.st && !v.cut, still: !wk });
+    if (v.life) v.life.update(dt, { talking: v.talk > 0, listening: !!v.lookTarget, near, work: !!v.st && !v.cut && v.atHome !== false, still: !wk });
     if (v.face) {
       v.face.update(dt);
       if (v.talk > 0) { v.mt -= dt; if (v.mt <= 0) { v.mt = 0.09 + Math.random() * 0.08; v.face.setMouth(MOUTHS[Math.floor(Math.random() * MOUTHS.length)]); } }
@@ -90,7 +161,7 @@ function updateResidents(dt) {
   }
 }
 export function updateVendor(dt) {
-  updateResidents(dt);
+  updateResidents(dt); updateCrowd(dt);
   const v = W.room?.vendor; if (!v) return;
   v.talk -= dt;
   v.rig.locomotion(dt, 0, 0, 0, { pose: v.talk > 0 && v.rig.actions.Talk ? 'Talk' : undefined });
@@ -122,8 +193,31 @@ function planLots(cell, kind) {
   cell.lots = lots;
   return lots;
 }
-const ammoPrice = () => { const S = W.player.stats; const miss = Math.max(0, S.ammoMax - S.ammo); return miss ? Math.max(10, Math.round(miss * (0.9 + 0.15 * W.run.zoneIdx) * S.priceMult / 5) * 5) : 0; };
+// патроны продаются стаком в инвентарь (ammo.js); некуда класть — «ПОЛНО»
+const AMMO_LOT = 50;
+const ammoPrice = () => { const S = W.player.stats; const room = Math.max(0, S.ammoMax - S.ammo); return room >= 1 ? Math.max(10, Math.round(AMMO_LOT * (0.9 + 0.15 * W.run.zoneIdx) * S.priceMult / 5) * 5) : 0; };
 const medPrice = () => { const S = W.player.stats; const miss = Math.max(0, S.repairMax - S.repair); return miss ? Math.round(miss * (45 + 12 * W.run.zoneIdx) * S.priceMult / 5) * 5 : 0; };
+
+// ---------------------------------------------------------------- бар для разговора: что сейчас есть в продаже (совет Джеки)
+// bar:any / bar:heal / bar:ID / bar:БОНУС — такой напиток не продан; {drink_any} {drink_heal} {drink_БОНУС} — его название
+const barNow = () => { const b = (shop && shop.v.barman ? shop.v : W.room && W.room.barman); return b && b.lots ? b.lots.filter((l) => l.kind === 'item' && !l.sold) : []; };
+const healOf = (id) => { const u = (ITEMS[id] && ITEMS[id].use) || {}; return (u.hp || 0) + (u.regen || 0) * (u.t || 10); };
+function barPick(key) {
+  const L = barNow(); if (!L.length) return null;
+  if (key === 'any') return L[Math.floor(Math.random() * L.length)];
+  if (key === 'heal') return L.reduce((a, b) => (healOf(b.id) > healOf(a.id) ? b : a));
+  return L.find((l) => l.id === key || FRESH_OF[l.id] === key) || null;
+}
+STORY_COND.bar = (key) => !!barPick(key);
+STORY_VARS.bar = () => barNow().length;
+for (const k of ['any', 'heal', ...Object.keys(FRESH_BONUS)]) STORY_VARS['drink_' + k] = () => { const l = barPick(k); return l ? (ITEMS[l.id] || { nm: l.id }).nm : ''; };
+// покупки у торговца с разговором считаются в мете (условие count:buy_КЛЮЧ>=N): так оттаивает Джеки
+function countBuy(key,drinks=0) {
+  if (!dlgOf('shop_' + key) || (W.run && W.run.tutorial)) return;
+  const mm=loadRaid();
+  if(key==='jackie' && drinks>0)act(mm,['jackie:drinks:'+drinks]);
+  act(mm,['count:buy_'+key]); saveRaid(mm); if(W.run) W.run.meta=mm;
+}
 
 // ---------------------------------------------------------------- диалог
 let shop = null;
@@ -135,18 +229,46 @@ export function openShop(v = W.room?.vendor) {
   shop = { v, t: 0, from: { p: cam.position.clone(), q: cam.quaternion.clone() }, closing: false, typing: null, hidden: [], camDist: 0, dlg: null, node: null, said: null };
   if (v.rig) v.rig.update(0); clearView();
   if (v.machine && W.player) { W.player.group.visible = false; if (W.player.gunObj) W.player.gunObj.visible = false; }   // у автомата Санко стоит вплотную — в кадре её нет
+  if(v.barman)v.inConversation=true;
   W.mode = 'shop'; input.unlock(); hud.prompt(null);
   document.body.classList.add('letterbox');
   $('shopName').textContent = v.def.nm; $('shopName').style.color = v.def.col; $('shopRole').textContent = v.def.role;
   renderLots();
   sayBark('hi');
-  $('shopDlg').classList.add('on');
-  audio.play('btn1', { vol: .4, rev: .2, rate: .7 });
+  $('shopDlg').classList.add('on'); setHints([HINT.buy, HINT.back]);
+  audio.cue('click', 'btn1', { vol: .4, rev: .2, rate: .7 });
+}
+// Джеки (автор 2026-12-09: «более вкусный ракурс»): три четверти с её правой стороны, камера чуть ниже глаз, лицо — в левой
+// верхней четверти кадра, над окном реплики и левее списка товара; взгляд в кадр, в сторону списка. На лицо — мягкий свет (barKey)
+export const BAR_SHOT = { d: 1.15, side: -0.55, dy: -0.1, nx: -0.42, ny: 0.3 };
+function barTarget(v, head, fwd, right) {
+  const B = BAR_SHOT, cam = W.camera;
+  // Частично оставляем камеру на месте во время наклона к собеседнице.
+  const lean=v.life?.lean || 0;
+  const pos = head.clone().addScaledVector(fwd, B.d-.105*lean).addScaledVector(right, B.side).add(new THREE.Vector3(0, B.dy, 0));
+  if (shop && shop.camDist) { const d = pos.clone().sub(head); pos.copy(head).addScaledVector(d.normalize(), shop.camDist); }
+  const m = new THREE.Matrix4().lookAt(pos, head, new THREE.Vector3(0, 1, 0));
+  const q = new THREE.Quaternion().setFromRotationMatrix(m);
+  // сдвиг лица от центра кадра: поворот камеры вправо и вниз на угол до нужной точки (fov разговора — 40°)
+  const tv = Math.tan(THREE.MathUtils.degToRad(40) / 2), th = tv * (cam.aspect || 1.3);
+  q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan(B.nx * th)));
+  q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.atan(B.ny * tv)));
+  return { p: pos, q, head };
+}
+function barKey(dt) {
+  const fl = W.flashlight; if (!fl || !shop) return;
+  const tg = camTarget(shop.v), cam = W.camera, up = new THREE.Vector3(0, 1, 0);
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+  fl.position.copy(cam.position).addScaledVector(up, 0.35).addScaledVector(right, -0.25);
+  fl.target.position.copy(tg.head); fl.target.updateMatrixWorld();
+  fl.color.setHex(0xffd8e8); fl.angle = 0.5; fl.penumbra = 0.8;
+  fl.intensity += ((shop.closing ? 0 : 7) - fl.intensity) * Math.min(1, dt * 5);
 }
 function camTarget(v) {
   const fwd = new THREE.Vector3(Math.sin(v.rot), 0, Math.cos(v.rot)), right = new THREE.Vector3(Math.cos(v.rot), 0, -Math.sin(v.rot));
   // автомат: «лицо» — середина витрины
   const head = v.machine ? v.pos.clone().setY(1.15).addScaledVector(fwd, 0.42) : v.rig.bones.head ? v.rig.bones.head.getWorldPosition(new THREE.Vector3()) : v.pos.clone().setY(1.55);
+  if (v.barman) return barTarget(v, head, fwd, right);
   // чуть выше лица — взгляд поверх прилавка и кассы
   const pos = head.clone().addScaledVector(fwd, v.machine ? 2.1 : 1.2).addScaledVector(right, v.machine ? -0.55 : -0.3).add(new THREE.Vector3(0, v.machine ? 0.25 : 0.1, 0));
   if (shop && shop.camDist) { const d = pos.clone().sub(head); pos.copy(head).addScaledVector(d.normalize(), shop.camDist); }
@@ -165,8 +287,8 @@ function clearView() {
     let o = h.object; while (o && !roots.includes(o)) o = o.parent;
     if (o && !shop.hidden.includes(o)) { o.visible = false; shop.hidden.push(o); }
   }
-  // плоский конус вокруг луча: края кадра тоже не должны закрывать лицо
-  for (const off of [[0.18, 0], [-0.18, 0], [0, 0.14], [0, -0.14]]) {
+  // плоский конус вокруг луча: края кадра тоже не должны закрывать лицо (у стойки — только центр: стойка остаётся в кадре)
+  for (const off of shop.v.barman ? [] : [[0.18, 0], [-0.18, 0], [0, 0.14], [0, -0.14]]) {
     const r2 = new THREE.Raycaster(head, dir.clone().add(new THREE.Vector3(off[0], off[1], 0)).normalize(), 0.2, dist + 0.2);
     for (const h of r2.intersectObjects(roots, true)) { let o = h.object; while (o && !roots.includes(o)) o = o.parent; if (o && !shop.hidden.includes(o)) { o.visible = false; shop.hidden.push(o); } }
   }
@@ -178,6 +300,7 @@ export function updateShop(dt) {
   if (!shop) return;
   updateVendor(dt);
   shop.t += dt;
+  if (shop.v.barman) barKey(dt);
   const tg = camTarget(shop.v), cam = W.camera;
   if (!shop.closing) {
     const k = ease(shop.t / 0.75);
@@ -198,10 +321,11 @@ export function closeShop() {
   const save = { p: cam.position.clone(), q: cam.quaternion.clone() };
   p.updateCamera(cam, 0); const back = { p: cam.position.clone(), q: cam.quaternion.clone() };
   cam.position.copy(save.p); cam.quaternion.copy(save.q);
+  if(shop.v.barman)shop.v.inConversation=false;
   shop.closing = true; shop.t = 0; shop.back = back;
   document.body.classList.remove('letterbox');
-  $('shopDlg').classList.remove('on');
-  audio.play('btn0', { vol: .3, rev: .1, rate: .8 });
+  $('shopDlg').classList.remove('on'); setHints(null);
+  audio.cue('tick', 'btn0', { vol: .3, rev: .1, rate: .8 });
 }
 // реплика торговца на случай (hi, buy, broke, bye) — из story.json; нет подходящей — молчит
 function sayBark(kind) { if (!shop) return; const t = bark(meta(), shop.v.def.key, kind); if (t) say(t); }
@@ -214,10 +338,20 @@ function say(text, hero = false) {
   const pre = hero ? `${charOf('hero').nm}: ` : '';
   if (!hero) shop.v.talk = Math.max(1.2, text.length * 0.035);
   const pitch = hero ? 1.3 : shop.v.def.pitch;
+  const speak = audio.dialogue(hero ? 'hero' : shop.v.def.key, text, hero ? undefined : pitch);
+  let clock = 0;
+  if (!hero && speak) shop.v.talk = speak.seconds;
   const h = typing = setInterval(() => {
-    i++; el.textContent = pre + text.slice(0, i);
-    if (i % 2 === 0 && /[а-яa-z]/i.test(text[i - 1] || '')) audio.play('btn0', { vol: .12, rev: .05, jit: 0, rate: pitch * (0.85 + Math.random() * 0.4) });
-    if (!hero && shop && shop.v.face) { const ch = (text[i - 1] || '').toLowerCase(); shop.v._mouth = true; shop.v.face.setMouth(/[аяa]/.test(ch) ? 'A' : /[еэиыieё]/.test(ch) ? 'EI' : /[оo]/.test(ch) ? 'O' : /[уюu]/.test(ch) ? 'U' : /[мбпmbp]/.test(ch) ? 'MBP' : 'rest'); }
+    if (!shop) { clearInterval(h); typing = null; return; }
+    clock++;
+    const shown = speak ? speak.visible(clock) : clock;
+    if (shown === i) return;
+    i = shown;
+    el.textContent = pre + text.slice(0, i);
+    const mouth = speak && speak(clock);
+    if (!speak && i % 2 === 0 && /[а-яa-z]/i.test(text[i - 1] || '')) audio.play('btn0', { vol: .12, rev: .05, jit: 0, rate: pitch * (0.85 + Math.random() * 0.4) });
+    // рот — с той же частотой, что у жильцов Убежища, Санко и Канны (раз в 0,08–0,17 с), а не на каждой букве (28 мс — было втрое быстрее)
+    if (!hero && shop && shop.v.face && (mouth || performance.now() >= (shop.v._mNext || 0))) { const ch = (text[i - 1] || '').toLowerCase(); shop.v._mNext = performance.now() + 80 + Math.random() * 90; shop.v._mouth = true; shop.v.face.setMouth(mouth || (/[аяa]/.test(ch) ? 'A' : /[еэиыieё]/.test(ch) ? 'EI' : /[оo]/.test(ch) ? 'O' : /[уюu]/.test(ch) ? 'U' : /[мбпmbp]/.test(ch) ? 'MBP' : /[а-яёa-z]/.test(ch) ? (Math.random() < 0.5 ? 'EI' : 'A') : 'rest')); }
     if (i >= text.length) { clearInterval(h); if (typing === h) typing = null; }
   }, 28);
 }
@@ -225,10 +359,14 @@ function lotView(l) {
   if (l.kind === 'buff') { const b = BUFF_BY_ID[l.id]; return { ic: `<div class="lic emo">${b.ic}</div>`, nm: b.nm, ds: b.ds }; }
   if (l.kind === 'gun') { const d = GUNS[l.gun.id]; const mods = [...(l.gun.affixes || []).map((a) => AFFIXES[a]?.nm), ...(l.gun.defects || [])].filter(Boolean); return { ic: `<img class="lic" src="${iconURL({ id: 'gun', gun: l.gun.id })}">`, nm: d.nm, ds: `маг. ${d.mag || '∞'} · ${d.rate}/с${mods.length ? ' · ' + mods.join(', ') : ''}` }; }
   if (l.kind === 'mod') return { ic: '<div class="lic emo q">?</div>', nm: 'Случайная модификация', ds: 'Неизвестный модуль: аффикс для ствола в руках или редкий баф. Как повезёт.' };
-  if (l.kind === 'ammo') return { ic: `<img class="lic" src="${iconURL({ id: 'ammo' })}">`, nm: 'Пополнить боезапас', ds: 'Патроны до полного запаса' };
-  if (l.kind === 'med') return { ic: `<img class="lic" src="${iconURL({ id: 'medkit' })}">`, nm: 'Пополнить аптечки', ds: 'Ремкомплекты до максимума' };
+  if (l.kind === 'ammo') return { ic: `<img class="lic" src="${iconURL({ id: 'ammo' })}">`, nm: `Патроны ×${AMMO_LOT}`, ds: 'Для всех стволов, кроме электро' };
+  if (l.kind === 'med') return { ic: `<img class="lic" src="${iconURL({ id: 'repair' })}">`, nm: 'Пополнить ремкомплекты', ds: 'Ремкомплекты до максимума' };
+  if (l.kind === 'item' && l.fresh) { const d = ITEMS[l.id] || { nm: l.id }; return { ic: `<img class="lic" src="${iconURL({ id: l.id })}">`, nm: d.nm + (l.n > 1 ? ` ×${l.n}` : ''), ds: `Свежий · ${freshLine(l.id, d.use)}` }; }
   if (l.kind === 'item') { const d = ITEMS[l.id] || { nm: l.id }; return { ic: `<img class="lic" src="${iconURL({ id: l.id })}">`, nm: d.nm + (l.n > 1 ? ` ×${l.n}` : ''), ds: d.use ? `${d.use.nm}${d.use.hp ? ' · +' + d.use.hp + ' HP' : ''}${d.use.ammo ? ' · +' + d.use.ammo + ' патронов' : ''}` : `${(CAT[d.cat] || {}).nm || ''}` }; }
   return { ic: '', nm: '?', ds: '' };
+}
+function lotPrice(l){
+  return shop.v.barman && l.fresh ? jackiePrice(meta(),l.price) : l.price;
 }
 function renderLots() {
   if (!shop) return;
@@ -243,8 +381,8 @@ function renderLots() {
   for (const [id, nm, sub] of talks) {
     const d = document.createElement('div'); d.className = 'lot svc';
     d.innerHTML = `<div class="lic emo">💬</div><div class="lnm"><b>${nm}</b><small>${sub}</small></div><div class="lpr">›</div>`;
-    d.onmouseenter = () => audio.play('btn0', { vol: .15, rev: 0 });
-    d.onclick = () => { audio.play('btn1', { vol: .3, rev: .1 }); shop.dlg = id; shop.node = dlgOf(id).start || 'root'; shop.said = null; renderLots(); }; box.appendChild(d);
+    d.onmouseenter = () => audio.cue('hover', 'btn0', { vol: .15, rev: 0 });
+    d.onclick = () => { audio.cue('click', 'btn1', { vol: .3, rev: .1 }); shop.dlg = id; shop.node = dlgOf(id).start || 'root'; shop.said = null; renderLots(); }; box.appendChild(d);
   }
   const S = W.player.stats;
   // у автомата патроны — среди его пяти товаров, аптечек нет
@@ -255,47 +393,55 @@ function renderLots() {
     const d = document.createElement('div');
     const full = (l.kind === 'ammo' || l.kind === 'med') && !l.price;
     d.className = 'lot' + (l.sold ? ' sold' : '') + (full ? ' sold' : '') + (l.kind === 'mod' ? ' mod' : '') + (l.kind === 'ammo' || l.kind === 'med' ? ' svc' : '');
-    d.innerHTML = `${vw.ic}<div class="lnm"><b>${vw.nm}</b><small>${vw.ds}</small></div><div class="lpr">${l.sold ? 'ПРОДАНО' : full ? 'ПОЛНО' : `${l.price} ◉`}</div>`;
+    d.innerHTML = `${vw.ic}<div class="lnm"><b>${vw.nm}</b><small>${vw.ds}</small></div><div class="lpr">${l.sold ? 'ПРОДАНО' : full ? 'ПОЛНО' : `${lotPrice(l)} ◉`}</div>`;
     if (!l.sold && !full) d.onclick = () => buy(l);
-    d.onmouseenter = () => audio.play('btn0', { vol: .15, rev: 0 });
+    d.onmouseenter = () => audio.cue('hover', 'btn0', { vol: .15, rev: 0 });
     box.appendChild(d);
   }
   $('shopCoins').textContent = `${W.run.coins} ◉`;
 }
 function buy(l) {
   const v = shop.v, S = W.player.stats, p = W.player;
-  if (W.run.coins < l.price) { sayBark('broke'); audio.play('empty', { vol: .6 }); return; }
-  W.run.coins -= l.price; audio.play('buy', { vol: .8 });
+  const price=lotPrice(l); let drinks=0;
+  if (W.run.coins < price) { sayBark('broke'); audio.play('empty', { vol: .6 }); return; }
+  W.run.coins -= price; audio.play('buy', { vol: .8 });
   if (l.kind === 'buff') { applyBuff(l.id); l.sold = true; const b = BUFF_BY_ID[l.id]; hud.toast(`${b.ic} ${b.nm}: ${b.ds}`); hud.buffs(); }
   else if (l.kind === 'gun') { l.sold = true; giveGun(l.gun); }
   else if (l.kind === 'mod') { l.sold = true; rollMod(); }
-  else if (l.kind === 'ammo') { S.ammo = S.ammoMax; hud.toast('Боезапас пополнен'); audio.play('bulletin', { vol: .7 }); }
-  else if (l.kind === 'med') { S.repair = S.repairMax; hud.toast('Аптечки пополнены'); audio.play('repair', { vol: .7 }); }
+  else if (l.kind === 'ammo') { const left = addAmmo(AMMO_LOT); if (left) W.run.coins += Math.round(l.price * left / AMMO_LOT); hud.toast(left ? `Влезло ${AMMO_LOT - left} патронов` : `Патроны ×${AMMO_LOT}`); audio.play('bulletin', { vol: .7 }); }
+  else if (l.kind === 'med') { S.repair = S.repairMax; hud.toast('Ремкомплекты пополнены'); audio.play('repair', { vol: .7 }); }
   else if (l.kind === 'item') {   // в карманы, потом в рюкзак; не влезло — деньги за невлезшее назад
-    const n = l.n || 1, put = giveItems(l.id, n);
-    if (!put) { W.run.coins += l.price; hud.toast('Некуда положить'); audio.play('empty', { vol: .6 }); renderLots(); hud.update(); return; }
-    if (put < n) { const back = Math.round(l.price * (n - put) / n); W.run.coins += back; l.price -= back; l.n = n - put; hud.toast(`Влезло ${put} из ${n}`); }
+    const n = l.n || 1, put = giveItems(l.id, n, l.fresh);
+    if (!put) { W.run.coins += price; hud.toast('Некуда положить'); audio.play('empty', { vol: .6 }); renderLots(); hud.update(); return; }
+    if(v.barman && l.fresh)drinks=put;
+    if (put < n) { const back = Math.round(price * (n - put) / n); W.run.coins += back; l.price = drinks ? Math.round(l.price * (n - put) / n) : l.price - back; l.n = n - put; hud.toast(`Влезло ${put} из ${n}`); }
     else l.sold = true;
     hud.toast(`${ITEMS[l.id].nm}${put > 1 ? ' ×' + put : ''} в карманах`);
   }
+  countBuy(v.def.key,drinks);
   sayBark('buy');
   hud.update(); renderLots();
 }
-function giveItems(id, n) {
+function giveItems(id, n, fresh = 0) {
   const inv = W.run && W.run.inv; if (!inv) return 0; let put = 0;
-  for (let i = 0; i < n; i++) { const it = { uid: newUid(), id, x: 0, y: 0, r: 0 }; if ((inv.pockets && autoPlace(inv.pockets, it)) || (inv.backpack && autoPlace(inv.backpack, it))) put++; else break; }
+  for (let i = 0; i < n; i++) { const it = { uid: newUid(), id, x: 0, y: 0, r: 0 }; if (fresh) it.fresh = 1; if ((inv.pockets && autoPlace(inv.pockets, it)) || (inv.backpack && autoPlace(inv.backpack, it))) put++; else break; }
   return put;
 }
 // ---------------------------------------------------------------- торговый автомат: та же лавка, камера — на витрину
 // Всегда 5 товаров: еда ×3, напиток ×3, патроны до полного запаса, два разных хлама. Ассортимент держится, пока длится рейд
 // (cell.vend). Обучение кладёт туда свой (tutorial.js: только рикошетница). Реплики — персонаж vending в story.json.
-const FOOD = ['tushonka', 'fish'], DRINK = ['water', 'vodka'];
+const FOOD = ['fish', 'yakitori', 'curry_tin', 'saba', 'ration_a01', 'maint_jelly', 'energy_gum'], DRINK = ['tushonka', 'water', 'vodka', 'ion_charge', 'adrena', 'ramune', 'melon_soda', 'sakura_cola', 'beer_z', 'beer_dark', 'chuhai', 'green_tea', 'can_coffee'];
 // цена в монетах: еда и питьё — полцены, хлам — полная (сколько монет, столько кредитов дадут в Убежище: перепродажей не наживёшься)
 const coinPrice = (id, n, k = 0.5) => Math.max(10, Math.round(((ITEMS[id] && ITEMS[id].price) || 20) * n * k * ((W.player && W.player.stats.priceMult) || 1) / 5) * 5);
 export function machineLots() {
   const pk = (a) => a[Math.floor(Math.random() * a.length)], J = Object.keys(ITEMS).filter((k) => ITEMS[k].cat === 'junk');
   const f = pk(FOOD), d = pk(DRINK), j1 = pk(J); let j2 = pk(J); for (let g = 0; g < 12 && j2 === j1; g++) j2 = pk(J);
   return [{ kind: 'item', id: f, n: 3, price: coinPrice(f, 3) }, { kind: 'item', id: d, n: 3, price: coinPrice(d, 3) }, { kind: 'ammo', price: 0 }, { kind: 'item', id: j1, n: 1, price: coinPrice(j1, 1, 1) }, { kind: 'item', id: j2, n: 1, price: coinPrice(j2, 1, 1) }];
+}
+// бар клуба (автор 2026-12-09): шесть разных свежих напитков, каждого от 1 до 3 банок; держится, пока длится рейд (cell.barLots)
+export function barLots() {
+  const ids = [...DRINK].sort(() => Math.random() - 0.5).slice(0, 6);
+  return ids.map((id) => { const n = 1 + Math.floor(Math.random() * 3); return { kind: 'item', id, n, fresh: 1, price: coinPrice(id, n, 1) }; });
 }
 export const vendKey = (pr) => 'v' + Math.round(pr.x * 10) + '_' + Math.round(pr.z * 10);
 export function openVending(pr) {
@@ -332,12 +478,12 @@ function renderTalk(depth = 0) {
     const was = shop.dlg; runActs(n.do); if (shop.dlg !== was) { renderTalk(depth + 1); return; }   // talk:ДИАЛОГ — перешли в другой
   }
   const box = $('shopLots'); box.innerHTML = '';
-  const opts = optsOf(m, n);
+  const opts = optsOf(shop.v.barman ? meta() : m, n);
   const row = (text, fn) => {
     const d = document.createElement('div'); d.className = 'lot';
     d.innerHTML = `<div class="lic emo">›</div><div class="lnm"><b>${text}</b></div><div class="lpr"></div>`;
-    d.onmouseenter = () => audio.play('btn0', { vol: .15, rev: 0 });
-    d.onclick = () => { audio.play('btn1', { vol: .3, rev: .1 }); fn(); };
+    d.onmouseenter = () => audio.cue('hover', 'btn0', { vol: .15, rev: 0 });
+    d.onclick = () => { audio.cue('click', 'btn1', { vol: .3, rev: .1 }); fn(); };
     box.appendChild(d);
   };
   for (const op of opts) row(op.text, () => {
