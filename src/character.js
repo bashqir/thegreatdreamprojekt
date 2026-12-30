@@ -77,6 +77,8 @@ export class Rig {
     this.root.traverse((o) => { if (o.isBone) all[o.name] = o; });
     for (const [k, list] of Object.entries(ALIAS)) for (const n of list) if (all[n]) { this.bones[k] = all[n]; break; }
     this.allBones = all;
+    // Keep an unmodified mixer pose. Static tracks can skip writes on subsequent frames.
+    if(opts.hero)this.clipBase=[...new Set(Object.values(this.bones).filter(o=>o?.isBone))].map(o=>[o,o.quaternion.clone()]);
     this.mixer = new THREE.AnimationMixer(this.root);
     this.actions = {};
     if (asset.clips.Strafe && !asset.clips.StrafeM) asset.clips.StrafeM = mirrorClip(asset.clips.Strafe, 'StrafeM');
@@ -196,7 +198,13 @@ export class Rig {
   update(dt) {
     if (this.restore) for (const r of this.restore) r[0].quaternion.copy(r[1]);
     if (this._twSave) { for (const [b, q] of this._twSave) b.quaternion.copy(q); this._twSave = null; }
-    this.mixer.update(dt); this.root.updateMatrixWorld(true);
+    if(this.haveClipBase)for(const [bone,q] of this.clipBase)bone.quaternion.copy(q);
+    this.mixer.update(dt);
+    if(this.clipBase){
+      for(const [bone,q] of this.clipBase)q.copy(bone.quaternion);
+      this.haveClipBase=true;
+    }
+    this.root.updateMatrixWorld(true);
     if (Math.abs(this.twistA || 0) > 1e-3 && !this.dead) this.applyTwist(this.twistA);
   }
   // таз (и ноги) — на угол a вокруг вертикали, позвоночник и грудь — обратно: верх тела остаётся, как был.

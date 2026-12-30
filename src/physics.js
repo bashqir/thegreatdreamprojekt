@@ -3,21 +3,22 @@ import RAPIER from '../vendor/rapier.es.js';
 import * as THREE from 'three';
 
 export let R = null;
-export const G = { STATIC: 1, PROP: 2, DEBRIS: 4, CHAR: 8, GATE: 16, PLAYER: 32, GUARD: 64 };
+export const G = { STATIC: 1, PROP: 2, DEBRIS: 4, CHAR: 8, GATE: 16, PLAYER: 32, GUARD: 64, DECK: 128 };
 const grp = (member, filter) => ((member & 0xffff) << 16) | (filter & 0xffff);
 export const GROUPS = {
   static: grp(G.STATIC, 0xffff),
   prop: grp(G.PROP, G.STATIC | G.PROP | G.DEBRIS | G.CHAR | G.PLAYER),
   debris: grp(G.DEBRIS, G.STATIC | G.PROP | G.DEBRIS),
   char: grp(G.CHAR, G.STATIC | G.PROP | G.GATE | G.CHAR | G.PLAYER | G.GUARD),
-  player: grp(G.PLAYER, G.STATIC | G.PROP | G.GATE | G.CHAR | G.GUARD),
+  player: grp(G.PLAYER, G.STATIC | G.PROP | G.GATE | G.CHAR | G.GUARD | G.DECK),
+  deck: grp(G.DECK,G.PLAYER),
   gate: grp(G.GATE, G.CHAR | G.PLAYER),
   // бортик по краю настила (эстакада, мост): держит только персонажей — пули и камера проходят
   guard: grp(G.GUARD, G.CHAR | G.PLAYER),
   // фильтры запросов
   rayWorld: grp(0xffff, G.STATIC | G.PROP),
   rayAll: grp(0xffff, G.STATIC | G.PROP | G.DEBRIS),
-  rayMove: grp(0xffff, G.STATIC | G.PROP | G.GATE | G.GUARD),
+  rayMove: grp(0xffff, G.STATIC | G.PROP | G.GATE | G.GUARD | G.DECK),
   rayStatic: grp(0xffff, G.STATIC),
   rayCam: grp(0xffff, G.STATIC | G.GATE),
 };

@@ -1,5 +1,7 @@
 // Оружие: таблицы из старой игры (стволы, снаряды, аффиксы, дефекты, редкости) + 3D-модели.
 import * as THREE from 'three';
+import { setupLMG } from './lmg.js';
+import { setupM3 } from './pump.js';
 import { sidearm } from './sidearms.js';
 import { ASSETS } from './assets.js';
 import { RNG, pick, shuffle } from './util.js';
@@ -54,21 +56,21 @@ export const PROJ = {
 // m — модель: [glb, имя]; grip/sup/muz — доли габарита (u вдоль от приклада к дулу, v снизу вверх)
 export const GUNS = {
   epistol: { ds: 'Штатный электропистолет обходчиков метро. Батарея сама восполняет заряд, даже когда пистолет лежит в кобуре.', nm: 'Электропистолетик', proj: 'shock', slot: 'electro', mag: 3, reload: 2.5, regen: true, mode: 'semi', pellets: 1, spread: 0.03, rate: 5, start: true, m: 'epistol', flip: true, grip: [.154, .32], sup: [.23, .28], muz: [1, .906], hand: 1, kick: .3, snd: 'rayshot', ro: 'eg_ro', ri: 'eg_ri', draw: 'dw_epistol' },
-  eshotgun: { ds: 'Электродробовик аварийных бригад Токио. Его разработали после серии нападений ремонтных дронов на электриков.', nm: 'Электродробовик', proj: 'shock', slot: 'electro', mag: 5, reload: 2.5, regen: true, mode: 'semi', pellets: 5, spread: 0.22, rate: 2.5, m: 'eshotgun', grip: [.33, .25], sup: [.62, .5], muz: [1, .7], kick: .9, shove: .7, snd: 'rayshot', ro: 'eg_ro', ri: 'eg_ri', draw: 'dw_eshotgun' },
+  eshotgun: { ds: 'Электродробовик аварийных бригад Токио. Его разработали после серии нападений ремонтных дронов на электриков.', nm: 'Электродробовик', proj: 'shock', slot: 'electro', mag: 5, reload: 2.5, regen: true, mode: 'semi', pellets: 5, spread: 0.22, rate: 2.5, m: 'eshotgun', modelScale:1.5, flip:true, grip: [.28, .26], sup: [.60, .48], muz: [1, .71], kick: .9, shove: .7, snd: 'rayshot', ro: 'eg_ro', ri: 'eg_ri', draw: 'dw_eshotgun' },
   pistol: { ds: 'До Великого Сна с таким пистолетом выходил на смену каждый второй патрульный Токио. Теперь их выдают полицейским андроидам.', nm: 'Пистолет', proj: 'bullet', slot: 'primary', mag: 16, reload: 2.0, mode: 'semi', pellets: 1, spread: 0.025, rate: 5, start: true, m: 'pistol', flip: true, grip: [.19, .37], sup: [.27, .33], muz: [1, .821], hand: 1, kick: .55, snd: ['pist_f1', 'pist_f2', 'pist_f3', 'pist_f4'], ro: 'bulletout', ri: 'bulletin', draw: 'gun_draw' },
-  shotgun: { ds: 'Полицейский дробовик для штурмовых групп. Впервые появился в сводках во время облав на подпольные фабрики андроидов.', nm: 'Дробовик', proj: 'bullet', slot: 'primary', mag: 6, reload: 1.8, mode: 'semi', pellets: 7, spread: 0.2, rate: 1.5, m: 'shotgun', grip: [.3, .4], sup: [.62, .55], muz: [1, .8], kick: 1.7, shove: 1.2, snd: ['sg_f1', 'sg_f2', 'sg_f3'], ro: 'sg_ro', ri: 'sg_ri', draw: 'dw_shotgun', pump: true },
-  smg: { ds: 'Самопальный ПП из грубого листового металла. Подпольные мастерские под эстакадой выпускают его в обмен на запчасти для андроидов.', nm: 'Самопальный ПП', proj: 'bullet', slot: 'primary', mag: 30, reload: 1.4, mode: 'auto', pellets: 1, spread: 0.05, rate: 10, m: 'pipegun', flip: true, grip: [.35, .34], sup: [.78, .59], muz: [1, .77], kick: .24, snd: ['osa_f1', 'osa_f2', 'osa_f3'], ro: 'osa_ro', ri: 'osa_ri', draw: 'dw_smg' },
-  lmg: { ds: 'Пулемёт с пограничных застав. «Молотилкой» его прозвали за характерный стук, который по мере разгона сливается в сплошной гул.', nm: 'Пулемёт «Молотилка»', proj: 'bullet', slot: 'primary', mag: 60, reload: 2.2, mode: 'auto', pellets: 1, spread: 0.08, rate: 11, spinup: true, m: ['weapons', 'rifle', 1.25, true], grip: [.62, .2], sup: [.82, .45], muz: [0, .65], kick: .3, snd: ['osa_f1', 'osa_f2'], ro: 'rifleout', ri: 'riflein', draw: 'dw_carbine' },
-  dbl: { ds: 'Охотничья двустволка из Окутамы. Когда в горах появились первые группы Порченных, лесничества раздали свои запасы местным жителям.', nm: 'Двустволка', proj: 'bullet', slot: 'primary', mag: 2, reload: 1.6, mode: 'semi', pellets: 6, spread: 0.2, rate: 3, m: 'dbl', grip: [.33, .45], sup: [.58, .55], muz: [1, .75], kick: 2.4, shove: 3.4, climb: .012, snd: ['db_f1', 'db_f2', 'db_f3'], ro: 'db_ro', ri: 'sg_ri', draw: 'dw_shotgun' },
+  shotgun: { ds: 'Полицейский дробовик для штурмовых групп. Впервые появился в сводках во время облав на подпольные фабрики андроидов.', nm: 'Дробовик', proj: 'bullet', slot: 'primary', mag: 6, reload: 1.8, mode: 'semi', pellets: 7, spread: 0.2, rate: 1.5, m: 'shotgun', flip:true, grip: [.102, .31], sup: [.70, .48], muz: [1, .78], kick: 2.4, shove: 1.65, snd: ['sg_f1', 'sg_f2', 'sg_f3'], ro: 'sg_ro', ri: 'sg_ri', draw: 'dw_shotgun', pump: true },
+  smg: { ds: 'Самопальный ПП из грубого листового металла. Подпольные мастерские под эстакадой выпускают его в обмен на запчасти для андроидов.', nm: 'Самопальный ПП', proj: 'bullet', slot: 'primary', mag: 30, reload: 1.4, mode: 'auto', pellets: 1, spread: 0.05, rate: 10, m: 'pipegun', flip: true, grip: [.35, .34], sup: [.87, .59], muz: [1, .77], kick: .24, snd: ['osa_f1', 'osa_f2', 'osa_f3'], ro: 'osa_ro', ri: 'osa_ri', draw: 'dw_smg' },
+  lmg: { ds: 'Пулемёт с пограничных застав. «Молотилкой» его прозвали за характерный стук, который по мере разгона сливается в сплошной гул.', nm: 'Пулемёт «Молотилка»', proj: 'bullet', slot: 'primary', mag: 60, reload: 2.2, mode: 'auto', pellets: 1, spread: 0.08, rate: 11, spinup: true, m: 'lmg', modelScale:1.5, flip:true, grip: [.276,.353], sup: [.642,.236], muz: [1,.74], kick: .3, snd: ['osa_f1', 'osa_f2'], ro: 'rifleout', ri: 'riflein', draw: 'dw_carbine' },
+  dbl: { ds: 'Охотничья двустволка из Окутамы. Когда в горах появились первые группы Порченных, лесничества раздали свои запасы местным жителям.', nm: 'Двустволка', proj: 'bullet', slot: 'primary', mag: 2, reload: 1.6, mode: 'auto', pellets: 6, spread: 0.2, rate: 1.5, m: 'dbl', flip:true, grip: [.31, .46], sup: [.69, .4], muz: [1, .68], kick: 4.3, shove: 5.3, climb: .023, snd: ['db_f1', 'db_f2', 'db_f3'], ro: 'db_ro', ri: 'sg_ri', draw: 'dw_shotgun' },
   // «Vanquish» — тяжёлый пистолет-револьвер, модель автора (FF/vanquish.zip → assets/guns_author.glb, tools/convert_author_guns.py, 2026-12-09).
   // 6 в барабане, два выстрела в секунду: между ними барабан полсекунды доворачивается на камору (weapons.js cylinderPose). Сильная отдача: kick — подброс ствола и камеры (player.js), climb — прицел уходит вверх (рад за выстрел),
   // push — толчок цели. Выстрел — звук автора (FF/sfx00050.wav → assets/sfx/vanquish_f.wav); sndRate — тон выстрела, если понадобится
   vanquish: { ds: 'Тяжёлый револьвер для андроидов с усиленными суставами. Гражданскую версию Vanquish так и не допустили к продаже.', nm: 'Тяжёлый пистолет «Vanquish»', proj: 'magnum', slot: 'primary', mag: 6, reload: 2.0, mode: 'semi', pellets: 1, spread: 0.02, rate: 2, m: 'vanquish', grip: [.18, .3], sup: [.16, .24], muz: [1, .86], hand: 1, kick: 2.6, climb: 0.05, push: 3.5, shove: 1.4, snd: 'vanquish_f', ro: 'bulletout', ri: 'bulletin', draw: 'gun_draw' },
   ricochet: { ds: 'Экспериментальный револьвер для боёв в подземных галереях. Его пули выдерживают два рикошета.', nm: 'Рикошетница', proj: 'bullet', slot: 'primary', mag: 6, reload: 1.2, mode: 'semi', pellets: 1, spread: 0.03, rate: 4, bounce: 2, m: ['weapons', 'revolver', 1.1], grip: [.28, .3], sup: [.26, .25], muz: [1, .8], hand: 1, kick: .95, snd: ['e_rev1', 'e_rev2', 'e_rev3'], ro: 'bulletout', ri: 'bulletin', draw: 'gun_draw' },
   civar: { ds: 'Винтовка для гражданских нужд. Защита дома, спортивная стрельба, отстрел диких дронов и киберкабанов.', nm: 'XTREME CivAR Mk1', proj: 'civilian', slot:'primary', mag:30, reload:98/40.2, mode:'auto', pellets:1, spread:.032, rate:10.5, m:'civar', flip:true, grip:[.293,.36], sup:[.65,.53], muz:[1,.695], kick:.66, climb:.0075, snd:'rifleshot', ro:'rifleout', ri:'riflein', draw:'dw_carbine' },
-  carbine: { ds: 'Карабин железнодорожной охраны. Его выдавали бригадам сопровождения на грузовых линиях между портом и столицей.', nm: 'Карабин', proj: 'rifle', slot: 'primary', mag: 10, reload: 1.2, mode: 'semi', pellets: 1, spread: 0.012, rate: 4, m: 'carbine', grip: [.47, .22], sup: [.68, .5], muz: [1, .7], kick: .9, climb: .012, snd: 'carbine_new', ro: 'rifleout', ri: 'riflein', draw: 'dw_carbine' },
+  carbine: { ds: 'Карабин железнодорожной охраны. Его выдавали бригадам сопровождения на грузовых линиях между портом и столицей.', nm: 'Карабин', proj: 'rifle', slot: 'primary', mag: 10, reload: 1.2, mode: 'semi', pellets: 1, spread: 0.012, rate: 4, m: 'carbine', modelScale:1.3, flip:true, grip: [.408, .235], sup: [.79, .46], muz: [1, .715], kick: .9, climb: .012, snd: 'carbine_new', ro: 'rifleout', ri: 'riflein', draw: 'dw_carbine' },
   xbow: { ds: 'Магазинный арбалет горных охотников. После Великого Сна его выпуском занялась артель Свободных в Окутаме.', nm: 'Арбалет-репитёр', proj: 'bolt', slot: 'primary', mag: 8, reload: 1.5, mode: 'semi', pellets: 1, spread: 0.01, rate: 2.5, pierce: 3, m: 'xbow', flip: true, grip: [.35, .3], sup: [.6, .45], muz: [1, .6], kick: .55, snd: 'rifleshot', ro: 'rifleout', ri: 'riflein', draw: 'dw_carbine' },
-  railgun: { ds: 'Оружие нового поколения. Создано, чтобы сбивать тяжёлые винтокрылы и выводить из строя боевых мехов.', nm: 'Рельсотрон', proj: 'rail', slot: 'primary', mag: 3, reload: 1.8, mode: 'semi', pellets: 1, spread: 0, rate: 1.2, m: 'railgun', grip: [.25, .15], sup: [.55, .45], muz: [1, .6], kick: 2.1, shove: 1.1, climb: .03, snd: ['rg_f1', 'rg_f2'], ro: 'rg_ro', ri: 'rg_ri', draw: 'dw_railgun' },
+  railgun: { ds: 'Оружие нового поколения. Создано, чтобы сбивать тяжёлые винтокрылы и выводить из строя боевых мехов.', nm: 'Рельсотрон', proj: 'rail', slot: 'primary', mag: 3, reload: 1.8, mode: 'semi', pellets: 1, spread: 0, rate: 1.2, m: 'railgun', modelScale:1.5, flip:true, grip: [.297, .411], sup: [.69, .58], muz: [1, .74], kick: 2.1, shove: 1.1, climb: .03, snd: ['rg_f1', 'rg_f2'], ro: 'rg_ro', ri: 'rg_ri', draw: 'dw_railgun' },
   sniper: { ds: 'Винтовка береговой охраны Токийского залива. Её заказали для борьбы с беспилотными катерами, прорывавшимися в порт.', nm: 'Снайперка', proj: 'rail', slot: 'primary', mag: 3, reload: 1.6, mode: 'semi', pellets: 1, spread: 0, rate: 1.0, ads: true, m: ['weapons', 'sniper', .85], grip: [.32, .3], sup: [.55, .5], muz: [1, .65], kick: 2.3, shove: 1.2, climb: .045, snd: 'rifleshot', ro: 'rifleout', ri: 'riflein', draw: 'dw_railgun' },
   flamer: { ds: 'Огнемёт портовой санитарной службы. Им выжигали колонии чужеродных организмов в трюмах грузовых судов.', nm: 'Огнемёт', proj: 'fire', slot: 'primary', mag: 0, reload: 0, mode: 'auto', pellets: 1, spread: 0.12, rate: 12, m: 'flamer', grip: [.3, .35], sup: [.6, .45], muz: [1, .6], kick: .04, snd: 'flame_f', draw: 'dw_rocket' },
   rocket: { ds: 'Компактная модификация боевого ракетомёта. Береговая охрана заказала её для экипажей малых патрульных катеров.', nm: 'Ракетница', proj: 'rocket', slot: 'primary', mag: 1, reload: 1.5, mode: 'semi', pellets: 1, spread: 0.01, rate: 2, m: 'rocket', grip: [.59, .22], sup: [.72, .47], muz: [1, .72], shoulder: true, kick: 1.8, shove: 2, climb: .02, snd: 'rocketshot', ro: 'rocketout', ri: 'rocketin', draw: 'dw_rocket' },
@@ -76,11 +78,12 @@ export const GUNS = {
 };
 export const GUN_RARITY = { smg: 'common', shotgun: 'common', dbl: 'uncommon', carbine: 'uncommon', civar: 'rare', ricochet: 'uncommon', vanquish: 'rare', eshotgun: 'rare', chicken: 'rare', xbow: 'rare', flamer: 'rare', railgun: 'epic', lmg: 'epic', rocket: 'legend', sniper: 'legend' };
 for (const id in GUNS) GUNS[id].rr = GUN_RARITY[id] || null;
-export const GUN_PRICE = { pistol: 150, smg: 320, shotgun: 340, dbl: 300, ricochet: 380, vanquish: 460, lmg: 520, carbine: 300, civar: 440, xbow: 420, railgun: 600, sniper: 680, flamer: 440, rocket: 700, chicken: 560, eshotgun: 400 };
+export const GUN_PRICE = { pistol: 150, smg: 320, shotgun: 340, dbl: 300, ricochet: 380, vanquish: 460, lmg: 520, carbine: 300, civar: 440, xbow: 420, railgun: 1200, sniper: 680, flamer: 440, rocket: 700, chicken: 560, eshotgun: 400 };
 export const gunPrice = (id, z) => Math.round((GUN_PRICE[id] || 600) * 1.5 * (1 + 0.15 * (z - 1)) / 10) * 10;
 export const dropGunIds = () => Object.keys(GUNS).filter((k) => !GUNS[k].start);
 
 export const AFFIXES = {
+  calibrated: { nm: 'Пристрелянный', ds: 'Разброс уменьшен на 80%' },
   sharp: { nm: 'Заточенный', ds: '+50% урона снаряда' }, fast: { nm: 'Ускоренный', ds: 'скорострельность ×2' },
   wide: { nm: 'Расширенный', ds: '+50% магазина' }, feed: { nm: 'Прямое питание', ds: 'не требует перезарядки — тянет прямо из запаса' },
   akimbo: { nm: 'Акимбо', ds: 'второй ствол: бьют по очереди, темп ×2, магазин ×2' }, vamp: { nm: 'Кровопийца', ds: 'убитые роняют лечащие сгустки вдвое щедрее' },
@@ -94,23 +97,25 @@ export const DEFECTS = {
 };
 export const MAX_AFFIXES = 3;
 export function canAffix(g, id) {
+  if (id==='calibrated') return false; // tutorial only
   if (!g || (g.affixes || []).includes(id) || (g.affixes || []).length >= MAX_AFFIXES) return false;
   const d = GUNS[g.id], pr = PROJ[d.proj];
   if (id === 'choke') return d.pellets >= 4;
   if (id === 'feed') return d.mag > 0 && !pr.electro;
   if (id === 'light') return !pr.electro;
-  if (id === 'akimbo') return !['rocket', 'chicken'].includes(d.proj) && !d.shoulder;
+  if (id === 'akimbo') return d.hand === 1;
   return true;
 }
 export function rollAffix(g) { const b = Object.keys(AFFIXES).filter((a) => canAffix(g, a)); return b.length ? pick(b) : null; }
 export function rollDefect(g) { const b = Object.keys(DEFECTS).filter((d) => !(g.defects || []).includes(d)); return b.length ? pick(b) : null; }
-export function gunMods(g) {
+export function gunMods(g, stats) {
   const m = { dmg: 1, rate: 1, mag: 1, reload: 1, spread: 1, pierce: 0, crit: 0, ammo: 1, akimbo: false, feed: false, vamp: false };
   if (!g) return m;
   for (const a of g.affixes || []) {
+    if (a === 'calibrated') m.spread *= .2;
     if (a === 'sharp') m.dmg *= 1.5; if (a === 'fast') m.rate *= 2; if (a === 'wide') m.mag *= 1.5; if (a === 'choke') m.spread *= 0.45;
     if (a === 'ap') m.pierce += 2; if (a === 'preda') m.crit += 0.12; if (a === 'light') m.ammo *= 0.5;
-    if (a === 'akimbo') { m.mag *= 2; m.akimbo = true; } if (a === 'feed') m.feed = true; if (a === 'vamp') m.vamp = true;
+    if (a === 'akimbo' && GUNS[g.id].hand === 1 && gunRank(stats,g.id) === 3) { m.mag *= 2; m.akimbo = true; } if (a === 'feed') m.feed = true; if (a === 'vamp') m.vamp = true;
   }
   for (const d of g.defects || []) {
     if (d === 'cracked') m.dmg *= 0.75; if (d === 'sticky') m.rate *= 0.75; if (d === 'dented') m.mag *= 0.7;
@@ -119,8 +124,41 @@ export function gunMods(g) {
   return m;
 }
 export function newGun(id) { const d = GUNS[id]; return { id, loaded: d.mag > 0 ? d.mag : 0, reloading: false, reloadT: 0, spin: 0, cd: 0, affixes: [], defects: [], firstShot: true, burst: 0 }; }
-export function effMag(p, g) { const d = GUNS[g.id]; if (d.mag <= 0) return 0; let m = d.mag + (d.slot === 'primary' ? (p.magBonus || 0) : 0) + (d.slot === 'electro' ? (p.eMagBonus || 0) : 0); return Math.max(1, Math.round(m * gunMods(g).mag)); }
-export function effReload(p, g) { return GUNS[g.id].reload * (GUNS[g.id].slot === 'primary' ? (p.reloadMul || 1) : 1) * gunMods(g).reload; }
+export function effMag(p, g) { const d = GUNS[g.id]; if (d.mag <= 0) return 0; let m = d.mag + (d.slot === 'primary' ? (p.magBonus || 0) : 0) + (d.slot === 'electro' ? (p.eMagBonus || 0) : 0); return Math.max(1, Math.round(m * gunMods(g,p).mag)); }
+// В таблице GUNS остаются характеристики оружия до штрафов за неопытность.
+export const HEAVY_FIRE = {
+  lmg:     { count:5, cost:5, fan:.115, delay:.38, damage:1, ds:'Залп из пяти пуль веером.' },
+  railgun: { count:1, fan:0, delay:1.55, damage:1, pierce:4, ds:'Весь магазин за один луч. Каждый заряд даёт рикошет.' },
+  rocket:  { count:3, cost:4, fan:.12, delay:1, damage:1, ds:'После секунды наведения выпускает три ракеты по цене четырёх.' },
+  flamer:  { count:5, cost:10, fan:.32, delay:.48, damage:1, speed:1.65, ds:'Широкая дальнобойная струя. Расход 10 патронов.' },
+  chicken: { count:0, reserve:80, delay:.8, damage:1, ds:'За 80 патронов выпускает живую курицу. Кусает врагов 30 секунд.' },
+};
+export const MEDIUM_PERKS = {
+  smg:'Без штрафа к точности на ходу и в спринте.',
+  civar:'Первые три пули после паузы пробивают ещё одну цель.',
+  carbine:'Первый выстрел из магазина наносит двойной урон.',
+  shotgun:'При прицеливании осыпь вдвое уже.',
+  dbl:'Залп из двух стволов отбрасывает врагов втрое сильнее.',
+  eshotgun:'Разряды прошивают ещё две цели.',
+  xbow:'Болты летят вдвое быстрее.',
+  sniper:'Попадание в голову наносит четырёхкратный урон.',
+};
+export function gunSkill(id) {
+  return GUNS[id].hand === 1 ? 'oneHand' : HEAVY_FIRE[id] ? 'heavy' : 'medium';
+}
+export function gunRank(p,id) { return p?.training?.[gunSkill(id)] || 0; }
+export function recoilFactor(p,id) {
+  return [3, 2, 1, 0.5][gunRank(p,id)];
+}
+export function effReload(p, g) {
+  const d = GUNS[g.id], rank = gunRank(p,g.id);
+  const k = g.id === 'pistol' ? (rank ? 1/1.5 : 1) : [1.25,1.125,1,1][rank];
+  return d.reload * k * (d.slot === 'primary' ? (p.reloadMul || 1) : 1) * gunMods(g).reload;
+}
+export function baseSpread(id,p) {
+  const rank = gunRank(p,id), spread = GUNS[id].spread;
+  return rank >= 2 ? spread : (rank ? 1.4 : 1.8) * (spread || .005);
+}
 
 // ---------------------------------------------------------------- модель
 const box = new THREE.Box3();
@@ -153,20 +191,35 @@ function railCell() {
     cellMesh=new THREE.Mesh(new THREE.CylinderGeometry(.036,.036,.112,10),
       [new THREE.MeshBasicMaterial({map}),cap,cap]);
     cellMesh.name='rail_cell';
-    cellMesh.position.set(0,.002,.138);
+    // OBJ: центр выемки Z=2.241, рукоять Z=3.576, масштаб 0.17 м.
+    // Сечение гнезда 34 × 68 мм, верх батареи утоплен на 12 мм.
+    cellMesh.scale.set(.44,1,.85);
+    // Потолок гнезда поднимается на 11.4 мм к дулу.
+    const pos=cellMesh.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++) {
+      if(pos.getY(i)>0) pos.setY(i,pos.getY(i)+pos.getZ(i)*.85*.168);
+    }
+    cellMesh.geometry.computeVertexNormals();
+    cellMesh.position.set(0,-.012,.227);
   }
   return cellMesh.clone();
 }
 
 export function gunModel(id, o = {}) {   // o.noRoll — без поворота вокруг ствола (иконки, лежащие и подбираемые стволы)
   const d = GUNS[id];
-  let src, scale = (id === 'pistol' || id === 'epistol') ? 1.1 : 1, flipSrc = !!d.flip, srcFwdPlusZ = false;
+  let src, scale = d.modelScale || ((id === 'pistol' || id === 'epistol') ? 1.1 : 1), flipSrc = !!d.flip, srcFwdPlusZ = false;
   if (Array.isArray(d.m)) {
     const [lib, name, s, plusZ] = d.m; src = ASSETS.weapons[name]; scale = s || 1; srcFwdPlusZ = !!plusZ;
   } else src = ASSETS.guns?.[d.m];
   const holder = new THREE.Group();
   if (!src) { const m = new THREE.Mesh(new THREE.BoxGeometry(.06, .12, .5), new THREE.MeshLambertMaterial({ color: 0x333333 })); holder.add(m); return { obj: holder, info: { grip: new THREE.Vector3(0, -.05, -.1), sup: new THREE.Vector3(0, 0, .1), muz: new THREE.Vector3(0, 0, .25), len: .5 } }; }
   const m = src.clone(true);
+  // Локальная +X слева. Зеркалим только приёмник и магазин.
+  if (id==='smg') for (const name of ['pipe_mag','pipe_trim']) {
+    const part=m.getObjectByName(name);
+    part.position.x*=-1;
+    part.scale.x*=-1;
+  }
   if (id === 'xbow') m.rotation.z += Math.PI / 2;
   const cyl = craneCylinder(m);
   // источники: дуло в -Z glTF (Blender +Y); у xbow наоборот. Приводим к «дуло в +Z».
@@ -200,7 +253,15 @@ export function gunModel(id, o = {}) {   // o.noRoll — без поворота
     const body = holder.children[0], gdy = d.grip[1] || 0; body.position.y -= gdy; info.sup.y += (d.sup[1] || 0) - gdy; info.muz.y -= gdy;
     holder.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(holder); info.size = b2.getSize(new THREE.Vector3()); info.top = b2.max.y; info.bot = b2.min.y; info.rear = b2.min.z;
   }
-  if (id==='railgun') holder.add(railCell());
+  if (id==='shotgun') setupM3(holder);
+  if (id==='lmg') setupLMG(holder);
+  if (id==='railgun') {
+    const cell=railCell();
+    cell.position.multiplyScalar(scale);
+    cell.scale.multiplyScalar(scale);
+    cell.visible=false;
+    holder.add(cell);
+  }
   if (cyl) holder.userData.cyl = cyl;
   return { obj: holder, info };
 }

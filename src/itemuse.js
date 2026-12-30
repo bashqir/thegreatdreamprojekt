@@ -16,7 +16,6 @@ export function applyItemUse(d, it = null) {
   if (u.spd) { p.spdMul = u.spd; p.spdT = Math.max(u.t || 6, u.turboMax && p.turboMax ? p.spdT : 0); p.turboMax = u.turboMax || 0; if (W.fx) W.fx.ring(p.pos.clone().setY(p.pos.y + 1), 1.4, 0x60c8ff, 0.45); }
   const fb = it && it.fresh ? startFresh(it.id) : null;
   if (u.ammo) S.ammo = Math.min(S.ammoMax, S.ammo + u.ammo);
-  if (u.bomb) S.bombs = (S.bombs || 0) + u.bomb;
   audio.play(u.ammo ? 'bulletin' : u.bomb ? 'gun_draw' : 'repair', { vol: .7 });
   if (W.run) W.run.itemsUsed = (W.run.itemsUsed || 0) + 1;   // обучение: «вылечиться из инвентаря»
   return { ok: true, fresh: fb };

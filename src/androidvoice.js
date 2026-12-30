@@ -1,6 +1,6 @@
 // Набор, основной тон. Порядок записей совпадает с tools/android_vowels.py.
 export const profiles = {
-  hero: [3, .97], shoha: [9, 1.01], wick: [1, .97], patch: [5, 1.04],
+  hangaku: [2, .93], takano: [6, .89], pda: [1, 1.17], hero: [3, .97], shoha: [9, 1.01], wick: [1, .97], patch: [5, 1.04],
   doc: [4, .94], jackie: [2, .99], kanna: [2, 1.11], ripple: [6, 1.03],
   cinder: [0, 1.13], echo: [8, 1.03]
 };

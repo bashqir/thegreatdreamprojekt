@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { registerTex } from './textures.js';
 
 export const ATLAS = {};
-const NAMES = ['posters1', 'posters2', 'labels', 'metro_signs', 'metro_screens'];
-const FILES = { posters1: 'assets/atlas/posters1', posters2: 'assets/atlas/posters2', labels: 'assets/atlas/labels', metro_signs: 'assets/atlas/metro_signs', metro_screens: 'assets/atlas/metro_screens' };
+const NAMES = ['drain', 'pump04', 'posters1', 'posters2', 'labels', 'metro_signs', 'metro_screens', 'ads', 'makoto'];
+const FILES = { drain: 'assets/atlas/drain',  pump04: 'assets/atlas/pump04', makoto: 'assets/atlas/makoto', ads: 'assets/atlas/ads', posters1: 'assets/atlas/posters1', posters2: 'assets/atlas/posters2', labels: 'assets/atlas/labels', metro_signs: 'assets/atlas/metro_signs', metro_screens: 'assets/atlas/metro_screens' };
 const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
 export async function loadAtlases() {
@@ -84,6 +84,9 @@ const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const allPosters = () => range(0, atlasN('posters1') + atlasN('posters2') - 1);
 // a — атлас ('posters' — оба листа плакатов), list — номера картинок, из которых выбирают
 export const PIC_SETS = {
+  makoto_shelf: () => ({ a: 'makoto', list: range(1, 8) }),
+  makoto_poster: () => ({ a: 'makoto', list: range(9, 20) }),
+  ads: () => ({ a:'ads', list:range(0,atlasN('ads')-1) }),
   can: () => ({ a: 'labels', list: LABELS.can }), bottle: () => ({ a: 'labels', list: LABELS.bottle }), liquor: () => ({ a: 'labels', list: LABELS.liquor }),
   beer: () => ({ a: 'labels', list: LABELS.beer }), tin: () => ({ a: 'labels', list: LABELS.tin }), box: () => ({ a: 'labels', list: LABELS.box }),
   cigs: () => ({ a: 'labels', list: LABELS.cigs }), matches: () => ({ a: 'labels', list: LABELS.matches }), gum: () => ({ a: 'labels', list: LABELS.gum }),
@@ -106,3 +109,24 @@ export function picOf(o, set, rnd = Math.random) {
 export function picRect(set, g) { const S = picsOf(set); if (!S || g == null) return null; if (S.a === 'posters') { const [a, i] = posterRef(g); return { a, r: atlasUV(a, i) }; } return { a: S.a, r: atlasUV(S.a, g) }; }
 // устойчивое зерно предмета комнаты автора по его id в документе (it.u): картинка без pic не меняется от запуска к запуску
 export const picSeed = (u) => { let h = 7; for (const c of String(u)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+
+// The editor and both runtime paths must pick the same pair on every visit.
+export function adPair(o={}) {
+  const seed = o.ps ?? (o.u ? picSeed(o.u) : o.seed ?? picSeed([o.x,o.z,o.rot]));
+  let first = o.pic != null ? +o.pic : Math.trunc(Math.abs(seed)) % 64;
+  if (o.pic == null && o.pic2 != null && first === +o.pic2) first = (first+1)%64;
+  const other = o.pic2 ?? ((first + 1 + picSeed('ad'+seed)%63)%64);
+  return [+first,+other];
+}
+export function adFaces(o,vertical) {
+  if (!ATLAS.ads) return [];
+  const rects = adPair(o).map(n=>atlasUV('ads',n));
+  const len=vertical ? 2.26 : 4;
+  const ratios=rects.map(r=>vertical ? 1/r.aspect : r.aspect);
+  const sizes=ratios.map(r=>(len-.018)*r/(ratios[0]+ratios[1]));
+  return rects.map((r,i)=>{
+    const g=mapUV(new THREE.PlaneGeometry(vertical?1.16:sizes[i],vertical?sizes[i]:2.3),r);
+    const offset=(len-sizes[i])*.5*(i?1:-1);
+    return g.translate(vertical?0:offset,vertical?-offset:0,0);
+  });
+}

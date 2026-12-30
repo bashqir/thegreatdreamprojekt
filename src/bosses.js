@@ -1,12 +1,17 @@
+import { dressHangaku } from './hangaku-face.js';
+import { Brawl } from './hangaku.js';
+import { Takano } from './takano.js';
+import { CityWing } from './citywing.js';
 // Боссы: по одному на зону + финальный боевой модуль ДРЁМЫ (id 'architect' — исторический). Собраны из «приёмов» с телеграфом.
 import * as THREE from 'three';
 import { W, emit } from './state.js';
 import { gibEnemy } from './gibs.js';
+import { Printer, PRINT_MOVES } from './printer.js';
 import { Guardian, GUARD_MOVES } from './guardian.js';
 import { Rig } from './character.js';
 import { ASSETS } from './assets.js';
 import { spawnProjectile, explode, hitscan } from './combat.js';
-import { GROUPS } from './physics.js';
+import { GROUPS, R } from './physics.js';
 import { audio } from './audio.js';
 import { mat } from './ps1.js';
 import { blobShadow } from './fx.js';
@@ -16,9 +21,10 @@ const setTimeout = (fn, ms = 0) => __later(ms / 1000, fn);
 const clearTimeout = (h) => __cancel(h);
 
 export const BOSSES = {
+  cityWing: { nm: 'Капитан Такано', hp: 240, model: 'cityWing', size: 1.68, spd: 3.2, moves: ['fan'], col: 0xeb50ff },
   leshy: { nm: 'Леший', hp: 900, model: 'tree', size: 3.4, spd: 2.2, moves: ['roots', 'logs', 'summonHounds', 'sweep'], col: 0x6a8a3a },
   warden: { nm: 'Надзиратель', hp: 950, model: 'Warden', scale: 2.0, spd: 3.2, moves: ['charge', 'fan', 'summonGuards', 'net', 'charge'], col: 0xd86a8a },
-  colossus: { nm: 'Колосс', hp: 1300, model: 'mech', size: 3.6, spd: 1.8, moves: ['stomp', 'blocks', 'charge', 'debris'], col: 0xd8a020 },
+  colossus: { nm: 'Колосс KASANE-07', hp: 780, model: 'mech', size: 5.97, spd: 1.8, moves: ['stomp', 'blocks', 'charge', 'debris'], printerMoves: PRINT_MOVES, col: 0xb43d3c },
   necro: { nm: 'Некромант-диспетчер', hp: 1000, model: 'Relay', scale: 1.9, spd: 2.6, moves: ['raise', 'orbs', 'teleport', 'ring'], col: 0x8a6ac8 },
   overseer: { nm: 'Смотрящий', hp: 950, model: 'eye', size: 2.4, spd: 3, fly: true, moves: ['beam', 'fan', 'teleport', 'summonDrones', 'ring'], col: 0x7a5cc4 },
   artil: { nm: 'Артиллерист', hp: 1000, model: 'Hush', scale: 2.0, spd: 2.2, moves: ['mortar', 'snipe', 'mortar', 'fan'], col: 0x5a7a4a },
@@ -28,7 +34,7 @@ export const BOSSES = {
   foursome: { nm: 'Четверо', hp: 380, model: 'group', spd: 3.4, moves: ['quartet'], col: 0x4a7aa0 },
   // мини-босс точки высадки «Клуб» (nav.js trial): Свободный, бой не насмерть — на 10% здоровья сдаётся (yieldAt, автор
   // 2026-12-02). mute — без реплик злодея в приёмах и фазах. Имя и модель — черновик: кто это, решает автор
-  club_free: { nm: 'Свободный', hp: 520, model: 'Echo', scale: 1.3, spd: 5.2, moves: ['dash', 'combo', 'dash', 'ring'], mini: true, yieldAt: 0.1, mute: true, col: 0x5affd0 },
+  club_free: { nm: 'Буйная незнакомка', hp: 520, model: 'Echo', scale: 1.1, spd: 5.2, moves: [], mini: true, yieldAt: 0.1, mute: true, col: 0x5affd0 },
   architect: { nm: 'Боевой модуль ДРЁМЫ', hp: 2600, model: 'architect', size: 3.2, spd: 2.6, fly: true, moves: ['walls', 'ring', 'fan', 'teleport', 'stomp', 'beam', 'summonGuards'], phases: 3, final: true, col: 0xd0a02e },
 };
 
@@ -97,27 +103,42 @@ function proceduralBoss(kind, col) {
 export class Boss {
   constructor(id, pos, o = {}) {
     if (id==='plague') id='guardian';  // старые этажи
-    const d = this.def = BOSSES[id]; this.id = id;
+    const d = this.def = id==='club_free'?{...BOSSES[id]}:BOSSES[id]; this.id = id;
     const z = W.run ? W.run.zoneIdx : 1;
     this.dmgMul = 1 + 0.2 * (z - 1); this.maxHp = this.hp = d.hp * (1 + 0.15 * (z - 1)) * (o.hpMul || 1);
     this.pos = pos.clone(); this.yaw = Math.PI; this.vel = new THREE.Vector3();
     this.group = new THREE.Group(); W.room.group.add(this.group);
     this.group.add(blobShadow(d.size ? d.size * .5 : (d.scale || 1) * .5));
+    if(id==='club_free')this.brawl=new Brawl(this);
     this.isBoss = true; this.aware = true; this.seesPlayer = true; this.def.role = 'boss';
     this.moveT = 2.5; this.queue = []; this.phase = 1; this.flash = 0; this.stun = 0;
-    if (id==='guardian' && ASSETS.guardian) {
+    if(id==='cityWing' && ASSETS.cityWing){
+      this.height=d.size;this.radius=.34;
+      this.takano=new Takano(this);
+      this.cityWing=new CityWing(this,ASSETS.cityWing);
+    } else if(id==='colossus' && ASSETS.printer){
+      this.height=d.size;this.radius=1.85;
+      this.printer=new Printer(this,ASSETS.printer);
+    } else if (id==='guardian' && ASSETS.guardian) {
       this.height=d.size; this.radius=.49;
       this.guardian=new Guardian(this,ASSETS.guardian);
     } else if (ASSETS.enemies[d.model]) {
       this.rig = new Rig(ASSETS.enemies[d.model], { ownMaterials: true }); this.rig.root.scale.setScalar(d.scale); this.group.add(this.rig.root);
+      if(id==='club_free')dressHangaku(this);
       this.height = 1.55 * d.scale; this.radius = 0.35 * d.scale;
     } else if (d.model !== 'group') {
-      this.model = proceduralBoss(id==='guardian'?'mech':d.model, d.col); this.group.add(this.model);
+      this.model = proceduralBoss(id==='guardian'||id==='cityWing'?'mech':d.model, d.col); this.group.add(this.model);
       this.height = d.size; this.radius = d.size * 0.28;
       if (d.fly) { this.pos.y = W.room && W.room.indoor ? Math.min(2.2, Math.max(1.2, W.room.H - this.height * 0.55)) : 2.2; }
     }
     if (d.model === 'group') this.initQuartet();
-    if (!d.fly && d.model !== 'group') this.ch = W.phys.character(pos.x, 1, pos.z, Math.min(1, this.radius), Math.max(0.3, this.height / 2 - this.radius), GROUPS.char);
+    if(this.printer){
+      this.ch=W.phys.character(pos.x,pos.y+1.72,pos.z,1.5,.2,GROUPS.char);
+      // Крыша движется вместе с шасси. Луч паркура её видит, попадания считают капсулы.
+      W.phys.world.createCollider(R.ColliderDesc.cuboid(1.4,.62,1.4)
+        .setTranslation(0,1.07,0).setCollisionGroups(GROUPS.deck),this.ch.body);
+    }else if (!d.fly && d.model !== 'group') this.ch = W.phys.character(pos.x, 1, pos.z, Math.min(1, this.radius), Math.max(0.3, this.height / 2 - this.radius), GROUPS.char);
+    if(id==='cityWing')W.phys.placeCharacter(this.ch,pos.x,pos.y+this.height/2+.03,pos.z);
     if (id==='guardian') {
       if (!this.guardian) this.guardian=new Guardian(this,null);
       W.phys.placeCharacter(this.ch,pos.x,pos.y+this.height/2+.03,pos.z);
@@ -126,21 +147,29 @@ export class Boss {
     audio.syn('foghorn', { vol: 1 });   // тревога при появлении босса (без голоса)
   }
   headPos() {
+    if(this.printer)return this.printer.tip.clone();
     if(this.guardian?.rig) return this.guardian.rig.head.localToWorld(new THREE.Vector3(0,.14,0));
     return this.pos.clone().add(new THREE.Vector3(0, this.height * 0.9, 0)); }
   chestPos() {
+    if(this.printer)return this.pos.clone().setY(this.pos.y+2.6);
     if(this.guardian?.rig) return this.guardian.rig.body.localToWorld(new THREE.Vector3(0,.21,0));
     return this.pos.clone().add(new THREE.Vector3(0, this.height * 0.62, 0)); }
   forward() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   hitbox() {
     if (this.dead || this.untargetable) return null;
+    if(this.printer)return this.printer.hitbox();
     if (this.def.model === 'group') return null;
     const base = this.pos.clone().setY(this.pos.y + (this.def.fly ? -this.height * .3 : this.radius));
     if(this.guardian?.jump) base.y+=this.guardian.jump;
     return { head: this.headPos(), headR: this.radius * 0.6, caps: [[base, this.chestPos().add(new THREE.Vector3(0, this.height * .15, 0)), this.radius * 1.15]] };
   }
   damage(dmg, o = {}) {
-    if (this.dead) return;
+    if(this.dead)return;
+    if(this.brawl && (this.brawl.ally || (this.brawl.mode==='open'&&W.allies?.some(a=>!a.dead&&!a.lost))))return;
+    if(this.takano&&!this.takano.exposed){
+      if(o.counter)this.takano.parry(o.point);
+      return;
+    }
     const bm = (W.player && W.player.stats.bossDmg) || 1;
     if (this.guardian) {
       if (this.guardian.shield>0) return;
@@ -152,40 +181,72 @@ export class Boss {
         if(o.dir.x*Math.sin(facing)+o.dir.z*Math.cos(facing)>1e-6) dmg*=1.5;
       }
     }
-    const dealt=this.guardian && o.kind==='train' ? dmg : dmg * bm * (this.armorT > 0 ? 0.3 : 1);
-    this.hp -= dealt; this.flash = 0.06;
+    let dealt=this.guardian && o.kind==='train' ? dmg : dmg * bm * (this.armorT > 0 ? 0.3 : 1);
+    if(this.takano)dealt=this.takano.takeDiveHit(dealt,o.counter);
+    if(this.printer)this.printer.absorb(dealt*(this.printer.weak(o.point)?1.5:1),o);
+    else this.hp -= dealt;
+    this.flash = 0.06;
     if (this.invincible) this.hp = Math.max(this.hp, this.maxHp * this.invincible);   // обучение: непобедимый босс
+    if(this.takano&&this.hp>0){
+      const phase=this.hp<=this.maxHp*.2?3:this.hp<=this.maxHp*.5?2:1;
+      if(phase>this.phase)this.takano.ignite(phase);
+    }
     if(this.guardian && this.phase===1 && this.hp>0 && this.hp<=this.maxHp*.5){
       this.phase=2;
       this.guardian.enrage();
     }
-    emit('enemyHit', this, dmg, o);
+    emit('enemyHit', this, this.takano?dealt:dmg, o);
     if (o.point && W.fx) W.fx.sparks(o.point, 6, o.dir);
     audio.syn('impact', { pos: o.point || this.chestPos(), mat: 'metal', vol: 0.7 });
     const pct = this.hp / this.maxHp;
     const ph = this.def.phases || 2;
     const want = pct < 0.33 && ph >= 3 ? 3 : pct < 0.5 ? 2 : 1;
-    if (!this.guardian && want > this.phase) { this.phase = want; this.onPhase(); }
+    if (!this.takano && !this.printer && !this.guardian && want > this.phase) { this.phase = want; this.onPhase(); }
     if (this.def.yieldAt && this.hp <= this.maxHp * this.def.yieldAt) { this.giveUp(); return; }
     if (this.hp <= 0) this.die(o);
   }
   // бой не насмерть: на yieldAt здоровья противник останавливается и больше не цель (dead), но не падает — стоит, смотрит на Санко
   giveUp() {
+    this.brawl?.finish();
     this.hp = Math.max(1, this.hp); this.dead = true; this.yielded = true; this.act = null; this.actDone = false; this.vel.set(0, 0, 0);
     W.shake = 0.2; audio.syn('card', { f: 330 });
     emit('bossYield', this);
   }
   onPhase() {
+    if(this.brawl)return;
     if (!this.def.mute) emit('subtitle', this.def.nm, this.phase === 2 ? 'Достаточно игр.' : 'Я перестрою этот мир без тебя!');
     W.shake = 0.5; audio.syn('foghorn', { vol: 1 });
     shockwave(this.pos, 9, 16, 18 * this.dmgMul, this.def.col);
     this.armorT = 1.2; this.moveT = 1.5;
   }
   die(o = {}) {
+    if(this.dead||this.takano?.mode==='overload')return;
+    if(this.takano){
+      if(this.ch){W.phys.removeCharacter(this.ch);this.ch=null;}
+      this.takano.overload();
+      return;
+    }
+    this.finishDeath(o);
+  }
+  finishDeath(o){
     if(this.dead)return;
     this.dead = true; this.hp = 0;
     if (this.ch) { W.phys.removeCharacter(this.ch); this.ch = null; }
-    if(this.guardian){
+    if(this.cityWing){
+      const center=this.chestPos();
+      try{this.gibbed=gibEnemy(this,o);}catch(err){console.warn('Такано',err);}
+      this.cityWing.trail.clear();
+      for(const ribbon of this.cityWing.ribbons)ribbon.clear();
+      this.group.visible=false;
+      W.fx?.explosion(center,3.8);
+      W.fx?.sparks(center,48,null,0xd66cff);
+      this.takano.sound('blast',1,.98,center);
+      audio.syn('boom',{pos:center,big:true,vol:.55});
+      W.shake=Math.max(W.shake,.42);
+    }else if(this.printer){
+      this.printer.clear();W.fx.explosion(this.chestPos(),3);
+      audio.syn('boom',{pos:this.pos,big:true,vol:1});W.shake=.5;
+    } else if(this.guardian){
       const center=this.chestPos();
       try { this.gibbed=gibEnemy(this,o); } catch(err){ console.warn('Гвардеец',err); }
       W.fx?.explosion(center,2);
@@ -199,6 +260,7 @@ export class Boss {
   }
   // --- ход
   update(dt) {
+    if(this.retired)return;
     if (this.yielded) {
       if (W.player) this.face(W.player.pos, dt, 3);
       this.vel.set(0, 0, 0); this.group.position.copy(this.pos);
@@ -206,11 +268,18 @@ export class Boss {
       else if (this.model) this.model.rotation.y = this.yaw;
       return;
     }
+    if(this.printer){
+      if(!this.dead)this.printer.update(dt);
+      else {this.group.position.y=Math.max(-7,this.group.position.y-dt*1.45);this.group.rotation.z=Math.min(1.4,this.group.rotation.z+dt*.5);}
+      return;
+    }
     if (this.guardian) { this.guardian.update(dt); return; }
+    if(this.takano){if(!this.dead)this.takano.update(dt);return;}
     if (this.dead) { if (this.rig) this.rig.update(dt); if (this.model) { this.model.position.y = Math.max(-this.height, this.model.position.y - dt * 0.8); this.model.rotation.z += dt * .2; } return; }
     if (this.quartet) { this.updateQuartet(dt); return; }
     this.flash -= dt; this.armorT -= dt; this.stun -= dt;
     const p = W.player; if (!p) return;
+    if(this.brawl){this.brawl.tick(dt);this.integrate(dt);this.animate(dt);this.brawl.pose();return;}
     const dist = this.pos.distanceTo(p.pos);
     if (this.def.aura && dist < this.def.aura.r) p.damage(this.def.aura.dps * this.dmgMul * dt, { kind: 'acid', silent: true });
     if (this.act) { this.act(dt); if (this.actDone) { this.act = null; this.actDone = false; } }
@@ -251,14 +320,17 @@ export class Boss {
     }
   }
   animate(dt) {
+    this.ensureSkin?.();
+    if(this.cityWing){this.group.position.copy(this.pos);this.cityWing.pose(dt);return;}
+    if(this.printer){this.printer.pose(dt);return;}
     this.group.position.copy(this.pos);
     if (this.rig) {
       this.rig.root.rotation.y = this.yaw;
       const f = this.forward(), r = new THREE.Vector3(-f.z, 0, f.x);
       const sp = Math.hypot(this.vel.x, this.vel.z) / (this.def.scale || 1);
-      this.rig.locomotion(dt, (this.vel.x * f.x + this.vel.z * f.z) / 5 / (this.def.scale || 1), (this.vel.x * r.x + this.vel.z * r.z) / 5 / (this.def.scale || 1), sp, { runSpeed: 5 });
+      this.rig.locomotion(dt, (this.vel.x * f.x + this.vel.z * f.z) / 5 / (this.def.scale || 1), (this.vel.x * r.x + this.vel.z * r.z) / 5 / (this.def.scale || 1), sp, { runSpeed: 5, pose:(this.clubIntro||this.yielded) && this.talk>0 && this.rig.actions.Talk?'Talk':undefined });
       this.rig.update(dt);
-      if (this.flash > 0 !== this._fl) { this._fl = this.flash > 0; this.rig.root.traverse((o) => { if (o.isMesh && o.material.emissive) o.material.emissive.setHex(this._fl ? 0x803030 : 0); }); }
+      if (this.flash > 0 !== this._fl) { this._fl = this.flash > 0; this.rig.root.traverse((o) => { if (o.isMesh && o.material.emissive) o.material.emissive.setHex(this._fl ? 0x803030 : this.id==='club_free'?0x515164:0); }); }
     } else if (this.model) {
       this.model.rotation.y = this.yaw;
       const P = this.model.userData.parts, t = W.time;

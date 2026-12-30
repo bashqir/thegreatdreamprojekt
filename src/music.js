@@ -1,6 +1,6 @@
 // Музыка — саундтрек SGII OST файлами (assets/music/ost, подборки по ключам — ost.js, список — docs/soundtrack.md).
 // Ключ — зона (town, mall, metro, highway, skyscraper, office, port, bunker, construction), menu (Убежище и меню), club,
-// drema — бой с ДРЁМОЙ (финальный босс). У обычных боссов своих треков нет — играет музыка зоны.
+// drema — бой с ДРЁМОЙ, takano — вступление и бой с капитаном.
 // Нет подборки (Лес, экраны итогов) — тишина: в Лесу звучит только эмбиент зоны.
 // Две «деки» — смена трека плавным переходом; трек доиграл — следующий из той же подборки, подряд не повторяется.
 // Убежище — «по радио» (полоса как у приёмника, лёгкий перегруз, тише), и только когда у депо есть ток:
@@ -15,7 +15,38 @@ const shaper = (k) => { const n = 1024, c = new Float32Array(n); for (let i = 0;
 
 class Music {
   constructor() { this.cur = null; this.want = null; this.last = {}; this.vol = 0.8; this.gate = null; this.ready = false; }
+  brawl(intro){
+    this.syncIntro=intro;
+    if(intro)this.setNightcore(false);
+    this.play('brawl',true);
+    return this.decks?.[this.di]?.el;
+  }
+  takano(intro){
+    this.syncIntro=intro;
+    if(intro)this.setNightcore(false);
+    this.play('takano',true);
+    return this.decks?.[this.di]?.el;
+  }
+  prepareBoss(key){
+    // The local game server does not implement byte ranges. A blob URL makes
+    // seeking work even before the first frame of the track has played.
+    if(!this[key+'Url'])this[key+'Url']=fetch(OST[key][0].f)
+      .then(r=>{if(!r.ok)throw Error(r.status);return r.blob();})
+      .then(blob=>URL.createObjectURL(blob))
+      .catch(()=>{this[key+'Url']=null;return OST[key][0].f;});
+    return this[key+'Url'];
+  }
+  finishIntro(skip){
+    this.syncIntro=false;
+    const el=this.decks?.[this.di]?.el;
+    const start=this.cur==='brawl'?56:this.cur==='takano'?48:0;
+    if(el&&start&&skip){
+      if(el.readyState>=1)el.currentTime=start;
+      else this.decks[this.di].seek=start;
+    }
+  }
   setNightcore(on) {
+    if(this.syncIntro)on=false;
     if (!this.decks || !!this.nightcore === on) return;
     this.nightcore = on;
     for (const { el } of this.decks) {
@@ -84,13 +115,25 @@ class Music {
     old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, 0.5);
     setTimeout(() => { if (this.decks[this.di] !== old) old.el.pause(); }, 3000);
     d.g.gain.cancelScheduledValues(t); d.g.gain.setValueAtTime(0, t);
-    d.el.src = L[i].f;
     const radio = RADIO.has(this.cur), key = this.cur;
+    const token=d.token={};
+    d.seek=this.syncIntro?0:key==='brawl'?56:key==='takano'?48:0;
+    const start=src=>{
+      if(!this.on||this.decks[this.di]!==d||token!==d.token)return;
+      d.el.onloadedmetadata=()=>{
+        if(d.token===token&&d.seek){d.el.currentTime=d.seek;d.seek=0;}
+      };
+      d.el.src=src;
     d.el.play().then(() => {
       d.g.gain.setTargetAtTime(this.vol, ctx.currentTime, 0.6);
       if (this.onTrack) try { this.onTrack({ title: L[i].t, key }); } catch (e) { }   // плашка «сейчас играет» (nowplaying.js)
     }).catch((e) => console.warn('музыка:', L[i].f, e.message));
+    };
     this.on = true; this.track = L[i].t;
+    if(key==='takano'||key==='brawl'){
+      d.el.pause();d.el.removeAttribute('src');d.el.load();
+      this.prepareBoss(key).then(start);
+    }else start(L[i].f);
     this.dry.gain.setTargetAtTime(radio ? 0 : 1, t, 0.3); this.wet.gain.setTargetAtTime(radio ? 1 : 0, t, 0.3);
   }
   fadeOut() {

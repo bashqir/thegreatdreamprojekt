@@ -54,8 +54,8 @@ export function closeQuestBook() {
   if (!open) return; open = false; el.classList.remove('on'); setHints(null);
   if (W.mode === 'book') { W.mode = 'play'; input.hit.clear(); input.lock(document.getElementById('gl')); }
 }
-addEventListener('keydown', (e) => {
-  if (e.code === 'KeyJ' && !e.repeat) {
+for (const type of ['keydown','mousedown']) addEventListener(type, (e) => {
+  if (input.matches('book',e.code || 'Mouse'+e.button) && !e.repeat) {
     if (open) { e.preventDefault(); closeQuestBook(); return; }
     if (W.mode === 'play' && W.run && !W.run.departing) { e.preventDefault(); openQuestBook(); }
     return;

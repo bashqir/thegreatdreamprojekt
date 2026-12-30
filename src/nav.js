@@ -17,7 +17,7 @@ export const STATIONS = [
   { id: 'metro', zone: 'metro', lv: 1, open: true, nm: 'Станции метро', tt: 'соседняя станция', sub: 'состав идёт по линии до соседней станции' },   // tt — подпись в катсцене выезда
   // Клуб INSOMNIA (название автора 2026-12-02) — пристанище Свободных и Азимовых; дилемма — бой со Свободным мини-боссом (bosses.js club_free)
   // mus — своя подборка саундтрека в комнате точки (ost.js): у Клуба Sewerslvt «Cyberia lyr2»
-  { id: 'club', zone: 'town', lv: 2, nm: 'INSOMNIA', sub: 'высадка у клуба в Городе', sign: 'INSOMNIA', mus: 'club', trial: { kind: 'fight', boss: 'club_free' } },
+  { id: 'club', zone: 'town', lv: 2, nm: 'INSOMNIA', sub: 'высадка у клуба в Мегаполисе', sign: 'INSOMNIA', mus: 'club', trial: { kind: 'fight', boss: 'club_free' } },
   { id: 'garage', zone: 'highway', lv: 2, nm: 'Автомастерская', sub: 'высадка у автомастерской на шоссе' },
   { id: 'portal', zone: 'forest', lv: 3, nm: 'Старый тоннель', sub: 'заросший выход тоннеля в лесу' },
   { id: 'delovaya', zone: 'office', lv: 3, nm: 'Подземная парковка', sub: 'паркинг B1 бизнес-центра', trial: { kind: 'parking' } },
@@ -25,8 +25,10 @@ export const STATIONS = [
 ];
 export const STATION = Object.fromEntries(STATIONS.map((s) => [s.id, s]));
 export const HOME = 'metro';   // корень дорог
-// Короткие названия зон в списке навигации.
-export const SHORT = { metro: 'Метро', town: 'Город', highway: 'Шоссе', mall: 'ТЦ', forest: 'Лес', bunker: 'Бункер', office: 'Офисы', construction: 'Стройка', skyscraper: 'Небоскрёбы', port: 'Порт' };
+// Порядок высадок сохраняется независимо от порядка ключей ZONES.
+export const SHORT = Object.fromEntries(
+  ['metro','town','highway','mall','forest','bunker','office','construction','skyscraper','port'].map(id=>[id,ZONES[id].nm])
+);
 
 // глубина от метро по дорогам (обход в ширину); зоны, куда дорог нет, — без глубины
 export function depthOf() {

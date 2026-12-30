@@ -3,7 +3,8 @@
 // его холст переезжает в ту панель, где сейчас показан предмет. Рендер мелкий (RES) и растягивается с пикселизацией, как иконки.
 import * as THREE from 'three';
 import { itemModel, itemName, itemColor, itemCat, itemPrice, CAT, ITEMS, KR, isGun, isImp, isMod, MOD_RR, implantLine, IMPL_TIER } from './loot.js';
-import { AFFIXES, DEFECTS, RARITY, GUNS } from './weapons.js';
+import { AFFIXES, DEFECTS, RARITY, GUNS, HEAVY_FIRE, MEDIUM_PERKS, gunRank } from './weapons.js';
+import { W } from './state.js';
 import { freshLine } from './fresh.js';
 
 const RES = 128;                 // пикселей рендера по стороне окна
@@ -44,7 +45,8 @@ function loop(now) {
   // экран склада или инвентаря закрыт, а холст остался в нём — не рисовать: иначе второй WebGL весь рейд рисовал невидимую модель
   const sc = R.cv.closest('.scr');
   if ((sc && !sc.classList.contains('on')) || R.cv.closest('.inspop:not(.on)') || !R.cur) { R.run = false; return; }
-  const dt = Math.min(0.05, (now - (R.t || now)) / 1000); R.t = now;
+  if (R.t && now - R.t < 32) { requestAnimationFrame(loop); return; }
+  const dt = Math.min(0.1, (now - (R.t || now)) / 1000); R.t = now;
   if (R.cur) { R.a += dt * SPIN; R.cur.pivot.rotation.y = R.a; }
   R.r.render(R.scene, R.cam);
   requestAnimationFrame(loop);
@@ -82,17 +84,22 @@ function describe(it, extra) {
   const cat = CAT[itemCat(it)]?.nm; if (cat) out.push(`<div class="ik">${cat}</div>`);
   if (isImp(it)) out.push(`<div>${implantLine(it.im)} · ${IMPL_TIER[it.im.tier]?.nm || ''}</div>`);
   if (isMod(it)) out.push(`<div class="it">${RARITY[MOD_RR[it.af]]?.nm || ''}</div><div class="iu">${AFFIXES[it.af]?.ds || ''}</div>`);
-  if (ITEMS[it.id]?.stack) out.push(`<div>${it.n == null ? 40 : it.n} из ${ITEMS[it.id].stack}</div>`);   // стак (патроны, ammo.js)
+  if (ITEMS[it.id]?.stack) out.push(`<div>${it.n ?? (it.id === 'ammo' ? 40 : 1)} из ${ITEMS[it.id].stack}</div>`);   // стак (патроны, ammo.js)
   const u = ITEMS[it.id]?.use;
   // свежий напиток из бара: трейт и усиленное действие (fresh.js)
   if (u && it.fresh) out.push(`<div class="it">Свежий</div><div class="iu">${u.nm}: ${freshLine(it.id, u)}</div>`);
   else if (u) out.push(`<div class="iu">${u.nm}${u.hp ? ` +${u.hp} HP` : ''}${u.ammo ? ` +${u.ammo} патр.` : ''}${u.bomb ? ' +1 граната' : ''}${u.spd ? ` +ускорение ${u.t || 6} с` : ''}</div>`);
   if (extra) out.push(extra);
   if (isGun(it)) {
-    const m = it.mods || {}, tags = [...(m.affixes || []).map((a) => AFFIXES[a]?.nm), ...(m.defects || []).map((d) => DEFECTS[d]?.nm)].filter(Boolean);
+    const expert = gunRank(W.player?.stats,it.gun) === 3;
+    const m = it.mods || {}, tags = [...(m.affixes || []).map((a) => a==='akimbo' && !expert ? 'Акимбо (???)' : AFFIXES[a]?.nm), ...(m.defects || []).map((d) => DEFECTS[d]?.nm)].filter(Boolean);
+    const bonus = HEAVY_FIRE[it.gun]?.ds || MEDIUM_PERKS[it.gun];
+    if (expert && bonus) out.push(`<div class="iu">${bonus}</div>`);
     if (tags.length) out.push(`<div class="it">${tags.join(', ')}</div>`);
   }
-  const ds = isGun(it) ? GUNS[it.gun]?.ds : ITEMS[it.id]?.ds; if (ds) out.push(`<div class="ix">${ds}</div>`);
+  const ds = it.accessNote ? String(it.accessNote).replaceAll('&','&amp;').replaceAll('<','&lt;').split(' / ').join('<br>') :
+    it.cardId ? 'Одно использование. Подходит только к считывателю с тем же номером.' :
+    isGun(it) ? GUNS[it.gun]?.ds : ITEMS[it.id]?.ds; if (ds) out.push(`<div class="ix">${ds}</div>`);
   out.push(`<div class="ip">≈ ${fmt(itemPrice(it))}${KR}</div>`);
   return out.join('');
 }
@@ -107,6 +114,16 @@ export function inspectPanel(host) {
     el,
     // o (прилавок, рецепты): name и col — своё название, bare — только extra без описания вещи, noPrice — без строки цены
     show(it, extra = '', o = {}) {
+      if (el.classList.contains('skill-preview')) {
+        el.classList.remove('skill-preview');
+        view.querySelector('.skill-icon')?.remove();
+      }
+      if (o.skillIcon) {
+        const icon = o.skillIcon.cloneNode(false);
+        icon.className = 'skill-icon';
+        el.classList.add('skill-preview');
+        view.appendChild(icon);
+      }
       if (!it || it.hid) { nm.textContent = o.name || ''; nm.style.color = ''; ds.innerHTML = o.name ? extra : ''; preview(view, null); return; }
       preview(view, it);
       nm.textContent = o.name || itemName(it); nm.style.color = o.col || itemColor(it);

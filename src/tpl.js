@@ -29,7 +29,7 @@ export const hex = (c, d = 0xffffff) => (c == null || c === '' ? d : typeof c ==
 // типы комнат этажа (как в floorgen) — для фильтра шаблонов и редактора этажей
 export const ROOM_TYPES = {
   start: 'Старт', normal: 'Обычная', tut: 'Обучение (мирная)', transit: 'Переход между зонами', boss: 'Босс', arena: 'Арена (волны)', champion: 'Логово чемпиона', mutator: 'Мутатор',
-  nest: 'Гнездо', hives: 'Ульи', duel: 'Дуэль', switches: 'Рубильники', timedfight: 'Бой на время', columns: 'Колонны',
+  nest: 'Мобильный фабрикатор', hives: 'Сборочный узел', duel: 'Дуэль', switches: 'Рубильники', timedfight: 'Бой на время', columns: 'Колонны',
   corridor: 'Коридор', colonnade: 'Колоннада', lshape: 'Г-образная', tshape: 'Т-образная', cross: 'Крест', mini: 'Малая',
   shop: 'Лавка', wshop: 'Оружейная', vending: 'Автоматы', treasure: 'Сокровищница', secret: 'Секретная', vault: 'Хранилище',
   trap: 'Ловушка', mystery: 'Загадка', sacrifice: 'Алтарь', quiet: 'Привал', forge: 'Мастерская', augment: 'Импланты', point: 'Точка высадки', big: 'Большой участок',
@@ -103,7 +103,8 @@ pf('jp_office', 'Офисное здание (オフィスビル)', 'Япони�
   [N('len', 'Длина', 24, 12, 48), N('depth', 'Глубина', 16, 10, 30), N('floors', 'Этажей', 7, 3, 16),
     S('style', 'Остекление', [['ribbon', 'Ленточное'], ['grid', 'Сетка с рёбрами'], ['punched', 'Отдельные окна']]), S('skin', 'Отделка', [['tile', 'Бежевая плитка'], ['granite', 'Гранит'], ['panel', 'Металл'], ['brown', 'Коричневая плитка']])]);
 pf('jp_tower', 'Стеклянная башня', 'Япония: офисы', (B, x, z, r, o) => glassTower(B, x, z, r, o),
-  [N('len', 'Ширина', 24, 16, 40), N('depth', 'Глубина', 24, 16, 40), N('floors', 'Этажей', 22, 8, 45)]);
+  [N('len', 'Ширина', 24, 16, 40), N('depth', 'Глубина', 24, 16, 40), N('floors', 'Этажей', 22, 8, 45),
+    S('glazing', 'Остекление', [['auto','Авто'], ['blue','Синее'], ['smoke','Дымчатое'], ['aqua','Бирюзовое']])]);
 // эстакады и мосты: кладут свой настил (deck) — за его краем пола нет, внизу декорации нижнего уровня
 pf('overpass', 'Эстакада (настил на опорах)', 'Дороги и мосты', (B, x, z, r, o) => overpass(B, x, z, r, o),
   [N('len', 'Длина', 40, 8, 256), N('lanes', 'Полос', 2, 1, 6), S('barrier', 'Ограждение', [['jersey', 'Бетонный отбойник'], ['rail', 'Металлическое']]), { key: 'lamps', nm: 'Фонари', type: 'bool', def: true }, N('step', 'Шаг опор', 16, 8, 40), N('depth', 'Высота над землёй (0 — как в комнате)', 0, 0, 40)]);
@@ -133,7 +134,7 @@ pf('hack_nook', 'Уголок хакера', 'Кибер', (B, x, z, r) => hackN
 pf('aug_clinic', 'Клиника имплантов', 'Кибер', (B, x, z, r) => augClinicF(B, frame(B, x, z, r)));
 pf('server_row', 'Ряд серверов с неоном', 'Кибер', (B, x, z, r, o) => serverRowF(B, frame(B, x, z, r), { n: o.n || 6 }), [N('n', 'Стоек', 6, 2, 20, 1)]);
 pf('neon_alley', 'Неоновый фасад (вывески, голограммы)', 'Кибер', (B, x, z, r, o) => neonAlleyF(B, frame(B, x, z, r), { len: o.len || 8, y: o.h || undefined }), [N('len', 'Длина', 8, 3, 40, 1), N('h', 'Высота нижних', 2.6, 1, 12, 0.1)]);
-pf('billboard', 'Рекламный щит', 'Кибер', (B, x, z, r) => billboardF(B, frame(B, x, z, r)));
+pf('billboard', 'Рекламный щит', 'Кибер', (B, x, z, r, o) => billboardF(B, frame(B, x, z, r),o));
 pf('garages', 'Ряд гаражей', 'Город', (B, x, z, r, o) => garageRow(B, x, z, r, o.n || 4), [{ key: 'n', nm: 'Боксов', type: 'num', def: 4, min: 1, max: 10, step: 1 }]);
 pf('playground', 'Детская площадка', 'Город', (B, x, z, r) => playground(B, x, z, r));
 pf('carrow', 'Парковка', 'Город', (B, x, z, r, o) => carRow(B, x, z, r, o.n || 4), [{ key: 'n', nm: 'Мест', type: 'num', def: 4, min: 1, max: 12, step: 1 }]);
@@ -215,11 +216,11 @@ export function placeItem(B, it, X, Z, R, k = 0) {
   const lifted = (fn) => { const y0 = B.yOff; B.yOff = Y0 + (+it.y || 0); try { return fn(); } finally { B.yOff = y0; } };
   switch (it.k) {
     case 'prop': {
-      const pr = B.put(it.id, X, Z, rad, { force: true, pf: true, authored: true, y: (it.y || 0) + Y0, s: it.s || 1, litter: !!it.lit, messy: !!it.messy, on: !!it.on, mute: !!it.mute, nobreak: !!it.nobreak, ceilY: it.cy != null ? it.cy + Y0 : undefined, seed: it.seed, model: it.model || undefined, pic: it.pic ?? undefined, neon: it.neon || undefined, ps: it.u ? picSeed(it.u) : undefined });
-      if (pr) { if (it.tag) pr[it.tag] = true; if (it.chest) pr.chest = it.chest; }
+      const pr = B.put(it.id, X, Z, rad, { force: true, pf: true, authored: true, y: (it.y || 0) + Y0, s: it.s || 1, litter: !!it.lit, messy: !!it.messy, on: !!it.on, mute: !!it.mute, nobreak: !!it.nobreak, ceilY: it.cy != null ? it.cy + Y0 : undefined, seed: it.seed, model: it.model || undefined, pic: it.pic ?? undefined, pic2:it.pic2, neon: it.neon || undefined, ps: it.u ? picSeed(it.u) : undefined });
+      if (pr) { if (it.tag) pr[it.tag] = true; if (it.fabType) pr.o.fabType = it.fabType; if(it.sealed)pr.sealed=true; if(it.pin)pr.pin=it.pin; if (it.lockLevel) pr.lockLevel = it.lockLevel; if (it.chest) pr.chest = it.chest; }
       return pr;
     }
-    case 'prefab': { const P = PREFABS[it.id]; if (P) lifted(() => P.fn(B, X, Z, R, it.o || {})); return null; }
+    case 'prefab': { const P = PREFABS[it.id]; if (P) lifted(() => P.fn(B, X, Z, R, it.id==='billboard' ? {...it.o, pic:it.pic, pic2:it.pic2, u:it.u, seed:it.seed} : it.o || {})); return null; }
     case 'uprefab': {
       // свой префаб: его предметы с поворотом всей группы; вложенность — не глубже 4
       const P = userPrefab(it.id); if (!P || (B._pfDepth || 0) > 4) return null;
@@ -397,7 +398,8 @@ export function applyShell(B, t, k = 0) {
   if (t.wallCol) B.wallCol = hex(t.wallCol);
   if (t.edge) B.edgeStyle = t.edge;
   if (t.edgeNone && t.edgeNone.length) B.edgeNone = t.edgeNone.map((s) => rotSide(s, k));
-  B.noMargin = !!t.noMargin;
+  B.horizon = Number.isFinite(t.horizon) ? Math.min(400,Math.max(0,t.horizon)) : undefined;
+  B.noMargin = B.horizon==null ? !!t.noMargin : B.horizon===0;
   if (t.quietHeal) B.quietHeal = true;
   if (t.fog > 0) B.fogFar = +t.fog;
   // нижний уровень (под настилом): глубина и земля
@@ -449,6 +451,13 @@ const get = (u) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.json() 
 export async function loadTemplates() {
   const idx = await get('data/index.json');
   if (!idx) { TPL.ready = true; return TPL; }
+  // Old static manifests may predate the prologue. Keep the editor floor authoritative.
+  const prologue=await get('data/floors/town/prologue.json');
+  if(prologue){
+    for(const c of prologue.cells)if(c.room && !idx.rooms.some(r=>r.zone==='town'&&r.name===c.room))
+      idx.rooms.push({zone:'town',name:c.room});
+    if(!idx.floors.some(f=>f.zone==='town'&&f.name==='prologue'))idx.floors.push({zone:'town',name:'prologue'});
+  }
   TPL.rooms = (await Promise.all((idx.rooms || []).map(async (e) => { const t = await get(`data/rooms/${e.zone}/${e.name}.json`); return t && { ...t, zone: e.zone, name: e.name }; }))).filter(Boolean);
   TPL.floors = (await Promise.all((idx.floors || []).map(async (e) => { const t = await get(`data/floors/${e.zone}/${e.name}.json`); return t && { ...t, zone: e.zone, name: e.name }; }))).filter(Boolean);
   if (idx.links) { const L = await get('data/links.json'); if (L) for (const z of Object.keys(L)) if (LINKS[z]) LINKS[z] = L[z]; }
@@ -468,7 +477,7 @@ export const roomTpl = (zone, name) => TPL.rooms.find((t) => t.zone === zone && 
 export const prefersAuthored = (c) => PEACE_TYPES.has(c.type) && c.type !== 'quiet';
 const cellKind = (c) => (c.big && !PEACE_TYPES.has(c.type) ? 'big' : c.type);
 const garageMap = (t) => t.zone === 'highway' && (t.name === 'highway_carworkshop' ||
-  (t.name === 'novaya_komnata' && t.items?.some(i => i.id === 'neon_repair_shop') && t.items.some(i => i.id === 'ws_weld_table')));
+  (t.name === 'novaya_komnata' && t.items?.some(i => ['neon_repair_shop', 'makoto_sign', 'makoto_banner'].includes(i.id)) && t.items.some(i => i.id === 'ws_weld_table')));
 export function garageFits(c, floor) {
   const t = roomTpl('highway', 'highway_carworkshop') || TPL.rooms.find(garageMap);
   if (!t || t.on === false || !rulesFit(t, c, floor)) return null;
@@ -689,6 +698,7 @@ export function recordBuild(B, run, opt = {}) {
     const e = { k: 'prop', id, x: r3(x), z: r3(z), r: degOf(rot) };
     if (pr.y && !PROPS[id].ceil) e.y = r3(pr.y); if (pr.s !== 1) e.s = pr.s; if (o.litter) e.lit = true; if (o.messy) e.messy = true; if (o.on) e.on = true; if (o.mute) e.mute = true;
     // картинка из атласов (этикетка, плакат, экран метро) и неон стеллажа — при разборке префаба остаются те же
+    if (o.pic2 != null) e.pic2 = o.pic2;
     if (o.pic != null) e.pic = o.pic; else if (o.lbl != null) e.pic = o.lbl; else if (o.n != null && PROPS[id].pic) e.pic = o.n; if (o.neon) e.neon = o.neon;
     if (id==='tent' && o.model) e.model=o.model;
     out.push(e); byPr.set(pr, e); return pr;
@@ -707,7 +717,7 @@ export function recordBuild(B, run, opt = {}) {
   try { run(B); } finally { delete B.put; delete B.solidBox; delete B.addStatic; delete B.light; delete B.label; delete B.water_; }
   // предметы, которые планировка потом убрала (освободила центр под спец-объект), не берём
   const alive = new Set(B.props), dead = new Set();
-  for (const [pr, e] of byPr) { if (!alive.has(pr)) { dead.add(e); continue; } if (pr.treasure) e.tag = 'treasure'; if (pr.nest) e.tag = 'nest'; if (pr.chest) e.chest = pr.chest; }
+  for (const [pr, e] of byPr) { if (!alive.has(pr)) { dead.add(e); continue; } if (pr.treasure) e.tag = 'treasure'; if (pr.nest) { e.tag = 'nest'; e.fabType = pr.o.fabType; } if(pr.sealed)e.sealed=true; if(pr.pin)e.pin=pr.pin; if (pr.lockLevel) e.lockLevel = pr.lockLevel; if (pr.chest) e.chest = pr.chest; }
   const items = out.filter((e) => !dead.has(e));
   for (const r of B.roads || []) items.push(roadItem(r));
   for (const m of B._models || []) items.push({ ...m });

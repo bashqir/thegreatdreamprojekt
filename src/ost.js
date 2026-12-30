@@ -1,6 +1,8 @@
 // Саундтрек SGII OST (папка FF/SGII OST) — подборки по ключам музыки. Список и решения автора — docs/soundtrack.md.
 // Ключ — как у music.play: зона, menu (Убежище и меню), club, drema (бой с ДРЁМОЙ — финальный босс). У обычных боссов своих треков нет.
 export const OST = {
+ "brawl": [{f:"assets/music/ost/club_brawl.mp3",t:"Sewerslvt — Cyberia lyr3"}],
+ "takano": [{f:"assets/music/ost/takano.mp3",t:"3V3RS0UL — Kill Me If You Don't Want To See Me"}],
  "bunker": [
   {
    "f": "assets/music/ost/bunker/01_the_fucking_apocalypse.mp3",

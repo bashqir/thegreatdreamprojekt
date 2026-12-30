@@ -5,7 +5,7 @@
 // soon: true — уровень придуман, но ещё не сделан (не покупается).
 // free: true — уровень строится даром, из хлама в депо (вместо цены и вещей — фраза, main.js renderStation)
 import { STASH, BAG, SECURE, fitGrid } from './raid.js';
-import { newUid, autoPlace, isGun, isMod, MOD_RR, MOD_PRICE, ITEMS } from './loot.js';
+import { stackCount, consumeOne, newUid, autoPlace, isGun, isMod, MOD_RR, MOD_PRICE, ITEMS } from './loot.js';
 import { GUNS, AFFIXES, RARITY, RARITY_ORDER, MAX_AFFIXES, canAffix } from './weapons.js';
 
 export const MODULES = [
@@ -20,14 +20,14 @@ export const MODULES = [
     { ds: 'Регенерация +0,3 HP/с в рейде', price: 5000, items: { battery: 4, wires: 2 }, unlock: ['corner3'] }] },
   // Склад, Радиорубка, Система навигации, Жилой блок — с нуля (решение автора 2026-11-26), 1-й уровень даром
   { id: 'stash', nm: 'Склад', place: 'кладовая запчастей', start: 0, lv: [
-    { ds: 'Склад 10×2', free: true },
-    { ds: 'Склад 10×6', price: 2200, items: { bolts: 4, wrench: 1 }, unlock: ['stash2'] },
-    { ds: 'Склад 10×10', price: 6500, items: { drill: 1, bolts: 6 }, unlock: ['stash3'] }] },
+    { ds: 'Склад 10×4', free: true },
+    { ds: 'Склад 10×12', price: 2200, items: { bolts: 4, wrench: 1 }, unlock: ['stash2'] },
+    { ds: 'Склад 10×20', price: 6500, items: { drill: 1, bolts: 6 }, unlock: ['stash3'] }] },
   // без снаряги у Санко только карманы; рюкзак и подсумок покупаются уровнями
   { id: 'locker', nm: 'Комната снаряги', place: 'раздевалка машинистов', start: 0, lv: [
-    { ds: 'Рюкзак 4×4 и подсумок 2×2', price: 700, items: { tape: 1 } },
-    { ds: 'Рюкзак 6×4 и подсумок 2×3', price: 2600, items: { rope: 1, tape: 2 } },
-    { ds: 'Рюкзак 8×4 и подсумок 3×3', price: 6500, items: { rope: 2, wires: 2 } }] },
+    { ds: 'Рюкзак 4×5 и подсумок 2×2', price: 700, items: { tape: 1 } },
+    { ds: 'Рюкзак 6×5 и подсумок 2×3', price: 2600, items: { rope: 1, tape: 2 } },
+    { ds: 'Рюкзак 8×5 и подсумок 3×3', price: 6500, items: { rope: 2, wires: 2 } }] },
   // станция имплантов: сидит имплантолог (персонажа ещё нет — построить пока нельзя)
   { id: 'lab', nm: 'Станция имплантов', place: 'вагон-лаборатория', who: 'имплантолог', start: 0, lv: [
     { ds: 'Покупка случайных имплантов', price: 1500, items: { wires: 2 }, res: 'implanter' },
@@ -91,7 +91,7 @@ export function hubState(m) {
 export const modLv = (m, id) => hubState(m).lv[id] ?? 0;
 // жильцы Убежища: m.res { id: true }. Шустрила живёт с начала (START_RES); Дока находят по заданию, Фитиля и Латку — в рейдах
 export const RESIDENTS = { wick: 'Фитиль', patch: 'Латка', shoha: 'Шустрила', implanter: 'имплантолог', doc: 'Док', kanna: 'Канна' };
-// Канна — спутница и жилица по умолчанию (автор 2026-12-02)
+// Канна ждёт в Депо, пока Санко не пригласит её в рейд.
 const START_RES = ['shoha', 'kanna'];
 export const hasRes = (m, id) => START_RES.includes(id) || !!(m.res && m.res[id]);
 // кто из жильцов стоит у какой станции в депо: [жилец, станция, модель]
@@ -106,7 +106,7 @@ export const WALK_DEF = { wick: 'stay', patch: 'stay', doc: 'zone', shoha: 'zone
 export const walkOf = (id, walk) => walk || WALK_DEF[id] || 'stay';
 export function addRes(m, id) { (m.res ||= {})[id] = true; }
 // сколько вещей с таким id лежит на складе
-export const countItem = (m, id) => m.stash.items.filter((it) => it.id === id).length;
+export const countItem = (m, id) => m.stash.items.reduce((s,it)=>s+(it.id===id ? stackCount(it) : 0),0);
 // можно ли поднять модуль: { ok, why, L (следующий уровень), lvNow }
 export function canUpgrade(m, id) {
   const M = MOD[id], now = modLv(m, id), L = M && M.lv[now];
@@ -139,13 +139,13 @@ const needMatch = (its, need) => {
   }
   return !left.length;
 };
-export const canCraft = (m, r) => needMatch(m.stash.items, r.need);
+export const canCraft = (m, r) => !!findIngredients([m.stash],{...r,kind:'item'});
 // собрать: 'items' — не хватает мелочи, 'full' — некуда положить (тогда всё возвращается как было), иначе — новая вещь
 export function craft(m, r) {
   if (!canCraft(m, r)) return 'items';
-  const keep = m.stash.items.slice(), used = new Set();
-  for (const [k, n] of Object.entries(r.need)) { let c = 0; for (const x of m.stash.items) if (c < n && !used.has(x) && itemHasNeed(x, k)) { used.add(x); c++; } }
-  m.stash.items = m.stash.items.filter((x) => !used.has(x));
+  const keep = m.stash.items;
+  m.stash.items = keep.map(x=>({...x}));
+  for (const q of findIngredients([m.stash],{...r,kind:'item'})) consumeOne(q.G,q.it);
   const it = { uid: newUid(), id: r.id, x: 0, y: 0, r: 0 };
   if (!autoPlace(m.stash, it)) { m.stash.items = keep; return 'full'; }
   return it;
@@ -168,7 +168,7 @@ export const CRAFT_N = 9;
 const affOf = (it) => (it.mods && it.mods.affixes) || [];
 const defOf = (it) => (it.mods && it.mods.defects) || [];
 const gunAff = (it) => ({ id: it.gun, affixes: affOf(it).slice(), defects: defOf(it).slice() });
-const gunCopy = (it, affixes) => ({ uid: newUid(), id: 'gun', gun: it.gun, mods: { affixes, defects: defOf(it).slice() }, x: 0, y: 0, r: 0 });
+const gunCopy = (it, affixes) => ({ ...(it.issued ? {issued:true} : {}), ...(it.personal ? {personal:true} : {}), uid: newUid(), id: 'gun', gun: it.gun, mods: { affixes, defects: defOf(it).slice() }, x: 0, y: 0, r: 0 });
 export const isOneHand = (it) => isGun(it) && GUNS[it.gun]?.hand === 1;
 // что выйдет из сетки при уровне станции lv: { r, out, used } или null. used — uid вещей, которые уйдут в дело
 export function matchRecipe(cells, lv) {
@@ -177,7 +177,7 @@ export function matchRecipe(cells, lv) {
   let r = null, out = null;
   if (its.length === 2 && guns.length === 2 && guns[0].gun === guns[1].gun && isOneHand(guns[0])) {
     // основа — ствол побогаче (больше аффиксов, меньше дефектов), на который ещё встаёт акимбо; второй уходит в дело
-    const base = guns.slice().sort((a, b) => affOf(b).length - affOf(a).length || defOf(a).length - defOf(b).length).find((g) => canAffix(gunAff(g), 'akimbo'));
+    const base = guns.some(g=>g.personal) ? guns.find(g=>g.personal && canAffix(gunAff(g),'akimbo')) : guns.slice().sort((a, b) => affOf(b).length - affOf(a).length || defOf(a).length - defOf(b).length).find((g) => canAffix(gunAff(g), 'akimbo'));
     if (base) { r = REC.akimbo; out = gunCopy(base, [...affOf(base), 'akimbo']); }
   } else if (guns.length === 1 && mods.length >= 1 && mods.length <= MAX_AFFIXES && !rest.length) {
     const g = gunAff(guns[0]); let ok = true;
@@ -193,7 +193,7 @@ export function matchRecipe(cells, lv) {
 }
 // книга рецептов: найти в сетках (склад, рюкзак…) всё, что нужно рецепту. [{ G, it }] или null
 export function findIngredients(grids, r) {
-  const all = []; for (const G of grids) if (G) for (const it of G.items) if (!it.hid) all.push({ G, it });
+  const all = []; for (const G of grids) if (G) for (const it of G.items) if (!it.hid) for(let j=0;j<(r.kind==='item' && it.id!=='ammo' ? stackCount(it) : 1);j++) all.push({ G, it });
   if (r.kind === 'item') {
     const out = [];
     for (const [k, n] of Object.entries(r.need)) { const f = all.filter((q) => itemHasNeed(q.it, k) && !out.includes(q)).slice(0, n); if (f.length < n) return null; out.push(...f); }
@@ -244,7 +244,7 @@ export function doUpgrade(m, id) {
   const c = canUpgrade(m, id); if (!c.ok) return c;
   const L = c.L;
   m.money -= L.price || 0;
-  for (const [it, n] of Object.entries(L.items || {})) { let k = n; m.stash.items = m.stash.items.filter((x) => { if (k > 0 && x.id === it) { k--; return false; } return true; }); }
+  for (const [it, n] of Object.entries(L.items || {})) { let k = n; m.stash.items = m.stash.items.filter((x) => { if (k > 0 && x.id === it) { const take=Math.min(k,stackCount(x)); k-=take; if(take===stackCount(x)) return false; x.n-=take; } return true; }); }
   hubState(m).lv[id] = c.lvNow + 1;
   for (const f of L.unlock || []) if (!m.unlocked.includes(f)) m.unlocked.push(f);
   fitGrid(m.stash, ...STASH(m)); fitGrid(m.equip.backpack, ...BAG(m)); fitGrid(m.equip.secure, ...SECURE(m));

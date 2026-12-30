@@ -13,6 +13,9 @@ import {windowEntry,startWindow,windowStep} from './office-rope.js';
 import { ASSETS } from './assets.js';
 import { rand, clamp } from './util.js';
 
+const BIRD_SCALE = 1.5;
+const BIRD_RADIUS = 5.85 * BIRD_SCALE, BIRD_HALF_H = 1.6 * BIRD_SCALE;
+const CABLE_Y = .83 * BIRD_SCALE;
 const UP = new THREE.Vector3(0, 1, 0);
 const skyClear = (p) => !W.room.indoor && !W.phys.ray(new THREE.Vector3(p.x, p.y + 2.0, p.z), UP, 38, GROUPS.rayWorld);
 const navOk = (x, z) => { if (!W.nav) return true; const [i, j] = W.nav.cell(x, z); return W.nav.ok(i, j, false); };
@@ -28,7 +31,7 @@ export function arriveGroup(list, spawn) {
     return list.map((q, i) => {
       const land = plan.lanes[i % 2].foot.clone();
       const e = spawn(q.type, land, { ...q.opts, aware: true });
-      if (e && !e.def.fly && !e.def.stationary) heli.add(e, i); else if (e && e.def.fly) { e.pos.copy(heli.hover).add(new THREE.Vector3(0, -1, 0)); e.group.position.copy(e.pos); }
+      if (e && !e.def.fly && !e.def.stationary) heli.add(e, i); else if (e && e.def.fly) { e.pos.copy(heli.hover).add(new THREE.Vector3(0, -BIRD_SCALE, 0)); e.group.position.copy(e.pos); }
       return e;
     });
   }
@@ -67,7 +70,7 @@ function corridor(a, b, radius, halfHeight) {
 }
 
 function landing(c, side, sign, height) {
-  const foot = c.clone().addScaledVector(side, sign * 1.06);
+  const foot = c.clone().addScaledVector(side, sign * (.76 * BIRD_SCALE + .30));
   const { x, z } = foot, room = W.room;
   if (Math.abs(x) > room.hw - 1 || Math.abs(z) > room.hd - 1 || !navOk(x, z) ||
     room.noGo?.some(r => x > r.x0 - .8 && x < r.x1 + .8 && z > r.z0 - .8 && z < r.z1 + .8)) return null;
@@ -76,7 +79,7 @@ function landing(c, side, sign, height) {
   foot.y = floor.point.y;
   if (W.player && W.player.pos.distanceTo(foot) < 4) return null;
   if (W.enemies.some(e => !e.dead && e.pos.distanceTo(foot) < .9)) return null;
-  const anchor = foot.clone().addScaledVector(side, -sign * .30).setY(height - .83);
+  const anchor = foot.clone().addScaledVector(side, -sign * .30).setY(height - CABLE_Y);
   if (!corridor(foot.clone().addScaledVector(UP, .32), anchor, .58, .14)) return null;
   return { foot, anchor, sign };
 }
@@ -87,10 +90,10 @@ function flightPlan(center) {
   for (let j = 0; j < 9; j++) {
     const c = center.clone();
     if (j) c.addScaledVector(new THREE.Vector3(Math.cos(j * 2.4), 0, Math.sin(j * 2.4)), 2 + j * .36);
-    if (!navOk(c.x, c.z) || !skyClear(c) || W.hazards.some(h => h instanceof Heli && Math.hypot(h.hover.x - c.x, h.hover.z - c.z) < 12)) continue;
+    if (!navOk(c.x, c.z) || !skyClear(c) || W.hazards.some(h => h instanceof Heli && Math.hypot(h.hover.x - c.x, h.hover.z - c.z) < 12 * BIRD_SCALE)) continue;
     for (const height of [12.5, 18, 24]) {
       const hover = c.clone().addScaledVector(UP, height);
-      if (!corridor(hover, hover.clone().addScaledVector(UP, .1), 5.85, 1.6)) continue;
+      if (!corridor(hover, hover.clone().addScaledVector(UP, .1), BIRD_RADIUS, BIRD_HALF_H)) continue;
       for (let i = 0; i < 10; i++) {
         const yaw = start + i * Math.PI / 10;
         const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -99,7 +102,7 @@ function flightPlan(center) {
         if (lanes.some(l => !l)) continue;
         const from = hover.clone().addScaledVector(forward, -45).addScaledVector(UP, 12);
         const to = hover.clone().addScaledVector(forward, 60).addScaledVector(UP, 16);
-        if (corridor(from, hover, 5.85, 1.6) && corridor(hover, to, 5.85, 1.6))
+        if (corridor(from, hover, BIRD_RADIUS, BIRD_HALF_H) && corridor(hover, to, BIRD_RADIUS, BIRD_HALF_H))
           return { from, hover, to, yaw, lanes, side, drop: c };
       }
     }
@@ -117,7 +120,9 @@ class Heli {
     const g = this.g = new THREE.Group();
     g.position.copy(this.from);
     // Курс только вокруг мировой Y. Крен и тангаж применяются к дочерней модели.
-    g.rotation.y = this.yaw;
+    // Нос GLB направлен по локальной -Z, маршрут идёт по +Z.
+    g.rotation.y = this.yaw + Math.PI;
+    g.scale.setScalar(BIRD_SCALE);
     this.hull = ASSETS.vertibird.clone(true);
     g.add(this.hull);
     this.rotors = ['rotorR', 'rotorL'].map(n => this.hull.getObjectByName(n));
@@ -164,7 +169,7 @@ class Heli {
       const entering = this.state === 'in';
       const u = clamp(this.t / (entering ? 2.4 : 2.6), 0, 1);
       const tilt = Math.sin(Math.PI * u);
-      this.hull.rotation.set(.065 * tilt, 0, (entering ? .08 : -.08) * tilt);
+      this.hull.rotation.set(-.065 * tilt, 0, (entering ? -.08 : .08) * tilt);
       if (entering) g.position.lerpVectors(this.from, this.hover, 1 - (1 - u) ** 2);
       else g.position.lerpVectors(this.outFrom, this.to, u * u);
       if (u >= 1) {
@@ -181,7 +186,7 @@ class Heli {
     if (!this.reel && this.t > 1 && !this.riders.some(e => !e.dead && !e.removed && e.arrive)) this.reel = this.t;
     const fraction = this.reel ? Math.max(0, 1 - (this.t - this.reel) / .48) : Math.min(1, (this.t / .46) ** 2);
     for (const { line, anchor, foot } of this.lanes) {
-      anchor.y = g.position.y - .83;
+      anchor.y = g.position.y - CABLE_Y;
       line.scale.y = (anchor.y - foot.y) * fraction;
       line.position.copy(anchor).addScaledVector(DOWN, line.scale.y / 2);
       line.visible = fraction > 0;

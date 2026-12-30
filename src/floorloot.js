@@ -4,14 +4,15 @@
 // Состояние комнаты: cell.state.floor — записи { it, x, y, z, ry, on }; on — ключ реквизита, на котором лежит (сломали — падает).
 // Зоны лута (редактор «Зона лута», tpl.js → room.lootZones): вещи появляются внутри прямоугольника, на столе — на столешнице.
 import * as THREE from 'three';
+import { input } from './input.js';
 import { dropMark } from './loot-art.js';
 import { W } from './state.js';
-import { itemModel, itemName, itemColor, isGun, isImp, rollItems, autoPlace, newUid, ITEMS, baseDims } from './loot.js';
+import { itemModel, itemName, itemColor, itemPrice, isGun, isImp, rollItems, autoPlace, newUid, ITEMS, baseDims } from './loot.js';
 import { GUNS, newGun } from './weapons.js';
 import { GROUPS } from './physics.js';
 import { audio } from './audio.js';
 import { hud } from './hud.js';
-import { PIX } from './pixui.js';
+import { PIX, smallText } from './pixui.js';
 import { makeRng } from './util.js';
 import { addAmmo, isAmmo, ammoN } from './ammo.js';
 import { applyItemUse } from './itemuse.js';
@@ -87,15 +88,32 @@ function surfaceAt(room, x, z, y0 = 0) {
 
 // ---------------------------------------------------------------- вещи комнаты
 const live = () => (W.room && W.room.floor) || [];
+// Один материал на одинаковую цену и редкость, глубина закрывает метки за стеной.
+const prices = new Map();
+function priceTag(it) {
+  const price = itemPrice(it), col = itemColor(it), key = price + col;
+  if (!prices.has(key)) {
+    const map = new THREE.CanvasTexture(smallText(price + ' КР', col));
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.magFilter = map.minFilter = THREE.NearestFilter;
+    prices.set(key,new THREE.SpriteMaterial({map,depthWrite:false}));
+  }
+  const tag = new THREE.Sprite(prices.get(key));
+  const img = tag.material.map.image;
+  tag.scale.set(img.width*.02,img.height*.02,1);
+  return tag;
+}
 function addMesh(room, rec, vel = null) {
   const P = protoOf(rec.it); if (!P) return null;
   const g = new THREE.Group(); g.add(P.root.clone());
   g.position.set(rec.x, rec.y, rec.z); g.rotation.y = rec.ry || 0;
-  const gl = rec.enemyDrop ? null : glint();
-  if (gl) { gl.position.set(0, P.h + 0.12, 0); g.add(gl); }
-  else g.add(dropMark(isAmmo(rec.it) ? 'ammo' : 'parts', P.h + .23));
+  const gl = glint();
+  gl.visible = false;
+  gl.position.set(0,P.h + .12,0); g.add(gl);
+  const mark = rec.enemyDrop ? dropMark(isAmmo(rec.it) ? 'ammo' : 'parts', P.h + .23) : null;
+  if (mark) g.add(mark);
   room.group.add(g);
-  const f = { rec, mesh: g, gl, P, vel: vel ? vel.clone() : null, t: Math.random() * 9, spin: vel ? (Math.random() - 0.5) * 8 : 0 };
+  const f = { rec, mesh: g, gl, mark, P, vel: vel ? vel.clone() : null, t: Math.random() * 9, spin: vel ? (Math.random() - 0.5) * 8 : 0 };
   if (rec.on) {
     const support = room.props.find(pr => pr.key === rec.on && pr.alive);
     if (support) bindSupport(f, support);
@@ -214,16 +232,16 @@ function checkSupport(f) {
 }
 
 // ---------------------------------------------------------------- подбор
-const gunOfItem = (it) => { if (it.g) return it.g; const g = newGun(it.gun); g.affixes = (it.mods?.affixes || []).slice(); g.defects = (it.mods?.defects || []).slice(); return g; };
+const gunOfItem = (it) => { if (it.g) return it.g; const g = newGun(it.gun); if(it.issued) g.issued=true; g.affixes = (it.mods?.affixes || []).slice(); g.defects = (it.mods?.defects || []).slice(); return g; };
 // ствол в руки: пустой слот, иначе меняется с тем, что в руках; старый ствол — в рюкзак или под ноги
 function equipFloor(it) {
   const p = W.player, I = W.run && W.run.inv; if (!p || !I) return false;
   const g = gunOfItem(it), el = GUNS[g.id].slot === 'electro';
-  const slot = el ? 'electro' : (!p.slots.secondary ? 'secondary' : (p.active === 'electro' ? 'primary' : p.active));
+  const slot = el ? 'electro' : !p.slots.primary ? 'primary' : (!p.slots.secondary ? 'secondary' : (p.active === 'secondary' ? 'secondary' : 'primary'));
   const old = p.slots[slot];
   p.slots[slot] = g; p.equip(slot);
   if (old && !old.base) {
-    const oi = { uid: newUid(), id: 'gun', gun: old.id, mods: { affixes: (old.affixes || []).slice(), defects: (old.defects || []).slice() }, x: 0, y: 0, r: 0 };
+    const oi = { ...(old.issued ? {issued:true} : {}), uid: newUid(), id: 'gun', gun: old.id, mods: { affixes: (old.affixes || []).slice(), defects: (old.defects || []).slice() }, x: 0, y: 0, r: 0 };
     if (autoPlace(I.backpack, oi)) hud.toast(`«${GUNS[old.id].nm}» убран в рюкзак`);
     else { const fw = p.forward(); addRec(W.room, oi, p.pos.x - fw.x * 0.4, p.pos.y + 0.9, p.pos.z - fw.z * 0.4, { vel: new THREE.Vector3(0, 0.4, 0) }); }
   }
@@ -240,7 +258,7 @@ export function takeFloor(f, mode = 'inv') {
     if (left < n) { audio.play('bulletin', { vol: 0.5 }); hud.update(); }
     if (left <= 0) ok = true; else { it.n = left; if (left === n) { hud.toast('Некуда положить'); audio.play('empty', { vol: 0.4 }); } return false; }
   } else if (isGun(it)) {
-    if (mode === 'hands') ok = equipFloor(it);
+    if (mode === 'hands' && !it.issued && !W.run.tutorial) ok = equipFloor(it);
     else { delete it.g; ok = autoPlace(I.backpack, it); if (ok) hud.toast(`«${GUNS[it.gun].nm}» в рюкзаке`); }
   } else ok = [I.pockets, I.backpack, I.secure].some((G) => G && G.w > 0 && autoPlace(G, it));
   if (!ok) { hud.toast('Некуда положить'); audio.play('empty', { vol: 0.4 }); return false; }
@@ -255,14 +273,14 @@ export function takeFloor(f, mode = 'inv') {
 // Пока держит, в окошке с моделью заполняется полоска (drawCall).
 const HOLD = 0.65;
 let holdF = null, holdT = 0, holdDone = false;
-export const floorCanHold = (f) => { const it = f && f.rec.it; return !!it && (isGun(it) || !!ITEMS[it.id]?.use); };
+export const floorCanHold = (f) => { const it = f && f.rec.it; return !!it && (isGun(it) ? !it.issued && !W.run.tutorial : !!ITEMS[it.id]?.use); };
 function holdAct(f) {
   const it = f.rec.it;
   if (isGun(it)) { takeFloor(f, 'hands'); return; }
   const d = ITEMS[it.id]; if (!d || !d.use) return;
   if (W.run && W.run.hub) { audio.play('empty', { vol: .4 }); return; }
   const r = applyItemUse(d, it); if (!r.ok) return;
-  removeFloor(f);
+  if (it.n>1) it.n--; else removeFloor(f);
   hud.toast(`${d.use.nm}: ${d.nm}`);
   hud.update();
 }
@@ -286,7 +304,8 @@ const T = { cur: null, k: 0, a: 0, el: null, cv: null, g: null, box: null, nm: n
 const lower = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 // строки подсказок под названием: что делает E и что — удержание
 function hintsFor(it) {
-  const k = '<kbd>E</kbd>', d = ITEMS[it.id];
+  const k = '<kbd>'+input.label('use')+'</kbd>', d = ITEMS[it.id];
+  if (isGun(it) && (it.issued || W.run.tutorial)) return `<div class="fch">${k}<span>в рюкзак</span></div>`;
   if (isGun(it)) return `<div class="fch">${k}<span>в инвентарь</span></div><div class="fch">${k}<span>(удерж.) в руки</span></div>`;
   if (d && d.use) return `<div class="fch">${k}<span>поднять</span></div><div class="fch">${k}<span>(удерж.) ${lower(d.use.nm)}</span></div>`;
   return `<div class="fch">${k}<span>поднять</span></div>`;
@@ -423,7 +442,19 @@ export function updateFloor(dt) {
     }
     // блик: короткая вспышка раз в несколько секунд; в режиме «без вспышек» — ровный слабый
     const ph = (f.t * 0.37) % 1;
-    if (f.gl) f.gl.material.opacity = W.noFlash ? 0.25 : ph < 0.08 ? Math.sin(ph / 0.08 * Math.PI) * 0.85 : 0;
+    const rank = W.player?.awareness || 0;
+    const lit = rank >= 2 && W.player.pos.distanceToSquared(f.mesh.position) < 18**2;
+    if (lit && rank === 3 && !f.price) {
+      f.price = priceTag(f.rec.it);
+      f.price.position.y = f.P.h + .45;
+      f.mesh.add(f.price);
+      f.gl.material.color.set(itemColor(f.rec.it));
+    }
+    if (f.price) f.price.visible = lit && rank === 3;
+    if (f.mark) f.mark.visible = rank < 2;
+    f.gl.visible = lit || (rank > 0 && !f.mark && (W.noFlash || ph < .08));
+    f.gl.scale.setScalar(lit ? .42 : .16);
+    f.gl.material.opacity = lit ? .83 : W.noFlash ? .25 : Math.sin(ph/.08*Math.PI)*.85;
   }
   const play = W.mode === 'play' && W.player && !W.player.dead;
   const t = play ? aimTarget() : null;

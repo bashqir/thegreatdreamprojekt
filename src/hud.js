@@ -8,7 +8,7 @@ import { GUNS, PROJ, effMag, AFFIXES, DEFECTS, RARITY } from './weapons.js';
 import { BUFF_BY_ID } from './roguelite.js';
 import { ZONES } from './zones.js';
 import { DIRS } from './floorgen.js';
-import { iconURL } from './loot.js';
+import { iconURL, stackCount } from './loot.js';
 import { freshList } from './fresh.js';
 import { PIX, PAL, cv, fit, panel, tabPanel, weaponPanel, segment, SEGP, smallText, bigText, gunIcon, emojiIcon, onScaleChange } from './pixui.js';
 
@@ -62,19 +62,25 @@ export const hud = {
     const hpK = Math.max(0, S.hp / S.maxHp), shK = nSh ? Math.max(0, S.armorShield / S.armorShieldMax) : 0;
     const dashK = S.dashMax ? Math.min(1, (p.dashCharges + (p.dashCharges < S.dashMax ? Math.max(0, 1 - (p.dashT || 0) / 3) : 0)) / S.dashMax) : 0;
     const coins = W.run ? W.run.coins : 0;
-    const bombs = S.bombs + (W.run?.gear?.gadget?.id === 'grenade' ? 1 : 0);
+    let bombs=0;
+    for(const G of Object.values(W.run?.inv||{})) for(const it of G.items)
+      if(it.id==='grenade' && !it.hid) bombs+=stackCount(it);
+    if(W.run?.gear?.gadget?.id==='grenade') bombs+=stackCount(W.run.gear.gadget);
     const lk = [nH, nSh, rr(hpK * nH * 2), rr(shK * nSh * 2), Math.round(dashK * 16), bombs, S.repair, S.repairMax, coins, blink, PIX.S].join(':');
     if (lk !== H.lk) { H.lk = lk; drawLeft({ nH, nSh, hpK, shK, dashK, blink, bombs, kits: `${S.repair}/${S.repairMax}`, coins }); }
     // ------------------------------------------------ правый блок: оружие
-    const g = p.gun(); if (!g) return;
+    const g = p.gun();
+    $('hudR').style.visibility = g ? '' : 'hidden';
+    if (!g) { $('wtag').textContent=''; H.gun=null; return; }
     const d = GUNS[g.id], P = PROJ[d.proj], mag = d.mag > 0 ? effMag(S, g) : 0;
     const ic = gunIcon(g.id, iconURL({ id: 'gun', gun: g.id }), 50, 22, !!P.electro);
     // патроны — стеки в инвентаре (ammo.js): запас считаем в выстрелах этого ствола (ракета тратит больше патронов) и в полных магазинах
     const shotW = Math.max(1, P.weight || 1), res = Math.floor(S.ammo / shotW), mags = mag > 0 ? Math.floor(res / mag) : 0, resK = P.electro ? 1 : Math.min(1, res / Math.max(1, mag * 3 || 60));
     const practice=p.inRange;
     $('hud').classList.toggle('inrange',practice);
-    const rk = [practice,g.id, g.loaded, mag, res, mags, P.electro ? 1 : 0, g.reloading ? 1 : 0, !!ic, p.active, ['primary', 'secondary', 'electro'].map((k) => (p.slots[k] ? p.slots[k].id : '-')).join(','), PIX.S].join(':');
-    if (rk !== H.rk) { H.rk = rk; drawRight({ practice, g, d, P, mag, res, mags, resK, ic, p }); }
+    const energy=g.id==='railgun' && !g.ammoMode;
+    const rk = [practice,energy,!!g.alt,g.id, g.loaded, mag, res, mags, P.electro ? 1 : 0, g.reloading ? 1 : 0, !!ic, p.active, ['primary', 'secondary', 'electro'].map((k) => (p.slots[k] ? p.slots[k].id : '-')).join(','), PIX.S].join(':');
+    if (rk !== H.rk) { H.rk = rk; drawRight({ energy, practice, g, d, P, mag, res, mags, resK, ic, p }); }
     if (H.gun !== g) {
       // имя ствола и модификации — над панелью, гаснет через пару секунд
       H.gun = g; H.tagT = t;
@@ -134,6 +140,13 @@ export const hud = {
       g.fillStyle = css(PAL.ink2); g.fillRect(x, y, CS - 1, CS - 1);
       g.fillStyle = c2 === cur ? '#ece4da' : c2.visited ? (c2.cleared ? '#5e5450' : '#8a4a40') : '#2e2a2a';
       g.fillRect(x + 1, y + 1, CS - 3, CS - 3);
+      if (c2.type === 'nest' || c2.type === 'hives') {
+        const k = big ? 2 : 1;
+        g.fillStyle = c2.cleared ? '#aa9990' : '#ff4433';
+        [21,14,27,14,21].forEach((bits,j) => {
+          for (let i=0;i<5;i++) if (bits & (1<<i)) g.fillRect(x+1+i*k,y+1+j*k,k,k);
+        });
+      }
       const mk = col[c2.type];
       if (mk && (c2.visited || c2.type === 'boss' || c2.type === 'shop' || c2.type === 'treasure')) { g.fillStyle = mk; const s = big ? 4 : 2; g.fillRect(x + Math.floor((CS - 1 - s) / 2), y + Math.floor((CS - 1 - s) / 2), s, s); }
     }
@@ -150,7 +163,7 @@ export const hud = {
     const el = $('boss');
     if (!b || b.dead) { el.style.display = 'none'; return; }
     el.style.display = 'block';
-    const nm = b.def.nm.toUpperCase() + (b.phase > 1 ? ` · ФАЗА ${b.phase}` : '');
+    const nm = b.def.nm.toUpperCase() + (b.takano?.exposed?' · УЯЗВИМА':'') + (b.phase > 1 ? ` · ФАЗА ${b.phase}` : '');
     if ($('bossnm').textContent !== nm) $('bossnm').textContent = nm;
     const k = Math.max(0, b.hp / b.maxHp), n = 18, key = Math.round(k * n * 3) + ':' + PIX.S;
     if (key === H.bk) return; H.bk = key;
@@ -278,9 +291,10 @@ function drawRight(s) {
   g.drawImage(weaponPanel(PW, PH, split, box, { seed: 3 }), 0, 0);
   // ствол
   if (s.ic) g.drawImage(s.ic, Math.floor(26 + (PW - 30 - s.ic.width) / 2), Math.floor(4 + (split - 4 - s.ic.height) / 2));
+  if(s.g.alt) g.drawImage(smallText('ALT',PAL.gold_),6,10);
   // патроны: в магазине крупно, запас мелко; при перезарядке — полоска
   const by = split + 2, bh = PH - split - 6;
-  if ((s.P.electro || s.practice) && s.d.mag <= 0) g.drawImage(smallText('∞', PAL.blue_), 24, by + 6);
+  if (s.energy || ((s.P.electro || s.practice) && s.d.mag <= 0)) g.drawImage(smallText('∞', PAL.blue_), 24, by + 6);
   else if (s.d.mag > 0) {
     const low = s.g.loaded <= Math.max(1, Math.floor(s.mag * 0.25));
     const big = bigText(String(s.g.loaded), s.g.reloading ? '#7a6a6a' : low ? '#ff6a58' : null);
@@ -290,7 +304,7 @@ function drawRight(s) {
     g.drawImage(res, x0 + big.width + 1, by + Math.floor((bh - big.height) / 2) + big.height - res.height + 1);
   } else g.drawImage(smallText(String(s.res), PAL.txt), 30, by + 6);
   // окошко с патронами: сколько полных магазинов в запасе (x3); у ствола без магазина — значок по запасу
-  if (s.P.electro || s.practice) { const am = sp.b_ammo3; if (am) g.drawImage(am, PW - box + Math.floor((box - 6 - am.width) / 2) + 2, by + Math.floor((bh - am.height) / 2) + 1); }
+  if (s.energy || s.P.electro || s.practice) { const am = sp.b_ammo3; if (am) g.drawImage(am, PW - box + Math.floor((box - 6 - am.width) / 2) + 2, by + Math.floor((bh - am.height) / 2) + 1); }
   else if (s.res <= 0) { const t = smallText('0', PAL.red_); g.drawImage(t, PW - box / 2 - 3, by + 6); }
   else if (s.d.mag > 0) {
     const am = sp.b_ammo1, t = smallText('x' + s.mags, s.mags ? PAL.txt : PAL.gold_);

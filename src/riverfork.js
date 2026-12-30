@@ -59,7 +59,7 @@ export function forkTerrain(B){
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
     g.setAttribute('uv',new T.Float32BufferAttribute(tex,2));g.computeVertexNormals();return g;
   }
-  groups.forEach((list,i)=>{if(list.length)B.addStatic(geometry(list,false),mat([B.floorTex,'dirt','mud'][i],0xffffff,{ground:true}));});
+  groups.forEach((list,i)=>{if(list.length)B.addStatic(B.horizonMesh(geometry(list,false),15,2,true),mat([B.floorTex,'dirt','mud'][i],0xffffff,{ground:true}));});
   c.surface=geometry(wet,true);
   B.floorPatches=(B.floorPatches||[]).filter(p=>c.distance(p.x,p.z)>c.bank+Math.hypot(p.w,p.d)/2);
 }

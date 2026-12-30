@@ -15,7 +15,7 @@ export const RANKS = [
   { r: 'C', min: 2000, col: '#a8c8a0', bonus: 120, nm: 'Выживший' },
   { r: 'D', min: -1e9, col: '#9a948a', bonus: 40, nm: 'Расходник' },
 ];
-export const SHOP_GUNS = { smg: 350, shotgun: 400, dbl: 380, ricochet: 450, carbine: 520, civar: 740, xbow: 650, vanquish: 680, flamer: 700, eshotgun: 600, chicken: 900, railgun: 1100, lmg: 1200, sniper: 1500, rocket: 1600 };
+export const SHOP_GUNS = { smg: 350, shotgun: 400, dbl: 380, ricochet: 450, carbine: 520, civar: 740, xbow: 650, vanquish: 680, flamer: 700, eshotgun: 600, chicken: 900, railgun: 2200, lmg: 1200, sniper: 1500, rocket: 1600 };
 export const IMPLANTS = {
   dmg: { base: 12 }, hp: { base: 15 }, spd: { base: 8 }, rof: { base: 10 }, crit: { base: 5 },
   reload: { base: 12 }, armor: { base: 8 }, dash: { base: 1, int: true }, ammo: { base: 25 }, regen: { base: 0.4 },
@@ -27,6 +27,7 @@ export const TIERS = [
 ];
 // расходники в лавке дороже, чем их берёт скупщик
 export const SHOP_ITEMS = [
+  { id: 'multitool', price: 300 },
   { id: 'medkit', price: 380 }, { id: 'stim', price: 680 },
   { id: 'cyberkatana', price: 1200 }, { id: 'ammo', price: 300, n: 50 }, { id: 'grenade', price: 330 }, { id: 'tushonka', price: 100 }, { id: 'water', price: 80 },
 ];
@@ -42,10 +43,10 @@ export const UPGRADES = [
 ];
 // Убежище: комната снаряги — без неё только карманы; рюкзак 4×4 → 6×4 → 8×4, подсумок 2×2 → 2×3 → 3×3 (покупаются)
 const lockerLv = (m) => (m.hub && m.hub.lv && m.hub.lv.locker != null ? m.hub.lv.locker : m.unlocked.includes('bag3') || m.unlocked.includes('secure2') ? 3 : m.unlocked.includes('bag2') ? 2 : 0);
-export const BAG = (m) => [[0, 0], [4, 4], [6, 4], [8, 4]][lockerLv(m)];
+export const BAG = (m) => [[2, 5], [4, 5], [6, 5], [8, 5]][lockerLv(m)];
 export const SECURE = (m) => [[0, 0], [2, 2], [2, 3], [3, 3]][lockerLv(m)];
 // склад Убежища: 10×2 → 10×6 → 10×10
-export const STASH = (m) => [10, m.unlocked.includes('stash3') ? 10 : m.unlocked.includes('stash2') ? 6 : 2];
+export const STASH = (m) => [10, m.unlocked.includes('stash3') ? 20 : m.unlocked.includes('stash2') ? 12 : 4];
 // сетка под нужный размер: больше — растёт; меньше — ужимается, только если всё влезает (иначе остаётся как есть)
 export function fitGrid(G, w, h) {
   if (!G) return G;
@@ -59,7 +60,7 @@ export const implantSlots = (m) => (m.unlocked.includes('imp6') ? 6 : m.unlocked
 // станция имплантов 3-го уровня: первые два импланта не теряются при гибели
 export const safeImplants = (m) => (m.unlocked.includes('imp6') ? 2 : 0);
 export const implantText = (im) => `${IMPLANTS_NM[im.stat]}: ${implantLine(im)}`;
-const gunItem = (id, mods) => ({ uid: newUid(), id: 'gun', gun: id, mods: { affixes: (mods?.affixes || []).slice(), defects: (mods?.defects || []).slice() }, x: 0, y: 0, r: 0 });
+const gunItem = (id, mods) => ({ ...(mods?.issued ? {issued:true} : {}), uid: newUid(), id: 'gun', gun: id, mods: { affixes: (mods?.affixes || []).slice(), defects: (mods?.defects || []).slice() }, x: 0, y: 0, r: 0 });
 export const gunToItem = (g) => gunItem(g.id, g);
 
 export function loadRaid() {
@@ -87,10 +88,68 @@ export function loadRaid() {
     m.stash = S; m.equip = E; m.v2 = true; delete m.loadout;
   }
   fitAll(m);
+  const gear=m.equip;
+  // Practice-only objects must never turn into saleable inventory.
+  const loan=it=>it?.id==='gun' && (it.base || it.g?.base || it.personal);
+  for(const key of ['primary','secondary','electro']) if(loan(gear[key])) gear[key]=null;
+  for(const G of [gear.backpack,gear.pockets,gear.secure,m.stash]) {
+    G.items=G.items.filter(it=>!loan(it));
+    for(const it of G.items) if(it.id==='gun') delete it.g;
+  }
+  function storeOverflow(it) {
+    if(!autoPlace(m.stash,it)) {
+      m.stash.h+=Math.max(...dims(it));
+      autoPlace(m.stash,it);
+    }
+  }
+  for(const key of ['primary','secondary','electro']) {
+    const it=gear[key];
+    if(!it) continue;
+    // Old rack contents go into real cells. Preserve overflow in storage.
+    if(!autoPlace(gear.backpack,it)) storeOverflow(it);
+    gear[key]=null;
+  }
+  if(gear.gadget?.id==='grenade') {
+    if(![gear.pockets,gear.backpack].some(G=>autoPlace(G,gear.gadget))) storeOverflow(gear.gadget);
+    gear.gadget=null;
+  }
   m.equip.implants ??= [];
   // бинт стал изолентой (автор 2026-12-12): в старых сохранениях это та же вещь
   (function fix(o) { if (Array.isArray(o)) o.forEach(fix); else if (o && typeof o === 'object') { if (o.id === 'bandage') o.id = 'tape'; for (const k in o) fix(o[k]); } })(m);
   return m;
+}
+// Учитываем все волны одной комнаты, но сохраняем опыт только после зачистки.
+export function combatXP(room, enemy, boss = false) {
+  if (!room?.locked || room.dream || enemy.isAlly || enemy.isNest) return;
+  if (boss) {
+    if (enemy.id && !enemy.def?.mini) room.xpBoss = enemy.id === 'plague' ? 'guardian' : enemy.id;
+    return;
+  }
+  if (enemy.isBoss || enemy.bossMember || enemy.launcher) return;
+  const role = enemy.def?.role;
+  const xp = enemy.elite ? 10 : enemy.type === 'drone' ? 0.5 :
+    ['heavy', 'launcher', 'guard'].includes(role) ? 3 : 1;
+  room.pendingXP = (room.pendingXP || 0) + xp;
+}
+
+export function settleRoomXP(run, room) {
+  if (!run?.meta || run.hub || run.tutorial || room.cell.xpPaid) return 0;
+  room.cell.xpPaid = true;
+  let xp = room.pendingXP || 0;
+  const id = room.xpBoss;
+  let m;
+  try { m = JSON.parse(localStorage.getItem(KEY)) || run.meta; } catch { m = run.meta; }
+  const rewards = m.xpBosses ||= {};
+  if (id && !rewards[id] && !run.meta.xpBosses?.[id]) {
+    rewards[id] = true;
+    xp += 300;
+  }
+  if (!xp) return 0;
+  m.sankoXP = (m.sankoXP || 0) + xp;
+  run.meta.sankoXP = m.sankoXP;
+  run.meta.xpBosses = rewards;
+  saveRaid(m);
+  return xp;
 }
 export function saveRaid(m) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { } }
 
@@ -141,11 +200,26 @@ export const junkValue = (m, cats = JUNK_CATS) => m.stash.items.reduce((s, it) =
 const clone = (x) => JSON.parse(JSON.stringify(x));
 export function applyLoadout(m, S, slots, run) {
   const E = m.equip;
-  const mk = (it) => { const g = newGun(it.gun); g.affixes = (it.mods?.affixes || []).slice(); g.defects = (it.mods?.defects || []).slice(); return g; };
-  const base = (id) => { const g = newGun(id); g.base = true; return g; };
-  slots.electro = E.electro ? mk(E.electro) : base('epistol');
-  slots.primary = E.primary ? mk(E.primary) : base('pistol');
-  slots.secondary = E.secondary ? mk(E.secondary) : (E.primary ? base('pistol') : null);
+  const mk = (it) => { const g = newGun(it.gun); if(it.issued) g.issued=true; g.affixes = (it.mods?.affixes || []).slice(); g.defects = (it.mods?.defects || []).slice(); return g; };
+  const base = (id) => { const g = mk({gun:id, mods:m.personalMods?.[id]}); g.base = true; return g; };
+  for (const k of ['primary','secondary','electro']) slots[k]=E[k] ? mk(E[k]) : null;
+  if (run.hub) {
+    // Loaners for the practice range only.
+    if (!slots.primary && !slots.secondary) slots.primary=base('pistol');
+    slots.electro ??= base('epistol');
+  } else {
+    const guns=[E.primary,E.secondary,E.electro,...[E.backpack,E.pockets,E.secure].flatMap(G=>G?.items||[])]
+      .filter(it=>it?.id==='gun' && GUNS[it.gun]);
+    run.issue=[];
+    for(const id of ['pistol','epistol']) {
+      const electric=id==='epistol';
+      if(guns.some(it=>(GUNS[it.gun].slot==='electro')===electric)) continue;
+      const item=gunItem(id,m.personalMods?.[id]);
+      item.issued=true;
+      run.issue.push(item);
+    }
+    run.issuedIds=run.issue.map(it=>it.gun);
+  }
   for (const it of E.implants) {
     const v = it.im.val;
     switch (it.im.stat) {
@@ -159,6 +233,10 @@ export function applyLoadout(m, S, slots, run) {
   if (m.unlocked.includes('start_hp')) { S.maxHp += 20; S.hp += 20; }
   if (m.unlocked.includes('corner3')) S.regen += 0.3;   // Уголок Санко, ур. 3
   run.inv = { backpack: clone(E.backpack), pockets: clone(E.pockets), secure: clone(E.secure) };
+  if(!run.hub) {
+    const grenades={id:'grenade',uid:newUid(),n:m.unlocked.includes('start_bombs')?4:2};
+    if(![run.inv.pockets,run.inv.backpack].some(G=>autoPlace(G,grenades))) run.issue.push(grenades);
+  }
   run.implants = E.implants.map(clone);
   run.gear = { melee: clone(E.melee || null), gadget: clone(E.gadget || null) };
   run.startValue = gearValue(run) + gridValue(E.backpack) + gridValue(E.pockets) + gridValue(E.secure);
@@ -186,9 +264,24 @@ export function scoreRun(run, win) {
 }
 export function settleRaid(m, run, win, slots = {}) {
   const res = scoreRun(run, win);
+  // Mods move with the actual sidearm rather than being cloned every raid.
+  for (const id of run.issuedIds || []) if (m.personalMods) delete m.personalMods[id];
+  if (!win) {
+    delete m.personalMods;
+    // A suspended crafting grid must not restore mods lost in the raid.
+    if (m.craft) m.craft = m.craft.map(it=>it?.personal ? null : it);
+  } else {
+    for (const g of Object.values(slots)) if (g?.base && (g.id==='pistol' || g.id==='epistol')) {
+      (m.personalMods ??= {})[g.id] = gunToItem(g).mods;
+    }
+  }
   m.money += res.money; m.runs++; if (win) m.wins++; m.best = Math.max(m.best, win ? run.zoneIdx : run.zoneIdx - 1);
   m.history.unshift({ r: res.rank.r, s: res.score, z: run.route, w: win, d: Date.now() }); m.history.length = Math.min(m.history.length, 20);
   const E = m.equip; const inv = run.inv || { backpack: grid(...BAG(m)), pockets: grid(4, 1), secure: grid(...SECURE(m)) };
+  for(const it of inv.backpack.items) if(it.g) {
+    it.mods=gunToItem(it.g).mods;
+    delete it.g;
+  }
   const lost = [];
   const gunOf = (g) => (g && !g.base ? gunToItem(g) : null);
   if (win) {
@@ -207,7 +300,7 @@ export function settleRaid(m, run, win, slots = {}) {
     }
     for (const k of ['primary', 'secondary', 'electro']) {
       const g = slots[k]; if (!g || g.base) { E[k] = null; continue; }
-      if (ins) { const it = gunToItem(g); if (!autoPlace(m.stash, it)) lost.push(itemName(it)); } else lost.push(GUNS[g.id].nm);
+      if (ins) { const it = gunToItem(g); if (it.issued) it.mods={affixes:[],defects:[]}; if (!autoPlace(m.stash, it)) lost.push(itemName(it)); } else lost.push(GUNS[g.id].nm);
       E[k] = null;
     }
     const keep = E.implants.slice(0, safeImplants(m));

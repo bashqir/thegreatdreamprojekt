@@ -35,26 +35,32 @@ export function crane(B) {
 const glazing = new T.MeshBasicMaterial({ color:0x97ccdf, transparent:true, opacity:.095,
   side:T.DoubleSide, depthWrite:false, fog:false });
 let facade;
-// Мелкие окна в общей пиксельной текстуре. Башни и крыши дают параллакс.
+// Общий атлас для всех фасадов. Координаты ячейки запекаются до объединения геометрии.
 function cityMaterial() {
   if (facade) return facade;
-  const canvas=document.createElement('canvas'), rng=makeRng(2050);
-  canvas.width=64; canvas.height=128;
-  const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#192033'; ctx.fillRect(0,0,64,128);
-  for(let y=0;y<128;y+=8) {
-    const lit=rng()<.28;
-    ctx.fillStyle='#31394b';ctx.fillRect(0,y,64,1);
-    for(let x=0;x<64;x+=8) {
-      ctx.fillStyle=rng() < (lit ? .62 : .12) ? (rng()<.35?'#efb687':'#8fc3d2') : '#292f43';
-      ctx.fillRect(x+1,y+2,6,4);
-      ctx.fillStyle='#161c2b';ctx.fillRect(x+4,y+2,1,4);
+  const map=new T.TextureLoader().load(new URL('../assets/skyscrapers_dense_6x6.png',import.meta.url).href);
+  map.magFilter=T.NearestFilter;
+  map.colorSpace=T.SRGBColorSpace;
+  return facade=new T.MeshBasicMaterial({name:'officeSkyline',userData:{skipTessellation:true},map,vertexColors:true,fog:false});
+}
+export function officeFacadeMap() { return cityMaterial().map; }
+function towerGeometry(w,h,tile,row) {
+  const bands=Math.max(1,Math.round(h/w));
+  const g=new T.BoxGeometry(w,h,w,1,bands,1).toNonIndexed();
+  const {uv,normal}=g.attributes, colors=[];
+  const col=tile%6, bottom=5-Math.floor(tile/6), inset=5/209;
+  const coord=(index,t)=> (index+inset+t*(1-2*inset))/6;
+  for(let i=0;i<uv.count;i+=3) {
+    const cap=Math.abs(normal.getY(i))>.5;
+    const band=Math.round(Math.min(uv.getY(i),uv.getY(i+1),uv.getY(i+2))*bands);
+    const k=(row ? .67 : 1)*(cap ? .45 : normal.getX(i) ? .68 : 1);
+    for(let j=i;j<i+3;j++) {
+      uv.setXY(j,coord(col,cap ? .5 : uv.getX(j)),coord(bottom,cap ? .5 : Math.round(uv.getY(j)*bands)-band));
+      colors.push(k*.87,k*.94,k);
     }
   }
-  const map=new T.CanvasTexture(canvas);
-  map.magFilter=T.NearestFilter;map.colorSpace=T.SRGBColorSpace;
-  map.wrapS=map.wrapT=T.RepeatWrapping;
-  return facade=new T.MeshBasicMaterial({map,vertexColors:true,fog:false});
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  return g;
 }
 const roof = new T.MeshBasicMaterial({color:0x25283a,vertexColors:true,fog:false});
 const beacon = new T.MeshBasicMaterial({color:0xff614e,vertexColors:true,fog:false});
@@ -65,17 +71,9 @@ function officeCity(B,s,at) {
     const w=8+rng()*5, top=-16+rng()*(row?37:25);
     if(Math.abs(u)>68) continue;
     const [x,z]=at(u,-dist), h=top+48;
-    const g=new T.BoxGeometry(w,h,w), uv=g.attributes.uv;
-    for(let j=0;j<uv.count;j++) {
-      if(Math.abs(g.attributes.normal.getY(j))>.5) uv.setXY(j,0,0);
-      else uv.setXY(j,uv.getX(j)*w/14,uv.getY(j)*h/32);
-    }
-    const colors=[];
-    for(let j=0;j<uv.count;j++) {
-      const k=(row ? .6 : 1)*(g.attributes.normal.getX(j) ? .56 : 1);
-      colors.push(k,k,k);
-    }
-    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    // Индекс не зависит от комнаты и не сдвигает генератор положения башен.
+    const tile=((i+6)*17+row*13+s*11)%36;
+    const g=towerGeometry(w,h,tile,row);
     B.addStatic(g.translate(x,top-h/2,z),cityMaterial());
     B.addStatic(new T.BoxGeometry(w*.55,1.3,w*.42).translate(x,top+.65,z),roof);
     if(rng()<.38) {

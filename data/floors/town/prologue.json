@@ -1,0 +1,93 @@
+{
+ "v": 1,
+ "title": "Пролог · Последние километры",
+ "zone": "town",
+ "weight": 1,
+ "on": false,
+ "cells": [
+  {
+   "x": 5,
+   "y": 11,
+   "type": "start",
+   "doors": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "room": "pro_road"
+  },
+  {
+   "x": 5,
+   "y": 10,
+   "type": "tut",
+   "doors": [
+    1,
+    0,
+    1,
+    0
+   ],
+   "room": "pro_pipe"
+  },
+  {
+   "x": 5,
+   "y": 9,
+   "type": "tut",
+   "doors": [
+    1,
+    0,
+    1,
+    0
+   ],
+   "room": "pro_watch"
+  },
+  {
+   "x": 5,
+   "y": 8,
+   "type": "normal",
+   "doors": [
+    1,
+    0,
+    1,
+    0
+   ],
+   "room": "pro_echo"
+  },
+  {
+   "x": 5,
+   "y": 7,
+   "type": "tut",
+   "doors": [
+    1,
+    0,
+    1,
+    0
+   ],
+   "room": "pro_control"
+  },
+  {
+   "x": 5,
+   "y": 6,
+   "type": "tut",
+   "doors": [
+    1,
+    0,
+    1,
+    0
+   ],
+   "room": "pro_spill"
+  },
+  {
+   "x": 5,
+   "y": 5,
+   "type": "tut",
+   "doors": [
+    0,
+    0,
+    1,
+    0
+   ],
+   "room": "pro_tracks"
+  }
+ ]
+}

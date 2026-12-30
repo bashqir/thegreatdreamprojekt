@@ -2,4 +2,4 @@
 // там выключена выгрузка комнаты в редактор (F8); отладка F9 остаётся (решение автора)
 export const RELEASE = true;
 // название билда: на титульном экране справа снизу (видно и во время загрузки)
-export const BUILD = 'akira reference? 0.0.2';
+export const BUILD = 'Why are you locked in the bathroom? 0.0.25';

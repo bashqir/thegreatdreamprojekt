@@ -1,0 +1,72 @@
+.accessOS.kiri{--paper:#e2dfea;--ink:#221e3c;--violet:#403a96;--fill:#c4c2d7;--edge:inset .08em .08em #fff,inset -.08em -.08em #716d8a;--sink:inset .08em .08em #6b6583,inset -.08em -.08em white;font-size:min(2.58vw,3.8vh);color:var(--ink);background:#040917ae;align-content:center;gap:.45em}
+.kiri .kMonitor{width:36em;padding:.57em .65em .12em;background:#383947;border:.12em solid #10111b;box-shadow:inset .1em .1em #7d7a8a,inset -.1em -.1em #24232d,0 .5em 2em #02020699;border-radius:.32em;box-sizing:content-box}
+.kBezel{color:#b4adbd;letter-spacing:.13em;display:flex;align-items:center;justify-content:space-between;font-size:.53em;height:1.55em}
+.kBezel i{margin-left:auto;width:1.2em;height:.23em;background:#81fdd7;box-shadow:0 0 .4em #7feacc}
+.kiri .kLCD{position:relative;width:36em;height:22.5em;display:grid;grid-template-rows:1.55em 1fr 1.75em;background:#272053;box-shadow:0 0 0 .18em #100d1c;overflow:hidden}
+.kLCD:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#1614340b 0 1px,transparent 1px 3px);pointer-events:none}
+.kiri canvas{image-rendering:pixelated;width:1.22em;height:1.22em}
+.kLCD>.kWallpaper{position:absolute;inset:1.55em 0 1.75em;width:100%;height:19.2em;image-rendering:pixelated}
+.kLCD:before{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,#0d0a295c,transparent 23%);grid-row:2}
+.kiri .kDesk{z-index:2}
+.kiri .kLCD:after{z-index:3}
+.kiri main.kDesk{position:relative;display:grid;place-items:center;min-height:0;padding:0;gap:0;overflow:hidden}
+.kiri button,.kiri input{border:0;box-shadow:var(--edge);background:var(--fill);color:var(--ink);padding:.12em .5em;font-size:inherit;line-height:1.06}
+.kiri button:enabled:is(:hover,:focus-visible),.kiri button.chosen{color:white;background:var(--violet)}
+.kiri button:active,.kiri button.chosen{box-shadow:var(--sink)}
+.kiri button:disabled{opacity:.63;cursor:default}
+.kiri .kStrip,.kiri .kBar,.kiri .kHead{position:relative;display:flex;align-items:center;gap:.47em;padding:0 .36em}
+.kStrip{background:#211c45;color:white}
+.kBrand{display:flex;align-items:center;gap:.24em;letter-spacing:.04em}
+.kStrip span{color:#c3b9eb;font-size:.72em}
+.kStrip time{white-space:pre;margin-left:auto;color:#b1f6ee;font-size:.86em}
+.kiri .kStrip button,.kiri .kBar button{font-size:.85em}
+.kBar{background:var(--fill);box-shadow:var(--edge)}
+.kBar span{font-size:.8em}
+.kBar span:last-child{margin-left:auto}
+.kBar button canvas{display:block}
+.kWindow{width:89%;height:91%;box-sizing:border-box;display:flex;flex-direction:column;min-width:0;min-height:0;box-shadow:var(--edge),.23em .23em #120e2c97;background:var(--fill);padding:.18em}
+.kiri .kHead{flex:none;color:white;background:linear-gradient(90deg,#332d88,#6858b5);height:1.57em}
+.kiri .kHead button{margin-left:auto;font-size:.9em;padding:0;width:1.25em;height:1.18em}
+.kWindow.kLogin{width:16.5em;height:auto;margin-right:8em}
+.kiri form{gap:.47em;padding:.8em .82em .64em;display:grid}
+.kiri label{display:grid;align-items:center;grid-template-columns:3.85em 1fr}
+.kiri input{box-shadow:var(--sink);background:#faf9ff;padding:.23em .35em;outline:none}
+.kiri input:focus{outline:.08em solid var(--violet)}
+.kiri .kAccept{justify-self:end;padding:.25em 1.3em;background:#433c95;color:white}
+.kiri .kAccept:hover:enabled{background:#292768}
+.kStatus{min-height:1.1em;font-size:.77em;color:#9e1b46}
+.kIcons{align-self:start;justify-self:start;margin:.8em;display:grid;gap:.43em}
+.kiri .kIcons button{display:grid;justify-items:center;gap:.15em;font-size:.87em;width:6.5em;padding:.32em .1em;background:transparent;box-shadow:none;color:white;text-shadow:.08em .09em #140d28,-1px -1px #15102e,1px -1px #15102e,-1px 1px #15102e,0 0 .2em #09052a}
+.kiri .kIcons button:is(:hover,:focus-visible){background:#292372a3;outline:1px dashed white}
+.kIcons button canvas{width:3.5em;height:3.5em;filter:drop-shadow(.12em .16em #19122a91)}
+.kSplit{display:grid;grid-template-columns:34% 1fr;min-height:0;flex:1;gap:.23em;padding:.23em}
+.kList,.kSplit article,.kDevices{background:#fbfaff;box-shadow:var(--sink);overflow:auto;padding:.22em}
+.kList{background:var(--paper)}
+.kCaption,.kSplit small,.kLine small{font-size:.8em;color:#5c5185}
+.kCaption{padding:.37em;border-bottom:.08em solid #b1aecb}
+.kiri .kList button{width:100%;padding:.46em .35em;box-shadow:none;text-align:left;background:transparent;overflow-wrap:anywhere;font-size:.88em}
+.kiri .kList button.chosen,.kiri .kList button:hover{background:#413a96;color:white}
+.kList .unread:before{content:'◆ ';color:#d3643a}
+.kSplit article{padding:.7em 1em;color:var(--ink)}
+.kSplit h3{margin:.25em 0 .65em;font-weight:normal;font-size:1.13em;padding-bottom:.32em;border-bottom:2px solid #cbc6db}
+.kiri .kSplit p{line-height:1.3;overflow-wrap:anywhere}
+.kCode{display:inline-block;background:#ffedab;padding:.2em .5em;letter-spacing:.09em;margin-top:.7em}
+.kTabs{display:flex;gap:.23em;padding:.32em .21em}
+.kDevices{margin:0 .2em .2em;flex:1}
+.kLine{display:grid;grid-template-columns:3.3em 1fr 5em 6em;align-items:center;gap:.4em;border-bottom:1px solid #c8c3d6;padding:.27em .35em;font-size:.93em}
+.kLine:nth-child(even){background:#eeecf6}
+.kState{color:#433c95;font-size:.88em}
+.hkOverlay .kiri.hkDevice{font-size:min(1.19vw,3.42vh)}
+.accessOS.kiri:has(.atmOverride){font-size:min(2.55vw,3.35vh)}
+@media(max-aspect-ratio:4/5){
+.hkOverlay .kiri.hkDevice{font-size:min(2.45vw,1.35vh)}
+}
+.kiri .kTask,.kiri .kInfoAward{position:absolute;z-index:5;right:.7em;bottom:.6em;color:#fcf8c9;background:#241958;border:2px solid #b5c4ff;padding:.32em .6em;pointer-events:none}
+.kiri .kInfoAward{right:auto;bottom:auto;width:max-content;white-space:nowrap;animation:kAward 2.4s steps(18) forwards}
+.kiri .kList button.kDissolve{position:relative;display:grid;grid-template-columns:repeat(12,1fr);grid-template-rows:repeat(5,1fr);height:2.5em;padding:0;color:transparent;background:none;animation:kGone .85s forwards;overflow:hidden}
+.kiri .kDissolve i{background:#6155ae;animation:kBreak .4s steps(4) forwards}
+.kiri .kDissolve i:nth-child(3n){background:#95ece6}
+.kiri .kDissolve:before{display:none}
+@keyframes kBreak{to{opacity:0;transform:translateY(-125%) scale(.2)}}
+@keyframes kGone{80%{opacity:1}to{opacity:0}}
+@keyframes kAward{0%{opacity:0}10%,78%{opacity:1}to{transform:translateY(-1em);opacity:0}}

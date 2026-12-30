@@ -1,0 +1,223 @@
+{
+  "units": "meters",
+  "front": "+Z",
+  "up": "+Y",
+  "motion": "local delta, rotations in degrees",
+  "models": {
+    "keypad": {
+      "triangles": 132,
+      "nodes": {
+        "display": {
+          "action": "use",
+          "motion": "",
+          "parent": null
+        },
+        "keys": {
+          "action": "pin",
+          "motion": "z -0.003",
+          "parent": "body"
+        }
+      }
+    },
+    "card_reader": {
+      "triangles": 132,
+      "nodes": {
+        "ic_reader": {
+          "action": "swipe",
+          "motion": "",
+          "parent": null
+        },
+        "card_contact": {
+          "action": "contact",
+          "motion": "",
+          "parent": "ic_reader"
+        },
+        "slot": {
+          "action": "use",
+          "motion": "",
+          "parent": null
+        }
+      }
+    },
+    "security_door": {
+      "triangles": 300,
+      "nodes": {
+        "door": {
+          "action": "open",
+          "motion": "ry -105",
+          "parent": "body"
+        },
+        "ic_reader": {
+          "action": "swipe",
+          "motion": "",
+          "parent": "door"
+        },
+        "card_contact": {
+          "action": "contact",
+          "motion": "",
+          "parent": "ic_reader"
+        },
+        "lock": {
+          "action": "use",
+          "motion": "",
+          "parent": "door"
+        }
+      }
+    },
+    "airlock": {
+      "triangles": 452,
+      "nodes": {
+        "left": {
+          "action": "open",
+          "motion": "x -1.405",
+          "parent": "body"
+        },
+        "right": {
+          "action": "open",
+          "motion": "x 1.405",
+          "parent": "body"
+        },
+        "ic_reader": {
+          "action": "swipe",
+          "motion": "",
+          "parent": null
+        },
+        "card_contact": {
+          "action": "contact",
+          "motion": "",
+          "parent": "ic_reader"
+        }
+      }
+    },
+    "card_safe": {
+      "triangles": 328,
+      "nodes": {
+        "loot": {
+          "action": "loot",
+          "motion": "",
+          "parent": "body"
+        },
+        "vault": {
+          "action": "open",
+          "motion": "ry -108",
+          "parent": "body"
+        },
+        "ic_reader": {
+          "action": "swipe",
+          "motion": "",
+          "parent": "vault"
+        },
+        "card_contact": {
+          "action": "contact",
+          "motion": "",
+          "parent": "ic_reader"
+        },
+        "status": {
+          "action": "use",
+          "motion": "",
+          "parent": "vault"
+        }
+      }
+    },
+    "wall_cache": {
+      "triangles": 152,
+      "nodes": {
+        "loot": {
+          "action": "loot",
+          "motion": "",
+          "parent": "body"
+        },
+        "panel": {
+          "action": "reveal",
+          "motion": "y 1.18",
+          "parent": "body"
+        },
+        "switch": {
+          "action": "press",
+          "motion": "",
+          "parent": "panel"
+        }
+      }
+    },
+    "cargo_case": {
+      "triangles": 268,
+      "nodes": {
+        "lid": {
+          "action": "open",
+          "motion": "rx -108",
+          "parent": "body"
+        },
+        "ic_reader": {
+          "action": "swipe",
+          "motion": "",
+          "parent": null
+        },
+        "card_contact": {
+          "action": "contact",
+          "motion": "",
+          "parent": "ic_reader"
+        },
+        "loot": {
+          "action": "loot",
+          "motion": "",
+          "parent": "body"
+        }
+      }
+    },
+    "computer": {
+      "triangles": 246,
+      "nodes": {
+        "screen": {
+          "action": "terminal",
+          "motion": "",
+          "parent": "body"
+        },
+        "drive": {
+          "action": "use",
+          "motion": "",
+          "parent": null
+        },
+        "keyboard": {
+          "action": "type",
+          "motion": "z 0.095",
+          "parent": "body"
+        }
+      }
+    },
+    "atm": {
+      "triangles": 300,
+      "nodes": {
+        "screen": {
+          "action": "bank",
+          "motion": "",
+          "parent": "body"
+        },
+        "ic_reader": {
+          "action": "swipe",
+          "motion": "",
+          "parent": null
+        },
+        "card_contact": {
+          "action": "contact",
+          "motion": "",
+          "parent": "ic_reader"
+        },
+        "card_slot": {
+          "action": "use",
+          "motion": "",
+          "parent": null
+        },
+        "cash_tray": {
+          "action": "dispense",
+          "motion": "z 0.145",
+          "parent": "body"
+        },
+        "pinpad": {
+          "action": "pin",
+          "motion": "",
+          "parent": "body"
+        }
+      }
+    }
+  }
+}

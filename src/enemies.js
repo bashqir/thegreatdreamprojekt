@@ -1020,6 +1020,12 @@ export class Enemy {
     if (this.dead) { this.corpse(dt); return; }
     // прибывает (трос с вертолёта, дыра в стене — arrivals.js): пока в пути, не думает и не стреляет
     if (this.arrive && arriveStep(this, dt)) return;
+    if(this.type==='turret'&&(W.floor?.offline||W.room?.cell.state.offline)){
+      this.aware=false;this.cd=.8;this.burst=0;this.aimT=0;
+      if(this.laser)this.laser.visible=false;
+      if(this.model.userData.dot)this.model.userData.dot.visible=false;
+      return;
+    }
     this.cd -= dt * (this.buff > 0 ? 1.4 : 1); this.special -= dt; this.dodgeCd -= dt; this.stun -= dt; this.slow -= dt; this.flash -= dt; this.buff -= dt; this.shield -= dt; this.reactT -= dt;
     if (this.chargeStunT > 0) { this.chargeStunT -= dt; this.stun = 0.1; }
     if (this.burnT > 0) { this.burnT -= dt; this.hp -= this.burnDps * dt; if (W.fx && Math.random() < 0.5) W.fx.fire(this.chestPos(), 1); if (this.hp <= 0) { this.die({ kind: 'fire' }); return; } }

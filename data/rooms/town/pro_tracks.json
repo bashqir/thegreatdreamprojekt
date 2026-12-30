@@ -1,0 +1,757 @@
+{
+ "v": 1,
+ "title": "Пролог · Отстойник № 05 / Красная ветка",
+ "w": 46,
+ "d": 42,
+ "indoor": true,
+ "H": 6,
+ "floor": "concrete_dark",
+ "wall": "tiles_metro_green",
+ "ceil": "metal_dark",
+ "edge": "",
+ "edgeNone": [],
+ "doors": [
+  false,
+  false,
+  true,
+  false
+ ],
+ "types": [
+  "tut"
+ ],
+ "weight": 1,
+ "on": false,
+ "rotate": false,
+ "special": "manual",
+ "enemies": "manual",
+ "sign": "",
+ "noMargin": false,
+ "items": [
+  {
+   "k": "player",
+   "x": 0,
+   "z": 19,
+   "r": 180,
+   "seed": 551000
+  },
+  {
+   "k": "wall",
+   "x": 0,
+   "z": -9,
+   "r": 0,
+   "seed": 551001,
+   "len": 46,
+   "h": 6,
+   "t": 0.6,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "wall",
+   "x": -12,
+   "z": 6,
+   "r": 90,
+   "seed": 551002,
+   "len": 30,
+   "h": 6,
+   "t": 0.6,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [],
+   "y": 0
+  },
+  {
+   "k": "wall",
+   "x": -11.38,
+   "z": -6,
+   "r": 0,
+   "seed": 551003,
+   "len": 1,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": -6,
+   "z": -6,
+   "r": 0,
+   "seed": 551004,
+   "y": 4.5,
+   "col": "#90c7dc",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": -11.38,
+   "z": 0,
+   "r": 0,
+   "seed": 551005,
+   "len": 1,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": -6,
+   "z": 0,
+   "r": 0,
+   "seed": 551006,
+   "y": 4.5,
+   "col": "#90c7dc",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": -11.38,
+   "z": 6,
+   "r": 0,
+   "seed": 551007,
+   "len": 1,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": -6,
+   "z": 6,
+   "r": 0,
+   "seed": 551008,
+   "y": 4.5,
+   "col": "#90c7dc",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": -11.38,
+   "z": 12,
+   "r": 0,
+   "seed": 551009,
+   "len": 1,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": -6,
+   "z": 12,
+   "r": 0,
+   "seed": 551010,
+   "y": 4.5,
+   "col": "#90c7dc",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": -11.38,
+   "z": 18,
+   "r": 0,
+   "seed": 551011,
+   "len": 1,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": -6,
+   "z": 18,
+   "r": 0,
+   "seed": 551012,
+   "y": 4.5,
+   "col": "#90c7dc",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "light",
+   "x": -4,
+   "z": -12,
+   "r": 0,
+   "seed": 551013,
+   "y": 3.8,
+   "col": "#ffcf98",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": -4,
+   "z": -20.4,
+   "r": 0,
+   "seed": 551014,
+   "len": 0.9,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": -10,
+   "z": -12,
+   "r": 0,
+   "seed": 551015,
+   "y": 3.8,
+   "col": "#ffcf98",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": -10,
+   "z": -20.4,
+   "r": 0,
+   "seed": 551016,
+   "len": 0.9,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": -16,
+   "z": -12,
+   "r": 0,
+   "seed": 551017,
+   "y": 3.8,
+   "col": "#ffcf98",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": -16,
+   "z": -20.4,
+   "r": 0,
+   "seed": 551018,
+   "len": 0.9,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": -22,
+   "z": -12,
+   "r": 0,
+   "seed": 551019,
+   "y": 3.8,
+   "col": "#ffcf98",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": -22,
+   "z": -20.4,
+   "r": 0,
+   "seed": 551020,
+   "len": 0.9,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "prop",
+   "id": "metro_signal",
+   "r": -90,
+   "x": -16,
+   "z": -16.6,
+   "seed": 551021
+  },
+  {
+   "k": "prop",
+   "id": "metro_papers",
+   "r": 30,
+   "x": -10,
+   "z": -10.65,
+   "seed": 551022
+  },
+  {
+   "k": "wall",
+   "x": 12,
+   "z": 6,
+   "r": 90,
+   "seed": 551023,
+   "len": 30,
+   "h": 6,
+   "t": 0.6,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [],
+   "y": 0
+  },
+  {
+   "k": "wall",
+   "x": 11.38,
+   "z": -6,
+   "r": 0,
+   "seed": 551024,
+   "len": 1,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": 6,
+   "z": -6,
+   "r": 0,
+   "seed": 551025,
+   "y": 4.5,
+   "col": "#90c7dc",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": 11.38,
+   "z": 0,
+   "r": 0,
+   "seed": 551026,
+   "len": 1,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": 6,
+   "z": 0,
+   "r": 0,
+   "seed": 551027,
+   "y": 4.5,
+   "col": "#90c7dc",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": 11.38,
+   "z": 6,
+   "r": 0,
+   "seed": 551028,
+   "len": 1,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": 6,
+   "z": 6,
+   "r": 0,
+   "seed": 551029,
+   "y": 4.5,
+   "col": "#90c7dc",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": 11.38,
+   "z": 12,
+   "r": 0,
+   "seed": 551030,
+   "len": 1,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": 6,
+   "z": 12,
+   "r": 0,
+   "seed": 551031,
+   "y": 4.5,
+   "col": "#90c7dc",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": 11.38,
+   "z": 18,
+   "r": 0,
+   "seed": 551032,
+   "len": 1,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": 6,
+   "z": 18,
+   "r": 0,
+   "seed": 551033,
+   "y": 4.5,
+   "col": "#90c7dc",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "light",
+   "x": 4,
+   "z": -12,
+   "r": 0,
+   "seed": 551034,
+   "y": 3.8,
+   "col": "#ffcf98",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": 4,
+   "z": -20.4,
+   "r": 0,
+   "seed": 551035,
+   "len": 0.9,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": 10,
+   "z": -12,
+   "r": 0,
+   "seed": 551036,
+   "y": 3.8,
+   "col": "#ffcf98",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": 10,
+   "z": -20.4,
+   "r": 0,
+   "seed": 551037,
+   "len": 0.9,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": 16,
+   "z": -12,
+   "r": 0,
+   "seed": 551038,
+   "y": 3.8,
+   "col": "#ffcf98",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": 16,
+   "z": -20.4,
+   "r": 0,
+   "seed": 551039,
+   "len": 0.9,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "light",
+   "x": 22,
+   "z": -12,
+   "r": 0,
+   "seed": 551040,
+   "y": 3.8,
+   "col": "#ffcf98",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "wall",
+   "x": 22,
+   "z": -20.4,
+   "r": 0,
+   "seed": 551041,
+   "len": 0.9,
+   "h": 6,
+   "t": 1,
+   "tex": "concrete",
+   "col": "#dddddd",
+   "gaps": [
+    {
+     "at": 0,
+     "w": 3.6,
+     "h": 3.25
+    }
+   ],
+   "y": 0
+  },
+  {
+   "k": "prop",
+   "id": "metro_signal",
+   "r": 90,
+   "x": 16,
+   "z": -16.6,
+   "seed": 551042
+  },
+  {
+   "k": "prop",
+   "id": "metro_papers",
+   "r": 30,
+   "x": 10,
+   "z": -10.65,
+   "seed": 551043
+  },
+  {
+   "k": "light",
+   "x": 0,
+   "z": -6.8,
+   "r": 0,
+   "seed": 551044,
+   "y": 3.25,
+   "col": "#ffdd97",
+   "i": 5,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "light",
+   "x": 0,
+   "z": -16,
+   "r": 0,
+   "seed": 551045,
+   "y": 4,
+   "col": "#afbaff",
+   "i": 4,
+   "d": 14,
+   "fixture": "hanging_bulb"
+  },
+  {
+   "k": "prop",
+   "id": "pipe",
+   "x": 10.5,
+   "z": 9.6,
+   "r": 90,
+   "seed": 996130367,
+   "s": 5.7,
+   "y": 4.5
+  },
+  {
+   "k": "prop",
+   "id": "pipe",
+   "x": 10.5,
+   "z": -2.9,
+   "r": 90,
+   "seed": 430806404,
+   "s": 5.7,
+   "y": 4.5
+  },
+  {
+   "k": "prop",
+   "id": "pipe",
+   "x": 10.5,
+   "z": 22.1,
+   "r": 90,
+   "seed": 355103491,
+   "s": 5.7,
+   "y": 4.5
+  },
+  {
+   "k": "uprefab",
+   "id": "moy_prefab_10",
+   "x": -10.5,
+   "z": 10,
+   "r": 0,
+   "seed": 439124196
+  }
+ ],
+ "fog": 46
+}

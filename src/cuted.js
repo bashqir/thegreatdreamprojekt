@@ -23,7 +23,7 @@ const colOf = (k) => (k === 'boss' ? '#ff7a5a' : (STORY.chars[k] && STORY.chars[
 const TYPES = [['shot', '🎥', 'Кадр'], ['line', '💬', 'Реплика'], ['dialogue', '🗨', 'Диалог'], ['move', '🚶', 'Идти'], ['turn', '↻', 'Повернуться'], ['look', '👁', 'Смотреть'],
   ['anim', '🤸', 'Анимация'], ['wait', '⏱', 'Пауза'], ['fade', '◐', 'Затемнение'], ['card', '▤', 'Титр'], ['sound', '♪', 'Звук'], ['music', '🎵', 'Музыка'], ['do', '⚙', 'Действия']];
 const TY = Object.fromEntries(TYPES.map(([k, i, n]) => [k, { i, n }]));
-const EMO = [['neutral', 'спокойно'], ['joy', 'радость'], ['angry', 'злость'], ['sad', 'грусть']];
+const EMO = [['neutral', 'спокойно'], ['joy', 'радость'], ['angry', 'злость'], ['sad', 'грусть'], ['skeptical', 'скепсис'], ['serious', 'серьёзность'], ['surprise', 'удивление']];
 const KINDS = [['fid', 'привычка'], ['gest', 'жест'], ['clip', 'клип один раз'], ['pose', 'поза, пока не сменят']];
 
 let place = 'depot', F = null, cur = null, sel = null, dirty = false, undo = [], K = null, base = {}, heroHome = null, pick = null, frameView = false, playing = false;
@@ -476,7 +476,7 @@ function inspect(r, s, C) {
     case 'line': {
       const voices = [['hero', nm('hero')], ...(W.boss ? [['boss', nm('boss') + ' (босс)']] : []), ...Object.keys(C.actors).filter((k) => k !== 'boss').filter((k) => k !== 'hero').map((k) => [k, nm(k)]), ...Object.keys(STORY.chars).filter((k) => k !== 'hero' && !C.actors[k]).map((k) => [k, nm(k) + ' (голос)'])];
       r.append(L('Кто говорит'), fld(s, 'who', { list: voices }), L('Эмоция'), fld(s, 'emo', { list: EMO }), L('Текст'), fld(s, 'text', { area: true }),
-        L('Камера'), fld(s, 'cam', { list: [['keep', 'кадр не менять'], ['dx', 'через плечо, как в разговоре (Deus Ex)']] }));
+        L('Автопереход, с (0 для ручного)'), fld(s, 'autoSec', { num: true }), L('Камера'), fld(s, 'cam', { list: [['keep', 'кадр не менять'], ['dx', 'через плечо, как в разговоре (Deus Ex)']] }));
       if (s.cam === 'dx' && s.who === 'hero') r.append(L('С кем говорит'), fld(s, 'to', { list: actorList(false, [['', '—']]) }));
       r.append(h('div', { cls: 'note' }, 'Игрок листает реплику кликом или E. «Через плечо» — Санко и собеседница по разные стороны кадра; один из двух — всегда Санко. Подстановки: {money} {debt} {fails} {bosses}.'));
       break;

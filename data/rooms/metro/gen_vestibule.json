@@ -1201,11 +1201,12 @@
   },
   {
    "k": "prop",
-   "id": "vending",
-   "x": 11,
-   "z": -2.5,
+   "id": "atm",
+   "x": 11.5,
+   "z": -3,
    "r": 270,
-   "seed": 493336802
+   "seed": 369139084,
+   "lockLevel": 2
   }
  ],
  "replaces": "vestibule",

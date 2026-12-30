@@ -68,7 +68,9 @@ export function initMist(scene) {
 // вызвать после настройки света комнаты
 export function applyMist(room, zoneId) {
   if (!F) return;
-  const c = MIST[zoneId] || MIST.town;
+  const c = room.cell?.tplName === 'pro_road'
+    ? { col: 0x45536f, near: 15, far: 85, ash: 0, puffs: 0 }
+    : MIST[zoneId] || MIST.town;
   const indoorRoom = room.indoor;
   const k = 1 / (W.fogK || 1);
   // помещение в уличной зоне — темнее и ближе, но без молочной дымки
@@ -81,6 +83,10 @@ export function applyMist(room, zoneId) {
   // своя дальность тумана из редактора: ближняя граница — в той же пропорции, что у зоны
   if (room.fogFar > 0) { const r = W.scene.fog.near / Math.max(1, W.scene.fog.far); W.scene.fog.far = room.fogFar * k; W.scene.fog.near = W.scene.fog.far * r; }
   // камера видит чуть дальше тумана (иначе на больших картах дальние дома обрезаются)
+    if(room.cell.panorama){
+      W.scene.fog.color.set(0x42435c);
+      W.scene.fog.near=26;W.scene.fog.far=106;
+    }
   if (W.camera) { const cf = Math.max(140, W.scene.fog.far + 40); if (W.camera.far !== cf) { W.camera.far = cf; W.camera.updateProjectionMatrix(); } }
   W.renderer.setClearColor(col);
   F.cfg = c; F.dark = dark; F.col = col;

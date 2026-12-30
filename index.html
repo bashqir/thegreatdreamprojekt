@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tiny5&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./src/ui.css">
+<link rel="stylesheet" href="./src/access.css">
+<link rel="stylesheet" href="./src/kiri.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -48,17 +50,6 @@
     <button class="navgo" id="bGo">В РЕЙД</button>
   </div>
 </div>
-<div class="scr side" id="keysScr">
-  <h1 class="px">УПРАВЛЕНИЕ</h1>
-  <div class="keys">
-    <div><b>WASD</b> движение</div><div><b>Мышь</b> обзор</div><div><b>ЛКМ</b> огонь</div><div><b>ПКМ</b> прицел</div>
-    <div><b>Shift</b> спринт</div><div><b>Пробел</b> кувырок</div><div><b>F</b> пинок</div><div><b>R</b> перезарядка</div>
-    <div><b>1 2 3 / Q</b> оружие</div><div><b>Колесо</b> смена</div><div><b>G</b> бомба</div><div><b>H</b> ремкомплект</div>
-    <div><b>E</b> взаимодействие</div><div><b>T</b> спутница: за мной / стой</div><div><b>T</b> с прицелом на враге: бей его</div><div><b>Tab</b> инвентарь и хабар</div><div><b>M</b> карта</div><div><b>Esc</b> пауза</div><div><b>Бомба</b> вскрывает треснувшие стены</div>
-    <div><b>R</b> повернуть вещь</div><div><b>ПКМ</b> переложить вещь</div><div><b>Shift+клик</b> продать</div><div><b>2×клик</b> использовать</div><div><b>F10</b> полный экран</div>
-  </div>
-  <button class="btn" id="bKeysBack">Назад</button>
-</div>
 <div class="scr" id="cardScr">
   <h1 class="px" id="cardTitle">НАХОДКА</h1>
   <div class="cards" id="cards"></div>
@@ -66,22 +57,32 @@
 <div class="scr" id="pauseScr">
   <div class="pf box">
     <h1>ПАУЗА</h1>
-    <div class="set">Чувствительность <input type="range" id="sens" min="0.0008" max="0.006" step="0.0001"></div>
-    <div class="set">Громкость <input type="range" id="vol" min="0" max="1" step="0.05"></div>
     <button class="btn" id="bResume">Продолжить</button>
     <button class="btn" id="bQuit">Сдаться</button>
   </div>
 </div>
 <div class="scr side" id="resultScr">
-  <div class="rankbig px" id="resRank">S</div>
-  <h1 class="px" id="resTitle">ЭВАКУАЦИЯ</h1>
-  <h2 class="px" id="resName"></h2>
-  <table class="restable" id="resLines"></table>
-  <div class="resmoney px" id="resMoney"></div>
-  <div class="small" id="resGear"></div>
-  <button class="btn" id="bAgain">Новый рейд</button>
-  <button class="btn" id="bResStash">На склад</button>
-  <button class="btn" id="bMenu">В меню</button>
+  <section id="recoveryConsole" aria-label="Резервная консоль Санко">
+    <div id="recoveryLog" tabindex="0"></div>
+    <button id="rebootSanko" type="button" aria-label="Перезапустить Санко в Убежище"></button>
+  </section>
+  <section class="raidReport">
+    <header>
+      <div class="rankbig px" id="resRank">S</div>
+      <div><h1 class="px" id="resTitle">ЭВАКУАЦИЯ</h1>
+      <h2 class="px" id="resName"></h2></div>
+    </header>
+    <div class="raidStats"><table class="restable" id="resLines"></table></div>
+    <aside>
+      <div class="resmoney px" id="resMoney"></div>
+      <div class="small" id="resGear"></div>
+    </aside>
+    <footer>
+      <button class="btn" id="bAgain">Новый рейд</button>
+      <button class="btn" id="bResStash">На склад</button>
+      <button class="btn" id="bMenu">В меню</button>
+    </footer>
+  </section>
 </div>
 <div class="scr invscr" id="stashScr">
   <div class="invcol eqcol">
@@ -118,7 +119,7 @@
 </div>
 <div class="scr invscr" id="invScr">
   <div class="invcol kpanel" id="ri_invPanel">
-    <div class="ktabs"><button class="ktab on" data-t="inv"><span id="ri_invTitle">ИНВЕНТАРЬ</span></button><button class="ktab" data-t="imp"><span>ИМПЛАНТЫ</span></button><button class="ktab" data-t="buffs"><span>БАФЫ</span></button></div>
+    <div class="ktabs"><button class="ktab on" data-t="inv"><span id="ri_invTitle">ИНВЕНТАРЬ</span></button><button class="ktab" data-t="imp"><span>ИМПЛАНТЫ</span></button><button class="ktab" data-t="buffs"><span>БАФЫ</span></button><button class="ktab" data-t="sanko"><span>САНКО</span></button></div>
     <div class="kviews">
     <div class="kview on" data-v="inv">
     <h3>КАРМАНЫ</h3><div id="ri_pockets"></div>
@@ -129,6 +130,7 @@
     </div>
     <div class="kview kimp" data-v="imp"><div class="ksil"><canvas id="ri_sil"></canvas></div><div class="kimplist" id="ri_implist"></div></div>
     <div class="kview" data-v="buffs"><div class="kbuffs" id="ri_buffs"></div></div>
+    <div class="kview" data-v="sanko" id="ri_sanko"></div>
     </div>
   </div>
   <div class="invcol kpanel" id="ri_lootcol">
@@ -144,18 +146,14 @@
     <div class="rk"><i>G</i><div id="ri_gadget" class="slotgun gearslot"></div></div>
   </div>
 </div>
-<div class="scr side" id="settingsScr">
-  <h1 class="px">НАСТРОЙКИ</h1>
-  <div class="setrow"><span>Чувствительность мыши</span><input type="range" id="sSens" min="0.0006" max="0.006" step="0.0001"></div>
-  <div class="setrow"><span>Инверсия по вертикали</span><input type="checkbox" id="sInv"></div>
-  <div class="setrow"><span>Общая громкость</span><input type="range" id="sVol" min="0" max="1" step="0.05"></div>
-  <div class="setrow"><span>Музыка</span><input type="range" id="sMus" min="0" max="1" step="0.05"></div>
-  <div class="setrow"><span>Гул техники</span><input type="range" id="sHum" min="0" max="1" step="0.05"></div>
-  <div class="setrow"><span>Размер интерфейса</span><select id="sUi"><option value="0">авто</option><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option><option value="4">×4</option></select></div>
-  <div class="setrow"><span>Во весь экран</span><input type="checkbox" id="sFs"></div>
-  <div class="setrow"><span>Без мерцания и вспышек</span><input type="checkbox" id="sNoFlash"></div>
-  <div class="setrow"><span>Дымка</span><select id="sFog"><option value="1">густая (Silent Hill)</option><option value="0.6">лёгкая</option></select></div>
-  <button class="btn" id="bSetBack">Назад</button>
+<div class="scr" id="settingsScr">
+  <section class="preferences">
+    <header><h1>НАСТРОЙКИ</h1><button id="bSetBack">Назад</button></header>
+    <nav role="tablist" aria-label="Настройки"></nav>
+    <div class="prefBody" role="tabpanel"></div>
+    <footer><button class="prefReset"></button></footer>
+    <dialog aria-label="Настройки"></dialog>
+  </section>
 </div>
 <div id="flash"></div>
 <div id="cutTitle"><div id="cutNum">ЗОНА 2</div><div id="cutZone">ЛЕС</div><div id="cutSub"></div><div id="cutSkip">Space — пропустить</div></div>

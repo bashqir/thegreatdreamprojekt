@@ -6,6 +6,8 @@ import { STAND04 } from './stand04.js';
 
 // мужские голоса убраны (2026-11-25): реплики роботов rb_*, вскрики и смерть Санко sp/mp/lp/dth — файлы лежат в assets/sfx, не грузятся
 import { voiceLine, voiceFile } from './androidvoice.js';
+// tools/shotgun_sfx.py, seconds within shotguns.ogg
+const SHOTGUN_CLIPS = {rack:1.36,insert:2.12,open:2.50,pair:2.88,close:3.26,draw:3.64,floor:4.02};
 const SFX_FILES = `shot.wav fire rayshot rayout rayin rifleshot rifleout riflein rocketshot rocketout rocketin explode take jewel empty chickhit chick0 chick1 chick2 bulletin bulletout buy step0 step1 step2 step3 step4 step5 step6 step7 step8 btn0 btn1 swap0 swap1 osa_f1 osa_f2 osa_f3 osa_ro osa_ri sg_f1 sg_f2 sg_f3 sg_ro sg_ri db_f1 db_f2 db_f3 db_ro rg_f1 rg_f2 rg_ro rg_ri eg_ro eg_ri repair hook_throw hook_pull slide dodge parry hit1 hit2 fs1 fs2 fs3 fs4 fs5 fs6 gun_draw kat_draw kat_sw1 kat_sw2 kat_sw3 foot_sw1 foot_sw2 foot_sw3 foot_h1 foot_h2 foot_h3 kat_h1 kat_h2 kat_h3 e_rev1 e_rev2 e_rev3 e_rifle e_gatling e_laser1 e_laser2 e_alien1 e_alien2 e_alien3 e_incin e_lpist1 e_lpist2 e_lpist3 e_lpist4 mine_arm pist_f1 pist_f2 pist_f3 pist_f4 dw_carbine dw_eshotgun dw_epistol dw_smg dw_railgun dw_rocket dw_shotgun heartbeat flame_f carbine_new.ogg loot_small.ogg loot_medium.ogg loot_heavy.ogg vanquish_f.wav car-horn-beep truck-horn-pls roll parkour osa_charge osa_fly`.split(/\s+/);
 
 // Шаги Санко (автор 2026-12-12): робошаги fs* (как у спутницы Канны), питч вверх на 35% через playbackRate —
@@ -14,7 +16,15 @@ const SFX_FILES = `shot.wav fire rayshot rayout rayin rifleshot rifleout riflein
 const STEP_PITCH = 1.35;
 const STEP_LP = { carpet: 800, water: 1000, dirt: 1200, grass: 1300, sand: 1300, gravel: 2600, wood: 3000 };
 
+// Раздельные лимиты: цепь взрывов не занимает места для выстрела Санко или реплики.
+const LIMIT = { world: 18, blast: 4, local: 10, player: 8, speech: 12, loop: 8 };
+const MAX_EMITTERS = 6;
+
 class AudioSys {
+  active = { world: 0, blast: 0, local: 0, player: 0, speech: 0, loop: 0 };
+  hrtfCount = 0;
+  synthCount = 0;
+  recent = new Map();
   constructor() { this.ready = false; this.buffers = {}; this.voices = 0; this.listenerPos = { x: 0, y: 0, z: 0 }; this.occluder = null; this.emitters = []; }
   init() {
     if (this.ctx) return;
@@ -40,7 +50,7 @@ class AudioSys {
   }
   resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); }
   async loadAll() {
-    await Promise.all([voiceFile, 'vertibird.ogg', 'siren_echo.ogg', 'coin_soft.wav', 'stand03.ogg', 'stand04.ogg', ...SFX_FILES].map(async (f) => {
+    await Promise.all([voiceFile, 'vertibird.ogg', 'siren_echo.ogg', 'coin_soft.wav', 'takano_cue.ogg', 'takano_combat.ogg', 'mag_pull.wav', 'stand03.ogg', 'stand04.ogg', 'shotguns.ogg', ...SFX_FILES].map(async (f) => {
       const name = f.includes('.') ? f.split('.')[0] : f;
       const file = f.includes('.') ? f : f + '.mp3';
       try {
@@ -81,6 +91,7 @@ class AudioSys {
     if (!this.ctx) return;
     const L = this.ctx.listener, t = this.ctx.currentTime;
     this.listenerPos = pos;
+    if (this.emitters.length && t >= (this.nextMix || 0)) this.mixEmitters(t);
     if (L.positionX) {
       L.positionX.setTargetAtTime(pos.x, t, 0.02); L.positionY.setTargetAtTime(pos.y, t, 0.02); L.positionZ.setTargetAtTime(pos.z, t, 0.02);
       L.forwardX.setTargetAtTime(fwd.x, t, 0.02); L.forwardY.setTargetAtTime(fwd.y, t, 0.02); L.forwardZ.setTargetAtTime(fwd.z, t, 0.02);
@@ -88,13 +99,13 @@ class AudioSys {
     } else { L.setPosition(pos.x, pos.y, pos.z); L.setOrientation(fwd.x, fwd.y, fwd.z, up.x, up.y, up.z); }
   }
   // выход голоса: позиционирование + окклюзия + реверб
-  route(node, o) {
+  route(node, o, hrtf = false) {
     const ctx = this.ctx;
     let out = node, pan = null;
     if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; out.connect(f); out = f; }
     if (o.pos) {
       const p = pan = ctx.createPanner();
-      p.panningModel = o.hrtf === false ? 'equalpower' : 'HRTF'; p.distanceModel = 'inverse';
+      p.panningModel = hrtf ? 'HRTF' : 'equalpower'; p.distanceModel = 'inverse';
       p.refDistance = o.ref ?? 2.2; p.rolloffFactor = o.roll ?? 1.1; p.maxDistance = 80;
       p.positionX.value = o.pos.x; p.positionY.value = o.pos.y; p.positionZ.value = o.pos.z;
       // окклюзия: стена между нами — глухо
@@ -105,7 +116,9 @@ class AudioSys {
     }
     const g = ctx.createGain(); g.gain.value = o.vol ?? 1; out.connect(g); g.pan = pan;
     g.connect(o.bus || this.deaf);
-    const send = ctx.createGain(); send.gain.value = o.rev ?? 0.6; g.connect(send); send.connect(this.revSend);
+    if (o.rev !== 0) {
+      const send = ctx.createGain(); send.gain.value = o.rev ?? 0.6; g.connect(send); send.connect(this.revSend);
+    }
     return g;
   }
   // Реплики с печатью вызывают функцию по мере вывода текста. Не ставим в очередь
@@ -245,7 +258,13 @@ class AudioSys {
     this.play('loot_'+size, {pos:pos.clone(), vol:Math.min(.62,.16+speed*.067), jit:.08, rev:.22});
   }
   // Имена событий не зависят от общих исходников оружия и кнопок.
+  shotgun(key, vol, pos) {
+    const rack=key==='rack';
+    return this.play('shotguns',{offset:SHOTGUN_CLIPS[key],duration:rack?.71:.33,vol,pos,rev:.13,rate:1,jit:rack?0:.035});
+  }
   cue(key, fallback, o = {}) {
+    if(key==='dbl' && this.buffers.shotguns)
+      return this.play('shotguns',{...o,offset:0,duration:1.31,jit:.02,rev:.36});
     const clip = STAND04[key];
     if (!clip || !this.buffers.stand04) return this.play(fallback, o);
     const [offset, duration] = clip, t = this.ctx.currentTime;
@@ -259,7 +278,7 @@ class AudioSys {
     }
     const limit = key === 'flamer' || key === 'hover' || key === 'tick' || key === 'equip' ? 1 :
       key === 'smg' || key === 'lmg' || key === 'civar' ? 3 : 2;
-    const handle = this.play('stand04', { ...o, offset, duration });
+    const handle = this.play('stand04', { ...o, offset, duration, event: key });
     if (!handle) return null;
     if (voices.length >= limit) {
       const old = voices.shift();
@@ -274,16 +293,40 @@ class AudioSys {
     if (Array.isArray(name)) name = pick(name);
     const buf = this.buffers[name];
     if (!buf) { if (SYN[name]) return this.syn(name, o); return null; }
-    if (this.voices > 48 && !o.important) return null;
+    const group = o.loop ? 'loop' : name === 'android_vowels' ? 'speech' :
+      o.event === 'boom' ? 'blast' : o.important ? 'player' : o.pos ? 'world' : 'local';
+    const count = this.active[group];
+    if (count >= LIMIT[group]) return null;
+    let near = false;
+    if (group === 'world' || group === 'blast') {
+      if (o.pos) {
+        const a = this.listenerPos, b = o.pos, ref = o.ref ?? 2.2;
+        const d = Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z);
+        near = d <= ref * 3;
+        // Резерв для ближних событий. До создания узлов и проверки стен.
+        if (!near && count >= LIMIT[group] * .65) return null;
+      }
+      // Дубли одного события в залпе. Различаем клипы банка и отложенные удары.
+      const id = (o.event || name) + ':' + near + ':' + (o.delay || 0);
+      const now = this.ctx.currentTime;
+      if (now < this.recent.get(id)) return null;
+      this.recent.set(id, now + (group === 'blast' ? .08 : near ? .018 : .04));
+    }
+    const hrtf = near && o.hrtf !== false && this.hrtfCount < 4;
     const ctx = this.ctx, s = ctx.createBufferSource();
     s.buffer = buf;
     s.playbackRate.value = (o.rate ?? 1) * (1 + (o.jit ?? 0.06) * (Math.random() * 2 - 1));
     if (o.loop) s.loop = true;
-    const g = this.route(s, o);
-    this.voices++; s.onended = () => { this.voices--; };
+    const g = this.route(s, o, hrtf);
     const when = ctx.currentTime + (o.delay || 0);
     if (o.duration != null) s.start(when, o.offset || 0, o.duration);
     else s.start(when, o.offset || 0);
+    this.voices++; this.active[group]++;
+    if (hrtf) this.hrtfCount++;
+    s.onended = () => {
+      this.voices--; this.active[group]--;
+      if (hrtf) this.hrtfCount--;
+    };
     return { src: s, gain: g, pan: g.pan, stop: (t = 0.05) => { try { g.gain.setTargetAtTime(0, ctx.currentTime, t); s.stop(ctx.currentTime + t * 6); } catch (e) { } } };
   }
   syn(name, o = {}) {
@@ -313,7 +356,7 @@ class AudioSys {
       const i = n === 1 ? 0 : prev == null ? Math.floor(Math.random()*n) : (prev + 1 + Math.floor(Math.random()*(n-1))) % n;
       this.lastTake[key] = i;
       const [offset, duration] = variants[i];
-      const opts = { ...o, offset, duration, rate: o.pitch ?? o.rate ?? 1 };
+      const opts = { ...o, offset, duration, event: key, rate: o.pitch ?? o.rate ?? 1 };
       if (key === 'boom') {
         opts.ref = 5; opts.roll = .7; opts.rev = 1.2; opts.important = true;
         if (o.big) opts.rate *= .88;
@@ -331,7 +374,61 @@ class AudioSys {
       if (key === 'impactMetal' && Math.random() < .18) this.syn('rico', o);
       return this.play('stand03', opts);
     }
+    if (this.synthCount >= 16 && !(name === 'step' && this.buffers.fs1)) return null;
     try { return SYN[name] ? SYN[name](this, o) : null; } catch (e) { return null; }
+  }
+  // Звук катушек следует за игровым временем, включая замедление и паузу.
+  railTick(g,pulse) {
+    const ctx=this.ctx;
+    if(!ctx)return;
+    const t=ctx.currentTime;
+    const stage=g?.id!=='railgun' ? null : pulse ? 'charge' :
+      g.cd>1e-8 && g.coolDuration ? 'cool' : null;
+    let v=this.railVoice;
+    if(v && (v.gun!==g || v.stage!==stage || t>=v.until)){
+      v.gain.gain.setTargetAtTime(0,t,.006);
+      for(const src of v.sources)src.stop(t+.04);
+      if(v.gun===g && v.stage==='cool' && g.cd<=1e-8){
+        // Короткое закрытие клапана.
+        this.noise(t,.076,{type:'bandpass',f:2650,f1:780,q:2,v:.22}).connect(this.deaf);
+        this.osc('triangle',420,t,.09,{f1:160,v:.065}).connect(this.deaf);
+      }
+      this.railVoice=v=null;
+    }
+    if(!stage)return;
+    const charging=stage==='charge';
+    if(!v){
+      const gain=ctx.createGain(), air=ctx.createBiquadFilter(), mix=ctx.createGain();
+      const core=ctx.createOscillator(), whine=ctx.createOscillator(), noise=ctx.createBufferSource();
+      gain.gain.value=0;
+      gain.connect(this.deaf);
+      core.type='triangle';
+      core.connect(gain);
+      whine.connect(mix).connect(gain);
+      mix.gain.value=charging?.32:.13;
+      noise.buffer=this.noiseBuf;
+      noise.loop=true;
+      air.type='bandpass';
+      air.Q.value=charging?3.5:1.1;
+      const hiss=ctx.createGain();
+      hiss.gain.value=charging?.52:3.4;
+      noise.connect(air).connect(hiss).connect(gain);
+      v=this.railVoice={stage,gun:g,gain,air,core,whine,sources:[core,whine,noise],until:t};
+      for(const src of v.sources)src.start(t);
+    }
+    // Не оставлять гул, если вкладка перестала получать кадры.
+    if(v.until-t<.18){
+      v.until=t+.48;
+      for(const src of v.sources)src.stop(v.until);
+    }
+    const u=charging ? Math.min(1,pulse.elapsed/pulse.duration) : 1-g.cd/g.coolDuration;
+    const pitch=charging ? 83+276*u*u : 206*Math.pow(.28,u);
+    const volume=charging ? .035+.12*u : .13*(1-.76*u)*Math.min(1,u*7);
+    const tau=g.ammoMode?.006:.018;
+    v.core.frequency.setTargetAtTime(pitch,t,tau);
+    v.whine.frequency.setTargetAtTime(pitch*(charging?2.36-.34*u:1.54),t,tau);
+    v.air.frequency.setTargetAtTime(charging ? 640+2400*u*u : 3700*Math.pow(.115,u),t,tau);
+    v.gain.gain.setTargetAtTime(volume,t,tau);
   }
   // ---------- синтезаторные помощники
   osc(type, f, t0, dur, o = {}) {
@@ -340,6 +437,7 @@ class AudioSys {
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(o.v ?? 0.5, t0 + (o.a ?? 0.005));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     os.connect(g); os.start(t0); os.stop(t0 + dur + 0.05);
+    g.sourceNode = os;
     return g;
   }
   noise(t0, dur, o = {}) {
@@ -349,10 +447,18 @@ class AudioSys {
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(o.v ?? 0.5, t0 + (o.a ?? 0.004));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     s.connect(f).connect(g); s.start(t0, Math.random() * 1.5); s.stop(t0 + dur + 0.05);
+    g.sourceNode = s;
     return g;
   }
   bundle(nodes, o) {
-    const ctx = this.ctx, m = ctx.createGain(); for (const n of nodes) n.connect(m);
+    const m = this.ctx.createGain();
+    for (const n of nodes) {
+      n.connect(m);
+      if (n.sourceNode) {
+        this.synthCount++;
+        n.sourceNode.onended = () => { this.synthCount--; };
+      }
+    }
     this.route(m, o); return m;
   }
   // ---------- эмбиент
@@ -407,6 +513,34 @@ class AudioSys {
   setHum(v) { this.humVol = v; if (this.humBus) this.humBus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.1); for (const g of this.humAmb || []) g.gain.setTargetAtTime(v, this.ctx.currentTime, 0.1); }
   emitter(kind, pos) {
     if (!this.ctx) return { stop() { } };
+    const e = { kind, pos, sound: null, stop(tc) {
+      this.stopped = true;
+      this.sound?.stop(tc);
+      this.sound = null;
+    } };
+    this.emitters.push(e);
+    this.nextMix = 0;
+    return e;
+  }
+  // Координаты слушателя актуальны после входа в комнату. Даём уже звучащим
+  // объектам фору по расстоянию, чтобы на границе не переключались туда-сюда.
+  mixEmitters(t) {
+    this.nextMix = t + .2;
+    const p = this.listenerPos, list = [];
+    for (const e of this.emitters) {
+      if (!e.kind || e.stopped) continue; // в списке также есть обработчики остановки дронов
+      const b = e.pos;
+      e.rank = ((p.x-b.x)**2 + (p.y-b.y)**2 + (p.z-b.z)**2) * (e.sound ? .7 : 1);
+      list.push(e);
+    }
+    list.sort((a,b) => a.rank - b.rank);
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (i < MAX_EMITTERS) e.sound ||= this.startEmitter(e.kind, e.pos);
+      else if (e.sound) { e.sound.stop(.04); e.sound = null; }
+    }
+  }
+  startEmitter(kind, pos) {
     const ctx = this.ctx, nodes = [], m = ctx.createGain(); m.gain.value = 0;
     const add = (n) => { n.connect(m); nodes.push(n); };
     // генератор и холодильник вдвое тише прежнего (автор: гул техники)
@@ -418,7 +552,7 @@ class AudioSys {
       const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const g = ctx.createGain(); g.gain.value = 0.25;
       const lo = ctx.createOscillator(); lo.frequency.value = 7; const lg = ctx.createGain(); lg.gain.value = 0.15; lo.connect(lg).connect(g.gain); lo.start(); nodes.push(lo);
       s.connect(f).connect(g); add(g); s.start(); nodes.push(s);
-      const crackle = () => { if (!m._alive) return; SYN.crackle(this, { pos, vol: 0.25 }); m._t = setTimeout(crackle, rand(80, 600)); }; m._alive = true; crackle();
+      const crackle = () => { if (!m._alive) return; this.syn('crackle', { pos, vol: 0.25 }); m._t = setTimeout(crackle, rand(80, 600)); }; m._alive = true; crackle();
     } else if (kind === 'water') {
       const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.6; const g = ctx.createGain(); g.gain.value = 0.18;
       const lo = ctx.createOscillator(); lo.frequency.value = 0.3; const lg = ctx.createGain(); lg.gain.value = 600; lo.connect(lg).connect(f.frequency); lo.start(); nodes.push(lo);
@@ -437,9 +571,12 @@ class AudioSys {
     if (hum && !this.humBus) { this.humBus = ctx.createGain(); this.humBus.gain.value = this.humVol ?? 1; this.humBus.connect(this.amb); }
     const out = this.route(m, { pos, vol: 1, rev: 0.4, bus: hum ? this.humBus : this.amb, ref: 1.5, roll: 1.4, noOcc: true });
     m.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
-    const e = { stop: (tc = 0.2) => { m._alive = false; clearTimeout(m._t); m.gain.setTargetAtTime(0, ctx.currentTime, tc); setTimeout(() => { nodes.forEach((n) => { try { n.stop && n.stop(); } catch (er) { } }); out.disconnect(); }, 1500); } };
-    this.emitters.push(e);
-    return e;
+    return { stop: (tc = 0.2) => {
+      m._alive = false; clearTimeout(m._t);
+      m.gain.setTargetAtTime(0, ctx.currentTime, tc);
+      for (const n of nodes) n.stop?.(ctx.currentTime + 6 * tc);
+      setTimeout(() => out.disconnect(), 6000 * tc + 50);
+    } };
   }
   // ---------- музыка: процедурный секвенсор, слои по интенсивности
   startMusic(def) {
@@ -498,6 +635,17 @@ class AudioSys {
 
 // ---------------------------------------------------------------- синтез
 const SYN = {
+  wakeVision(A,o){
+    const t=A.ctx.currentTime;
+    A.bundle([
+      A.noise(t,.052,{type:'bandpass',f:1950,q:.9,v:.36}),
+      A.osc('sine',52,t,.65,{f1:138,ft:.29,v:.36,a:.07}),
+      A.noise(t+.16,.42,{type:'bandpass',f:450,f1:3600,ft:.28,q:2,v:.22,a:.08}),
+      A.osc('triangle',290,t+.42,.21,{f1:680,ft:.12,v:.09}),
+      A.osc('sine',840,t+.74,.09,{f1:640,v:.10}),
+      A.osc('sine',1070,t+1.24,.24,{f1:1050,v:.105})
+    ],{...o,rev:.09,important:true});
+  },
   boom(A, o) { // взрыв: щелчок, рёв шума вниз, саб
     const t = A.ctx.currentTime, k = o.big ? 1.4 : 1;
     const n = [A.noise(t, 1.6 * k, { f: 5000, f1: 120, ft: 0.9 * k, v: 1.0 }), A.osc('sine', 90, t, 1.1 * k, { f1: 28, ft: 0.8, v: 1.0 }), A.noise(t, 0.05, { type: 'highpass', f: 2500, v: 0.9 })];
@@ -517,6 +665,14 @@ const SYN = {
   metal(A, o) {
     const t = A.ctx.currentTime, f = rand(300, 700) * (o.pitch || 1);
     A.bundle([A.osc('sine', f, t, 0.9, { v: 0.4 }), A.osc('sine', f * 2.76, t, 0.6, { v: 0.25 }), A.osc('sine', f * 5.4, t, 0.3, { v: 0.15 }), A.noise(t, 0.04, { type: 'highpass', f: 3000, v: 0.6 })], { ...o, rev: 0.9 });
+  },
+  canalSplash(A, o) {
+    const t=A.ctx.currentTime;
+    A.bundle([
+      A.noise(t,.22,{type:'lowpass',f:940,f1:185,v:1}),
+      A.noise(t+.028,.59,{type:'bandpass',f:3200,f1:680,q:.7,v:.58,a:.033}),
+      A.noise(t+.21,.47,{type:'highpass',f:2100,v:.18,a:.06})
+    ],{...o,rev:.42});
   },
   thud(A, o) {
     const t = A.ctx.currentTime;

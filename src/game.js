@@ -1,10 +1,12 @@
 // Оркестр: забег, зоны, комнаты, двери, бой, награды, взаимодействия.
+import { tickSignal, quietSignal } from './signal.js';
 import { RELEASE } from './build.js';
 import * as THREE from 'three';
 import { W, emit, runTimers } from './state.js';
 import { PS1, PS1Post, mat, tessellate } from './ps1.js';
 import { Physics, GROUPS, FINE_CAM } from './physics.js';
 import { FX } from './fx.js';
+import { Fabricator } from './fabricator.js';
 import { audio } from './audio.js';
 import { input } from './input.js';
 import { hud } from './hud.js';
@@ -30,7 +32,7 @@ import { updateProjectiles, clearProjectiles, explode, onContactForce, damagePro
 import { BUFFS, BUFF_BY_ID, applyBuff, pickTreasureBuff, cardChoices, shopPrice, spawnPickup, updatePickups, takePickup, dropLoot, rollGunDrop, makeLootGun, loadMeta, saveMeta, META_PERKS } from './roguelite.js';
 import { labelTex } from './textures.js';
 import { PROPS } from './props.js';
-import { loadRaid, saveRaid, applyLoadout, settleRaid, carriedValue } from './raid.js';
+import { gunToItem, loadRaid, saveRaid, combatXP, settleRoomXP, applyLoadout, settleRaid, carriedValue } from './raid.js';
 import { hubState, MOD, modLv, hasRes, HUB_NPC, RESIDENTS } from './hideout.js';
 import { squadFor, alliesEnter, alliesLeave, updateAllies, aimedAlly, healTick, talkAlly, HEAL_HOLD } from './companions.js';
 import { depotDoc } from './lay_depot.js';
@@ -38,10 +40,16 @@ import { buildTrain, carMesh, movingLoop, horn, brakes, chime, trainCollider, st
 import { planFloor } from './layouts.js';
 import { garageFits, pickFloorTpl, floorFromTpl, TPL, roomTpl, doorFits, rotSide } from './tpl.js';
 import { prepCell } from './floorgen.js';
-import { setupContainers, addBody, rewardCrate, lootText, openInv, updateLootFx, healFromInv, healItemFor, healAllyWith, kickLoot, lootPropGone } from './raidinv.js';
-import { setupFloor, updateFloor, floorTarget, floorInteract, floorPropGone, disposeFloor } from './floorloot.js';   // вещи на полу, выноска, зоны лута
+import { ASSETS } from './assets.js';
+import { beginHack, endHack, canHack } from './multitool.js';
+import { MULTITOOL_SECONDS, startChallenge, chooseHack, lockOrder } from './hackgames.js';
+import { placeDevices, setupLocks, updateLocks } from './locks.js';
+import { tickBar, positionQuickItem } from './hotbar.js';
+import { terminal, clearAccess, accessTick } from './access.js';
+import { useShortcut, explodeLocks, syncNetwork, hackTarget, hackOptions, advanceHack, finishHackLoot, starterCase, setupContainers, addBody, rewardCrate, openInv, updateLootFx, healFromInv, healItemFor, healAllyWith, kickLoot, lootPropGone } from './raidinv.js';
+import { dropItem, setupFloor, updateFloor, floorTarget, floorInteract, floorPropGone, disposeFloor } from './floorloot.js';   // вещи на полу, выноска, зоны лута
 import { newUid, autoPlace, grid } from './loot.js';
-import { spawnVendor, spawnResident, updateVendor, vendorNear, openShop, updateShop, openVending } from './shop.js';
+import { spawnVendor, spawnResident, hangakuAtBar, updateVendor, vendorNear, openShop, updateShop, openVending } from './shop.js';
 import { playTransit, updateCut, transitTitle } from './cutscene.js';
 import { initMist, applyMist, updateMist } from './fogfx.js';
 import { initEnv, updateEnv } from './envfx.js';
@@ -100,13 +108,26 @@ export function newRun(route, o = {}) {
   const start = (route && route[0]) || 'metro';
   W.run = { route: [start], station: o.station || null, zoneIdx: depthOf()[start] || 1, coins: 0, owned: {}, pity: null, kills: 0, rooms: 0, bosses: 0, dmgTaken: 0, t0: performance.now(), meta, tutorial: !!o.tutorial };
   const st = baseStats();
-  const slots = { electro: newGun('epistol'), primary: newGun('pistol'), secondary: null };
+  const slots = { electro:null, primary:null, secondary:null };
   // снаряжение со склада: стволы, импланты, припасы. Обучающий рейд — с пустыми руками, склад не трогаем
   if (o.tutorial) {
-    const pk = grid(4, 1); for (const id of ['tape', 'tape', 'ammo']) autoPlace(pk, { uid: newUid(), id, x: 0, y: 0, r: 0 });
-    W.run.inv = { backpack: grid(0, 0), pockets: pk, secure: grid(0, 0) }; W.run.implants = []; W.run.startValue = 0;
+    const cp = !W.storyPreview && meta.story?.prologue;
+    W.run.inv = cp?.inv || { backpack:grid(5,3), pockets:grid(4,1), secure:grid(0,0), rig:grid(2,1) };
+    for(const g of Object.values(cp?.slots||{})) if(g && !g.base) {
+      const it=gunToItem(g), bag=W.run.inv.backpack;
+      if(!autoPlace(bag,it)) { bag.h+=2; autoPlace(bag,it); }
+    }
+    W.run.implants=[]; W.run.startValue=0;
+    W.run.lesson={panorama:o.panorama,bar:cp?.bar||[],terminal:!!cp?.terminal,sluice:!!cp?.sluice,room:cp?.room,coins:cp?.coins||0};
+    W.run.coins=W.run.lesson.coins;
+    meta.sankoSkills={...cp?.skills}; meta.sankoXP=cp?.xp||0;
+    if(cp?.bombs>0) {
+      const grenade={id:'grenade',uid:newUid(),n:cp.bombs};
+      if(![W.run.inv.pockets,W.run.inv.backpack].some(G=>autoPlace(G,grenade))) W.run.issue=[grenade];
+    }
+    st.repair=0;
   } else W.run.used = applyLoadout(meta, st, slots, W.run);
-  st.issueAmmo();   // патроны — стеками в инвентаре (ammo.js): добрать до выданного запаса
+  if(!o.tutorial)st.issueAmmo();   // патроны — стеками в инвентаре (ammo.js): добрать до выданного запаса
   dropHero(W.player);
   W.player = new Player(st, slots);
   // спутница (companions.js): та, кого Санко позвала в Убежище; в обучении — одна
@@ -169,12 +190,32 @@ export function startZone(idx) {
   W.run.endZone = !W.run.tutorial && isEndZone(zid, R);
   if (W.run.endZone) for (const c of W.floor.cells.values()) if (c.type === 'boss') c.final = true;
   planFloor(W.floor, zid);
+  // One roll for the entire raid, including revisits to town via another floor.
+  if(!W.run.tutorial && pointOf(zid)?.id==='club')W.run.hangakuPresent ??= Math.random()<.75;
   director.reset(idx);
   audio.startAmbience(z.amb_); music.play(zid); audio.setIntensity(0.15);
   const start = W.floor.cells.get(W.floor.key(W.floor.start.x, W.floor.start.y));
-  hud.zone(); hud.toast(`${z.nm} · ${z.sub}`, 3500);
+  hud.zone(); if(!W.run.tutorial)hud.toast(`${z.nm} · ${z.sub}`, 3500);
   // Система навигации: точку высадки открывает не сама зона, а её комната и решённая там дилемма (pointRoom, bossYield)
-  loadRoom(start, null, first && !W.run.tutorial);
+  const checkpoint = W.run.tutorial && [...W.floor.cells.values()].find(c=>c.tplName===(W.run.lesson.room==='pro_cistern'?'pro_tracks':W.run.lesson.room));
+  if (W.run.lesson?.panorama && (!checkpoint || checkpoint===start) && roomTpl('town','tut_1')) {
+    const view=testFloor('town',{room:'tut_1'});
+    planFloor(view,zid);
+    const cell=view.cells.get(view.key(5,5));
+    cell.panorama=true;
+    // Keep the original editor map intact. Extend the highway past the camera's far plane.
+    const t=cell.tpl.t;
+    const items=t.items.filter(o=>!(o.id==='neon_frame' && o.z===-61)).map(o=>{
+      if(o.k!=='road'||o.profile!=='highway')return o;
+      const pts=o.pts.map(([x,z])=>[x,z+o.z>=120?z+160:z]);
+      return {...o,pts};
+    });
+    cell.tpl={...cell.tpl,t:{...t,items}};
+    loadRoom(cell,null);
+    W.run.rooms--;
+    return;
+  }
+  loadRoom(checkpoint || start, checkpoint && checkpoint!==start ? 0 : null, first && !W.run.tutorial);
 }
 // Точка высадки (nav.js): на этаже зоны — комната типа «Точка высадки». Приехала поездом к этой точке — это первая комната
 // рейда; пришла пешком — одна из обычных комнат в стороне от старта. На ручном этаже из редактора — та, что там поставлена
@@ -236,12 +277,13 @@ function pointWon() {
 // ---------------------------------------------------------------- Убежище (главное меню)
 // Депо метро — одна комната без врагов и дверей; станции модулей — точки взаимодействия.
 // o.pos / o.yaw — вернуть героиню туда, где стояла (после улучшения депо пересобирается).
+let wakeStart=null;
 export function enterHideout(o = {}) {
   if (W.room) disposeRoom();
   useRandom();
   const meta = loadRaid(); hubState(meta); saveRaid(meta);
   W.run = { hub: true, route: [HUB_ZONE], zoneIdx: 1, coins: 0, owned: {}, kills: 0, rooms: 0, bosses: 0, dmgTaken: 0, t0: performance.now(), meta };
-  const st = baseStats(), slots = { electro: newGun('epistol'), primary: newGun('pistol'), secondary: null };
+  const st = baseStats(), slots = { electro:null, primary:null, secondary:null };
   applyLoadout(meta, st, slots, W.run);   // героиня в том, что возьмёт в рейд
   dropHero(W.player);
   W.player = new Player(st, slots);
@@ -278,6 +320,10 @@ export function enterHideout(o = {}) {
     if (s) { W.player.enterRoom(new THREE.Vector3(s.x, 0, s.z + 1.4), Math.PI); W.player.camPos.set(s.x, 1.7, s.z + 3.9); }   // лицом к Шустриле (она за станцией, к −z)
     if (o.revive) hud.toast('Шустрила снова вытащила Санко. Всё, что было при себе, осталось в рейде.', 5000);
   }
+  wakeStart=o.revive ? 0 : null;
+  W.post.uniforms.uWake.value=o.revive && !quietSignal() ? 0 : 1;
+  if(o.revive && quietSignal()) W.post.uniforms.uFade.value=1;
+  document.body.classList.toggle('waking',!!o.revive);
   if (o.pos) { const yw = o.yaw ?? W.player.yaw; W.player.enterRoom(o.pos.clone(), yw); W.player.camPos.copy(o.pos).add(new THREE.Vector3(-Math.sin(yw) * 2.5, 1.7, -Math.cos(yw) * 2.5)); }
 }
 // ---------------------------------------------------------------- поезда Убежища
@@ -337,43 +383,30 @@ export function hubTrainArrive(cb) {
 
 // строка подсказки у станции
 function stationText(id) {
-  const M = MOD[id], m = W.run.meta, l = m ? modLv(m, id) : 0, E = '<kbd>[E]</kbd>';
+  const M = MOD[id], m = W.run.meta, l = m ? modLv(m, id) : 0, E = '<kbd>['+input.label('use')+']</kbd>';
   return `${E} <b style="color:#ffd060">${M.nm}</b>`;
 }
 
 // тест комнаты из редактора: она в центре, у каждой её двери — обычная комната
 // обучающий этаж: старт → две боевые комнаты → засада отряда ДРЁМЫ (на месте босса), в линию на восток
+W.hooks.finishPanorama=()=>{
+  const f=W.floor;
+  loadRoom(f.cells.get(f.key(f.start.x,f.start.y)),null);
+};
 function tutorialFloor() {
-  // обучение «Задворки»: этаж из редактора уровней (зона town, этаж tutorial) — комнаты tut_1…tut_6 правятся там же
-  const ft = TPL.floors.find((f) => f.zone === 'town' && f.name === 'tutorial');
-  if (ft) { const F = floorFromTpl(ft); F.tutorial = true; return F; }
-  const cells = new Map(), key = (x, y) => x + ',' + y, types = ['start', 'normal', 'normal', 'boss'];
-  const E = DIRS.findIndex((d) => d[0] === 1 && d[1] === 0);
-  types.forEach((t, i) => { const c = { x: 5 + i, y: 5, type: t, doors: [false, false, false, false], secret: [] }; if (i > 0) c.doors[OPP[E]] = true; if (i < types.length - 1) c.doors[E] = true; cells.set(key(c.x, c.y), c); });
-  for (const c of cells.values()) { prepCell(c); c.dist = c.x - 5; }
-  const st = cells.get(key(5, 5)); st.visited = st.mapped = true;
-  return { cells, key, start: { x: 5, y: 5 }, tutorial: true };
-}
-// обучение, последняя комната: бой с непобедимым боссом (здоровье не ниже 60%), ДРЁМА по рации; через 40 с Санко останавливают
-function tutorialBoss(room) {
-  room.locked = true; spawnBoss(room); if (W.boss) W.boss.invincible = 0.6;
-  let n = 0; const radio = () => { if (!W.run || !W.run.tutorial || W.player.dead || W.room !== room) return; emit('dreamRadio', n++); if (n < 3) setTimeout(radio, 9000); };
-  setTimeout(radio, 1500);
-  setTimeout(() => { if (W.run && W.run.tutorial && !W.player.dead && W.room === room) { W.player.stats.revive = false; W.player.die(); } }, 40000);
-}
-// засада: волны элиты отряда ДРЁМЫ, двери не открываются; не пала сама — через полминуты её останавливают
-function dreamSquad(room) {
-  room.locked = true; room.dream = true; director.alert = true; audio.setIntensity(1);   // музыка зоны не меняется (у боёв своих треков пока нет)
-  const types = ['Warden', 'Relay', 'Hush'].filter((t) => ENEMY_DEFS[t]);
-  let wave = 0;
-  const next = () => {
-    if (!W.run || !W.run.tutorial || W.player.dead || W.room !== room) return;
-    for (let i = 0; i < 2 + wave; i++) spawnEnemy(types[(wave + i) % types.length], W.nav.randomFree(room.entry, 9), { elite: true, aware: true });
-    emit('dreamRadio', wave); wave++;
-    if (wave < 6) setTimeout(next, 8000);
-  };
-  hud.toast('☠ Отряд ДРЁМЫ', 3500); setTimeout(next, 800);
-  setTimeout(() => { if (W.run && W.run.tutorial && !W.player.dead && W.room === room) { W.player.stats.revive = false; W.player.die(); } }, 32000);
+  // Пролог использует отдельный этаж редактора.
+  const ft = TPL.floors.find((f) => f.zone === 'town' && f.name === 'prologue');
+  if(ft && ft.cells.every(c=>roomTpl('town',c.room))){
+    const floor=floorFromTpl(ft);
+    floor.tutorial=true;
+    return floor;
+  }
+  // An incomplete static export must not strand the player in a generated arena.
+  console.warn('Пролог не найден. Переход в Депо.');
+  W.run.lesson.unavailable=true;
+  const fallback=floorFromTpl({cells:[{x:5,y:5,type:'start',doors:[0,0,0,0]}]});
+  fallback.tutorial=true;
+  return fallback;
 }
 function testFloor(zid, T) {
   const t = roomTpl(zid, T.room); const cells = new Map(), key = (x, y) => x + ',' + y;
@@ -415,9 +448,10 @@ function roomRadio(room) {
 // ---------------------------------------------------------------- комната
 function disposeRoom() {
   const R = W.room; if (!R) return;
-  if (W.player) resetBlade(W.player);
+  if (W.player) { endHack(W.player); resetBlade(W.player); }
   disposeFloor();
   if (R.office) { R.office.tech.dispose(); R.office.water.heads.dispose(); R.office.water.bulbs.dispose(); }
+  for(const enemy of W.enemies)enemy.cityWing?.dispose();
   freeSkins(W.scene);   // текстуры костей всех, кто был в комнате: враги, жильцы, трупы (героиня и спутница соберут свои заново)
   alliesLeave();   // лежащая спутница остаётся в комнате — корпус потерян
   disposeGimmicks();
@@ -428,6 +462,9 @@ function disposeRoom() {
   audio.emitters.forEach((e) => e.stop(0.1)); audio.emitters = [];
   audio.worldLines?.clear();
   stopTrainLoops();   // гул поездов прошлой комнаты (в депо — проезжающих вдалеке) не переносится дальше
+  R.disposeCollector?.();
+  R.guideTexture?.dispose();
+  R.guideRipples?.dispose();
   W.scene.remove(R.group);
   R.group.traverse((o) => { if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.(); });
   if (W.player) { W.scene.remove(W.player.group); if (W.player.gunObj) W.scene.remove(W.player.gunObj); if (W.player.akimboObj) W.scene.remove(W.player.akimboObj); }
@@ -440,8 +477,11 @@ export function loadRoom(cell, fromDir, fromDepot = false) {
   disposeRoom();
   W.phys = new Physics();
   const z = W.zone;
+  // Both road transitions are cinematic. The next room has no physical entrance here.
+  cell.noPortal=!!cell.panorama || (W.run.tutorial && cell.tplName==='pro_road');
   const B = new RoomBuilder(cell, z, W.zoneId);
   layoutRoom(B);
+  placeDevices(B);
   const room = realizeRoom(B);
   if(B.channel)riverFoam(room,B.channel);
   room.npcSlabs = B.colliders.filter(c => !c[7] && !c[8] && c[4] <= 0.55 && c[3] >= 0.1 && c[5] >= 0.1);
@@ -517,16 +557,35 @@ export function loadRoom(cell, fromDir, fromDepot = false) {
   for (const [key, reward] of Object.entries(room.cell.state.draws || {})) {
     if (!reward.taken) awardDraw(key, reward);
   }
-  if (!cell.hub) setupContainers(room);   // в Убежище со стеллажей и шкафчиков ничего не вынести
-  setupFloor(room);   // вещи на полу: что лежало, что выбросила, зоны лута
+  if (!cell.hub) { setupContainers(room); setupLocks(room); }   // в Убежище со стеллажей и шкафчиков ничего не вынести
+  if (!cell.hub && W.run.issue?.length) {
+    let spot=pos.clone();
+    for (const a of [0,.55,-.55,1.1,-1.1,1.8,-1.8,Math.PI]) {
+      const q=pos.clone();
+      q.x+=Math.sin(yaw+a)*1.25;
+      q.z+=Math.cos(yaw+a)*1.25;
+      if (!navClear(room,q.x,q.z,1.2,1.2)) continue;
+      const hit=W.phys.ray(q.clone().add(new THREE.Vector3(0,.65,0)),DOWN,1.25,GROUPS.rayStatic);
+      // The physics query pipeline can still be empty before the first tick.
+      q.y=hit?.point.y ?? room.heightAt?.(q.x,q.z) ?? pos.y;
+      if (Math.abs(q.y-pos.y)>.45) continue;
+      spot=q; break;
+    }
+    starterCase(spot,yaw,W.run.issue);
+    W.run.issue=null;
+  }
+  setupFloor(room);
+  if(!cell.hub)syncNetwork(room);   // вещи на полу: что лежало, что выбросила, зоны лута
   if (room.vendorSpot) spawnVendor(room);
-  if (!cell.hub) spawnCrowd(room);   // клуб: бармен и посетители (crowd.js)
-  if (room.locked) closeGates(room); else buildGates(room, false);
+  if (!cell.hub) spawnCrowd(room);
+  if(room.point?.id==='club' && pointWon() && W.run.hangakuPresent)hangakuAtBar(room);   // клуб: бармен и посетители (crowd.js)
+  room.lessonGate=W.run.tutorial && ['pro_pipe','pro_watch','pro_control'].includes(cell.tplName);
+  if (room.locked || room.lessonGate) closeGates(room); else buildGates(room, false);
   initGimmicks(room);
   initOffice(room,B);
   hud.minimap(); hud.update(); hud.boss(null);
   audio.setIntensity(room.locked ? 0.35 : 0.15);
-  if (W.run.tutorial) emit('tutorialRoom', cell);
+  if (W.run.tutorial && !cell.panorama) emit('tutorialRoom', cell);
   emit('storyRoom', room);   // катсцена «при входе» в комнату из редактора уровней
 }
 // ближайшая к точке клетка настила (поиск по кольцам сетки 0,5 м)
@@ -552,6 +611,14 @@ function setupLighting(room) {
   sun.color.set(z.sun || 0xffffff); sun.intensity = (room.indoor ? 0 : z.sunI) * 2.2;
   hemi.color.set(z.amb); hemi.groundColor.set(0x1a1814);
   hemi.intensity = (room.indoor ? (indoorInOutdoor ? 0.55 : z.ambI) : z.ambI) * (room.dark ? 0.35 : 1) * 1.4;
+  if(W.run?.tutorial){
+    hemi.color.set(0xd3e7ff);hemi.groundColor.set(0x756574);
+    hemi.intensity=room.indoor?1.06:1.75;
+    if(room.indoor){
+      W.scene.fog.color.set(0x223342);
+      W.scene.fog.near=8;W.scene.fog.far=54;
+    }
+  }
   // пул лампочек
   let L = room.lights.filter((l) => !l.dead);
   if (room.dark) L = L.filter((l, i) => l.prop || i % 3 === 0);
@@ -613,8 +680,10 @@ function flickerK(l, t) {
 // ворота: рольставни в помещениях, «пелена» на улице
 function buildGates(room, closed) {
   room.gates = [];
+  if(room.cell.noPortal)return;
   for (let s = 0; s < 4; s++) {
     if (!room.cell.doors[s]) continue;
+    const shut=closed || (W.run.tutorial && s===2);
     const D = doorAt(room, s, -0.2), ry = s % 2 ? Math.PI / 2 : 0;
     // вид — из настроек двери; «как в зоне»: дверь в здание (с улицы или изнутри) — рольставня, между уличными участками — пелена
     const toBuilding = !!(room.cell.nbIn && room.cell.nbIn[s] && room.cell.nbIn[s].indoor);
@@ -622,9 +691,9 @@ function buildGates(room, closed) {
     const H = room.indoor ? Math.min(D.h, room.H - D.y) : toBuilding ? D.h : Math.max(3, D.h);
     const gm = gateMesh(style, D.w, H);
     gm.obj.position.set(D.x, D.y, D.z); gm.obj.rotation.y = ry; room.group.add(gm.obj);
-    const g = { s, obj: gm.obj, anim: gm.anim, H, W: D.w, indoor: room.indoor, open: !closed, t: closed ? 0 : 1, col: null, x: D.x, z: D.z, y0: D.y, ry };
+    const g = { s, obj: gm.obj, anim: gm.anim, H, W: D.w, indoor: room.indoor, open: !shut, t: shut ? 0 : 1, col: null, x: D.x, z: D.z, y0: D.y, ry };
     gateAnim(g, 0);
-    if (closed) g.col = W.phys.gateBox(D.x, D.y + H / 2, D.z, ry ? 0.15 : D.w / 2, H / 2, ry ? D.w / 2 : 0.15);
+    if (shut) g.col = W.phys.gateBox(D.x, D.y + H / 2, D.z, ry ? 0.15 : D.w / 2, H / 2, ry ? D.w / 2 : 0.15);
     room.gates.push(g);
   }
   // знаки у дверей: куда ведёт (doormarks.js — светильник зоны, цвет и ритм по типу соседней комнаты; автор 2026-12-03
@@ -645,7 +714,7 @@ function closeGates(room) {
   audio.syn(room.gates.some((g) => g.anim !== 'fade') ? 'shutter' : 'veil', { vol: 0.9 });
 }
 function openGates(room) {
-  for (const g of room.gates) { if (g.col) { W.phys.removeBody(g.col.body, g.col.collider); g.col = null; } g.open = true; }
+  for (const g of room.gates) { if(W.run.tutorial && g.s===2)continue; if (g.col) { W.phys.removeBody(g.col.body, g.col.collider); g.col = null; } g.open = true; }
   audio.syn(room.indoor ? 'shutter' : 'veil', { vol: 0.8 });
 }
 // ---------------------------------------------------------------- население
@@ -708,7 +777,6 @@ function populate(room) {
   setupExits(room);   // зоны выхода стоят сразу, открываются по своему условию
   if (T === 'point' && pointRoom(room)) return;
   if (c.cleared) { spawnRoomStuff(room); if (T === 'boss') spawnEvacTerminal(room, false); return; }
-  if (T === 'boss' && W.run.tutorial) { if (c.bossId) tutorialBoss(room); else dreamSquad(room); return; }
   if (T === 'boss') { spawnBoss(room); spawnMarked(room, 0); room.locked = true; return; }
   if (T === 'trap') { spawnRoomStuff(room); return; }
   if (!COMBAT_TYPES.has(T)) { spawnRoomStuff(room); return; }
@@ -739,6 +807,7 @@ function spawnMarked(room, wave, o = {}) {
     if ((m.wave || 0) !== wave) continue;
     const tp = m.type && ENEMY_DEFS[m.type] && !ENEMY_DEFS[m.type].ally ? m.type : pick(W.zone.enemies);
     const e = spawnEnemy(tp, new THREE.Vector3(m.x, m.y || 0, m.z), { rot: m.rot, pose: o.aware ? 'Idle' : m.pose, elite: m.elite, aware: o.aware, ...o.mods });
+    if (W.run?.tutorial && room.cell.tplName==='pro_cistern') W.hooks.lessonRope(e,n);
     if (o.aware && e.notice) e.notice(W.player.pos, true);
     n++;
   }
@@ -776,25 +845,26 @@ function spawnWave(room) {
   hud.toast(`Волна ${c.wave}/${c.waves}` + (c.mutator ? ` · мутатор: ${{ fast: 'Скорость', armored: 'Броня', frenzy: 'Ярость' }[c.mutator]}` : ''));
   audio.setIntensity(0.7);
 }
-// гнёзда: неподвижные цели, рожают мелочь
-// гнездо — проп «nest»: при гибели ломается целиком (combat.destroyProp), иначе невидимая коллизия оставалась стоять
-class Nest {
-  constructor(pr) { this.pr = pr; this.pos = new THREE.Vector3(pr.x, 0, pr.z); this.maxHp = this.hp = 140 + W.run.zoneIdx * 60; this.t = rand(2, 4); this.def = { nm: 'Гнездо', role: 'nest' }; this.aware = true; this.isNest = true; }
-  hitbox() { if (this.dead) return null; return { head: null, caps: [[this.pos.clone().setY(0.4), this.pos.clone().setY(1.3), 0.8]] }; }
-  chestPos() { return this.pos.clone().setY(1); } headPos() { return this.pos.clone().setY(1.5); }
-  damage(d, o = {}) { if (this.dead) return; this.hp -= d; W.fx.sparks(o.point || this.chestPos(), 5); emit('enemyHit', this, d, o); if (this.hp <= 0) { this.dead = true; explode(this.chestPos(), 3, 30, 'world'); if (this.pr.alive) destroyProp(this.pr, null, this.chestPos()); else if (this.pr.obj) this.pr.obj.visible = false; emit('enemyKilled', this, o); } }
-  notice() { } hear() { }
-  update(dt) { if (this.dead) return; this.t -= dt; if (this.t <= 0 && W.enemies.filter((e) => !e.dead && !e.isNest).length < 8) { this.t = rand(4, 6.5); const tp = pick(['Splice', 'drone', 'hound', 'Splice']); const e = spawnEnemy(tp, this.pos.clone().add(new THREE.Vector3(rand(-1.5, 1.5), 0, rand(-1.5, 1.5))), { aware: true }); e.notice(W.player.pos, true); W.fx.smoke(this.chestPos(), 6); audio.syn('growl', { pos: this.pos, vol: 0.8 }); } }
-  remove() { }
+function spawnNests(room) {
+  for (const pr of room.props) if (pr.nest && pr.alive) W.enemies.push(new Fabricator(pr, spawnEnemy));
 }
-function spawnNests(room) { for (const pr of room.props) if (pr.nest) W.enemies.push(new Nest(pr)); }
 // forced — кого звать (мини-босс точки высадки); место — метка босса комнаты, если есть
 function spawnBoss(room, forced = null) {
   const bs = room.bossSpot;
-  const id = forced && BOSSES[forced] ? forced : room.cell.final ? 'architect' : room.cell.bossId || (bs && bs.id) || W.zone.boss;
+  // Старый городской этаж мог сохранить Надзирателя. Явные метки редактора оставляем.
+  const floorBoss = W.zoneId === 'town' && room.cell.bossId === 'warden' && !W.test ? W.zone.boss : room.cell.bossId;
+  const id = forced && BOSSES[forced] ? forced : room.cell.final ? 'architect' : floorBoss || bs?.id || W.zone.boss;
   // у обычных боссов своих треков нет — играет музыка зоны; бой с ДРЁМОЙ (финал) — её тема (Sewerslvt — Pandora's Box)
   if (id === 'architect') music.play('drema');
   const b = new Boss(id, landPos(bs ? new THREE.Vector3(bs.x, 0, bs.z) : new THREE.Vector3(0, 0, -room.hd * 0.35)));
+  if(id==='club_free'){
+    const desk=room.props.find(o=>o.id==='club_dj_booth');
+    if(desk){
+      b.pos.set(desk.x+Math.sin(desk.rot)*6.4,.33,desk.z+Math.cos(desk.rot)*6.4);
+      b.group.position.copy(b.pos);
+      W.phys.placeCharacter(b.ch,b.pos.x,b.pos.y+b.height/2,b.pos.z);
+    }
+  }
   W.enemies.push(b); W.boss = b;
   emit('storyBossSpawn', b);   // система координат арены для катсцен и катсцена «перед боем»
   hud.toast(`${b.def.mini ? '⚔' : '☠'} ${b.def.nm}`, 3000);
@@ -953,10 +1023,12 @@ function checkDoors() {
   const c = R.cell;
   for (let s = 0; s < 4; s++) {
     if (!c.doors[s] && !(c.secretOpen && c.secretOpen[s])) continue;
+    if (R.locks?.some(l=>l.side===s && !l.spilled)) continue;
     const out = s === 0 ? -p.pos.z - R.hd : s === 2 ? p.pos.z - R.hd : s === 1 ? p.pos.x - R.hw : -p.pos.x - R.hw;
     const D = doorAt(R, s), lat = s % 2 ? Math.abs(p.pos.z - D.off) : Math.abs(p.pos.x - D.off);
     if (out > 0.45 && lat < D.w / 2 + 1.2 && p.pos.y > D.y - 0.8) {
       const nb = W.floor.cells.get(W.floor.key(c.x + DIRS[s][0], c.y + DIRS[s][1]));
+      if (W.run.tutorial && (s===2 || !W.hooks.lessonReady?.())) continue;
       if (nb) { transition(() => loadRoom(nb, s)); return; }
     }
   }
@@ -1001,16 +1073,22 @@ function transition(fn) {
 // ---------------------------------------------------------------- бой: зачистка, награды
 function checkClear() {
   const R = W.room; if (!R || !R.locked || R.dream) return;
-  if (W.enemies.some((e) => !e.dead && !e.removed)) return;
+  if (W.enemies.some((e) => !e.dead && !e.removed && !(e.type==='turret'&&(W.floor.offline||W.room.cell.state.offline)))) return;
   if (R.arrivePending > 0) return;   // ещё летят или вылезают
   const c = R.cell;
   if ((c.type === 'arena' || c.type === 'mutator') && c.wave < c.waves) { if (!R.waveT) R.waveT = W.time + 1.8; if (W.time >= R.waveT) { R.waveT = 0; spawnWave(R); } return; }
   R.locked = false; c.cleared = true; openGates(R);
   audio.setIntensity(0.15); director.alert = false;
+  const guest=W.boss;
   W.boss = null; hud.boss(null);
-  if (c.type !== 'point') hud.toast(c.type === 'boss' ? 'Босс повержен' : 'Комната зачищена');
-  // обучение: награды за зачистку нет — что выпадает, решает tutorial.js (Двойка V2 — ровно до 600 монет)
-  if (W.run.tutorial) { hud.minimap(); return; }
+  if(guest?.id==='club_free' && guest.yielded){
+    queueMicrotask(()=>{if(W.room===R && W.mode==='play')emit('clubAfterFight',guest);});
+  }
+  const xp = W.test ? 0 : settleRoomXP(W.run, R);
+  const title = c.type === 'boss' ? 'Босс повержен' : c.type === 'point' ? '' : 'Комната зачищена';
+  if (title || xp) hud.toast([title, xp ? '+' + xp + ' XP' : ''].filter(Boolean).join(' · '));
+  // В прологе опыт попадает в учебный профиль до завершения маршрута.
+  if (W.run.tutorial) { W.hooks.lessonClear?.(); hud.minimap(); return; }
   // точка высадки: награда — сама точка (bossYield), служебный ход к боссу загорается
   if (c.type === 'point') { R.exitWake = W.time; hud.minimap(); return; }
   // награды
@@ -1069,6 +1147,8 @@ function nearestInteract() {
     for(const button of R.rangeButtons || [])if(Math.abs(button.y-p.pos.y)<1.8)cand(button,{rangeButton:button});
     return best;
   }
+  const target = hackTarget(p);
+  if (target) return { hack: target };
   // спутница под прицелом, ранена или лежит, а в инвентаре есть лечилка — E держать (лечить); вне боя E нажать — поговорить
   {
     const a = aimedAlly(), t = talkAlly();
@@ -1079,6 +1159,8 @@ function nearestInteract() {
   for (const k of W.pickups) if (k.kind === 'gun' || k.kind === 'buff' || k.kind === 'orb' || k.price) cand(k.pos, { pick: k });
   for (const pr of R.interact) if (pr.def.interact !== 'pedestal' && pr.def.interact !== 'safe' && !pr.used) cand(new THREE.Vector3(pr.x, 0, pr.z), { prop: pr });
   { const v = vendorNear(p.pos) || barmanNear(p.pos); if (v) best = { vendor: v }; }
+  if(R.hangaku&&!R.locked&&R.hangaku.pos.distanceTo(p.pos)<2.25)best={npc:R.hangaku};
+
   // вещь на полу под прицелом и рядом — E подбирает (выноска floorloot.js вместо подсказки)
   { const f = floorTarget(); if (f) best = { floor: f }; }
   // стоит в открытой зоне выхода — подсказка выхода главнее остального
@@ -1104,9 +1186,11 @@ function openEvac() {
   openEvacDialog(opts);
 }
 function interactText(it) {
-  const S = W.player.stats, coins = W.run.coins, E = '<kbd>[E]</kbd>';
+  const S = W.player.stats, coins = W.run.coins, E = '<kbd>['+input.label('use')+']</kbd>';
+
+
   if (it.rangeButton) return E+' Разместить мишени';
-  if (it.npc) return `<kbd>[E]</kbd> <b style="color:#ffd060">${RESIDENTS[it.npc.id] || it.npc.id}</b>`;
+  if (it.npc) return `${E} <b style="color:#ffd060">${RESIDENTS[it.npc.id] || it.npc.name || it.npc.id}</b>`;
   // держать E — подлатать (поднять): одна иконка, клавиша на ней заливается по ходу лечения (pixui.js --f-hold)
   if (it.heal) { const ic = `<i class="khold k${Math.round(clamp(it.heal.healT / HEAL_HOLD, 0, 1) * 6)}"></i>`; return it.talk ? `${E} <b style="color:${allyCol(it.heal)}">${it.heal.def.nm}</b> ${ic}` : ic; }
   if (it.ally) return `${E} <b style="color:${allyCol(it.ally)}">${it.ally.def.nm}</b>`;
@@ -1124,7 +1208,7 @@ function interactText(it) {
     const t = it.prop.def.interact, z = W.run.zoneIdx;
     if (t === 'parking') return `${E} Паркомат · ${parkingFee(W.run)} ◉`;
     if (t === 'vending') return `${E} Торговый автомат`;
-    if (t === 'forge') return `${E} Мастерская: ${W.player.gun().defects?.length ? 'убрать дефект' : 'новый аффикс'} стволу за ${150 + z * 50}`;
+    if (t === 'forge') return `${E} Мастерская: ${W.player.gun()?.defects?.length ? 'убрать дефект' : 'новый аффикс'} стволу за ${150 + z * 50}`;
     if (t === 'augment') return `${E} Станция: улучшение тела за ${200 + z * 60}`;
     if (t === 'altar') return `${E} Алтарь: отдать 15 макс. HP за редкую находку`;
     if (t === 'mystery') return `${E} Загадочный ящик: 200`;
@@ -1132,7 +1216,6 @@ function interactText(it) {
     if (t === 'terminal') return `${E} Инфотерминал: сводка`;
     if (t === 'evac') return `${E} Терминал эвакуации`;
   }
-  if (it.loot) return lootText(it.loot);
   if (it.floor) return '';
   if (it.vendor) return `${E} <b style="color:${it.vendor.def.col}">${it.vendor.def.nm}</b> <span style="color:#c8c0a8">${it.vendor.def.role}</span>`;
   if (it.exit) {
@@ -1211,6 +1294,8 @@ function tickDraws(room, dt) {
 
 function doInteract(it) {
   const S = W.player.stats, z = W.run.zoneIdx;
+
+
   if (it.rangeButton) { resetRange(it.rangeButton); audio.play('btn0',{vol:.65}); return; }
   if (it.npc) { emit('npcTalk', it.npc); return; }
   if (it.ally) { emit('allyTalk', it.ally); return; }
@@ -1251,14 +1336,13 @@ function doInteract(it) {
     if (t === 'terminal') { openTerminal(pr); return; }
     if (t === 'evac') { openEvac(); return; }
     if (t === 'vending') { openVending(pr); return; }
-    if (t === 'forge') { const g = W.player.gun(); if (!pay(150 + z * 50)) return; if (g.defects?.length) { const d = g.defects.pop(); hud.toast(`Убран дефект: ${DEFECTS[d].nm}`); } else { const a = rollAffix(g); if (a) { g.affixes.push(a); hud.toast(`Аффикс «${AFFIXES[a].nm}»: ${AFFIXES[a].ds}`); W.player.equip(W.player.active, true); } else hud.toast('Стволу больше некуда'); } audio.syn('hammer', { vol: 0.8 }); }
+    if (t === 'forge') { const g = W.player.gun(); if (!g || !pay(150 + z * 50)) return; if (g.defects?.length) { const d = g.defects.pop(); hud.toast(`Убран дефект: ${DEFECTS[d].nm}`); } else { const a = rollAffix(g); if (a) { g.affixes.push(a); hud.toast(`Аффикс «${AFFIXES[a].nm}»: ${AFFIXES[a].ds}`); W.player.equip(W.player.active, true); } else hud.toast('Стволу больше некуда'); } audio.syn('hammer', { vol: 0.8 }); }
     if (t === 'augment') { if (!pay(200 + z * 60)) return; pr.used = true; const pool = ['swift', 'katana', 'carbon', 'flywh', 'vest', 'medkit', 'revive', 'collect'].filter((id) => !W.run.owned[id] || BUFF_BY_ID[id].stack); offerCards('СТАНЦИЯ УЛУЧШЕНИЙ', shuffle(pool).slice(0, 3)); }
     if (t === 'altar') { if (S.maxHp <= 40) { hud.toast('Корпус не выдержит'); return; } S.maxHp -= 15; S.hp = Math.min(S.hp, S.maxHp); pr.used = true; audio.play('dth2', { vol: 0.6 }); const ids = []; for (const b of shuffle(BUFFS.slice())) { if (['epic', 'legend', 'rare'].includes(b.rr) && (!W.run.owned[b.id] || b.stack)) ids.push(b.id); if (ids.length >= 3) break; } offerCards('ЖЕРТВА ПРИНЯТА', ids); }
     if (t === 'mystery') { if (!pr.used && pay(200)) beginDraw(pr); return; }
     if (t === 'safe') { pr.used = true; for (let i = 0; i < 8; i++) spawnPickup('coin', new THREE.Vector3(pr.x, 1, pr.z), { value: 5 }); audio.syn('metal', { vol: 0.7 }); }
     hud.update(); return;
   }
-  if (it.loot) { openInv(it.loot); return; }
   if (it.vendor) { openShop(it.vendor); return; }
   if (it.exit) {
     const ex = it.exit;
@@ -1281,7 +1365,7 @@ function doInteract(it) {
 }
 function takeGun(g) {
   const p = W.player; const isE = PROJ[GUNS[g.id].proj].electro;
-  let slot = isE ? 'electro' : !p.slots.secondary ? 'secondary' : (p.active === 'electro' ? 'primary' : p.active);
+  let slot = isE ? 'electro' : !p.slots.secondary ? 'secondary' : (p.active === 'secondary' ? 'secondary' : 'primary');
   const old = p.slots[slot];
   p.slots[slot] = g; p.equip(slot);
   if (old && !old.base) {
@@ -1295,6 +1379,18 @@ function takeGun(g) {
 function wireHooks() {
   const H = W.hooks;
   H.hud = () => hud.update();
+  H.underBridge = () => {
+    const c=W.room.cell;
+    const dest=W.floor.cells.get(W.floor.key(c.x,c.y-1));
+    if(dest?.tplName==='pro_pipe')loadRoom(dest,0);
+  };
+  H.usePackGun = useShortcut;
+  H.hotbar = p => tickBar(p,(item,key)=>{
+    if (item.it.id !== 'multitool') return useShortcut(p,item,key);
+    const target=hackTarget(p);
+    if(target && hackOptions(target).tool && canHack(p)) beginHack(p,ASSETS.multitool,target);
+    else audio.play('empty',{vol:.4});
+  });
   H.healFromInv = () => healFromInv();
   H.buffs = () => hud.buffs();
   H.toast = (t) => hud.toast(t);
@@ -1314,6 +1410,7 @@ function wireHooks() {
   H.enemyKilled = (e, o) => {
     const HP = W.heroRef || W.player;
     W.run.kills++; hud.hit(true);
+    if (!W.test) combatXP(W.room, e);
     const S = HP.stats;
     if (S.lifesteal) HP.heal(S.lifesteal);
     HP.streak++; HP.streakT = 3;
@@ -1327,22 +1424,41 @@ function wireHooks() {
   };
   // катсцена после боя (спасение в обучении): с поля убрать всех — враги и босс (у Boss нет remove), их ловушки, пули, обломки
   H.clearFight = () => {
+    for(const enemy of W.enemies)enemy.cityWing?.dispose();
     for (const e of W.enemies) { try { if (e.remove) e.remove(); else { if (e.group && e.group.parent) e.group.parent.remove(e.group); if (e.rig && e.rig.dispose) e.rig.dispose(); if (e.laser) W.scene.remove(e.laser); e.removed = true; } } catch (er) { console.warn('clearFight', er); } }
     W.enemies = []; W.boss = null; hud.boss(null);
     for (const h of W.hazards) { try { h.dispose && h.dispose(); } catch (er) { } } W.hazards = [];
     clearProjectiles(); clearGibs(); director.alert = false;
     if (W.room) W.room.calm = true;   // запоздалые волны (таймеры) — сразу прочь, см. update
   };
-  H.playerDied = () => setTimeout(() => (W.run && W.run.tutorial ? emit('tutorialDied') : endRun(false)), 1800);   // обучение — дальше катсцена, рейд не засчитывается
-  H.bossKilled = (b) => { setTimeout(() => music.play(W.zoneId), 3500); W.slowT = 1.5; audio.setIntensity(0.1); W.run.bosses = (W.run.bosses || 0) + 1; emit('storyBoss', b); const R = W.room; if (R && R.cell.type === 'boss') setTimeout(() => { if (W.room === R) spawnEvacTerminal(R, true); }, 1600); };
+  H.playerDied = () => {
+    const fallen=W.player;
+    if(!W.test&&!W.run?.tutorial&&W.boss?.id==='club_free'&&!W.boss.dead&&!W.boss.clubIntro){
+      emit('hangakuDefeat');
+    }
+    audio.play('rayout',{vol:.6,rate:.5});
+    audio.play('empty',{vol:.7,rate:.5,delay:1.5});
+    // Normal raids settle on the final shutdown frame, even at a low frame rate.
+    if(!W.run?.tutorial && !W.test)return;
+    setTimeout(()=>{
+      if(W.player!==fallen||!fallen.dead)return;
+      if(W.run?.tutorial)emit('tutorialDied');else endRun(false);
+    },1950);
+  };   // обучение — дальше катсцена, рейд не засчитывается
+  H.bossKilled = (b) => {
+    if (!W.test) combatXP(W.room, b, true);
+    setTimeout(() => music.play(W.zoneId), 3500); W.slowT = 1.5; audio.setIntensity(0.1); W.run.bosses = (W.run.bosses || 0) + 1; emit('storyBoss', b); const R = W.room; if (R && R.cell.type === 'boss') setTimeout(() => { if (W.room === R) spawnEvacTerminal(R, true); }, 1600); };
   // мини-босс сдался (бой не насмерть): в комнате точки высадки это решённая дилемма, поезд теперь возит сюда.
   // В счёт убитых боссов не идёт. Катсцену перед боем ставят в редакторе катсцен: случай boss:club_free
   H.bossYield = (b) => {
+    if(b.id==='club_free'){W.run.hangakuPresent=true;music.play('club');}
     W.slowT = 0.8; audio.setIntensity(0.1);
     const R = W.room, s = R && R.point; if (!s) return;
     R.cell.trialWon = true;
     if (W.test) { hud.toast(`Точка высадки: ${s.nm} (тест, не сохраняется)`, 4000); return; }
-    const mm = loadRaid(); if (winPoint(mm, s)) { saveRaid(mm); W.run.meta = mm; hud.toast(`Новая точка высадки: ${s.nm}`, 5000); }
+    const mm = loadRaid();
+    if(b.id==='club_free'&&mm.story?.flags)delete mm.story.flags.hangaku_rematch;
+    if (winPoint(mm, s)) { saveRaid(mm); W.run.meta = mm; hud.toast(`Новая точка высадки: ${s.nm}`, 5000); }
   };
   H.playerHurt = (d) => { if (W.run) W.run.dmgTaken = (W.run.dmgTaken || 0) + d; };
   H.lootFromProp = (c, kind) => dropLoot(c, kind, kind === 'any' ? 3 : 0);
@@ -1352,34 +1468,15 @@ function wireHooks() {
   H.bossSummon = (b, type, n) => { for (let i = 0; i < n; i++) { const pos = b.pos.clone().add(new THREE.Vector3(rand(-3, 3), 0, rand(-3, 3))); pos.x = clamp(pos.x, -W.room.hw + 1, W.room.hw - 1); pos.z = clamp(pos.z, -W.room.hd + 1, W.room.hd - 1); const e = spawnEnemy(type, pos, { aware: true, hpMul: 0.7 }); e.notice(W.player.pos, true); W.fx.smoke(pos.clone().setY(.5), 5); } };
   H.bossRaise = (b, n) => { const corpses = W.enemies.filter((e) => e.dead && e.rig && !e.removed && !e.isBoss); for (let i = 0; i < n; i++) { const c = corpses[i]; const pos = c ? c.pos.clone() : W.nav.randomFree(W.player.pos, 6); if (c) c.remove(); const e = spawnEnemy(c ? c.type : 'Splice', pos, { aware: true, hpMul: 0.6 }); e.notice(W.player.pos, true); W.fx.emit(pos.x, 0.5, pos.z, 25, { col: 0xb080ff, speed: 2, life: .8, size: .08, grav: -2 }); } };
   H.architectWalls = (b, n) => { for (let i = 0; i < n; i++) { const at = W.nav.randomFree(W.player.pos, 3.5); if (at.distanceTo(W.player.pos) < 2.5) continue; raiseWall(at, Math.random() < 0.5 ? 0 : Math.PI / 2); } };
-  H.spawnQuartet = (boss, kinds) => { const R = W.room; boss.quartet = kinds.map((k, i) => { const a = i / 4 * Math.PI * 2; const e = spawnEnemy(k, new THREE.Vector3(Math.cos(a) * R.hw * 0.5, 0, Math.sin(a) * R.hd * 0.5 - 2), { aware: true, hpMul: 3.2 }); e.notice(W.player.pos, true); return e; }); boss.quartetMax = boss.quartet.reduce((s, m) => s + m.maxHp, 0); };
+  H.spawnQuartet = (boss, kinds) => { const R = W.room; boss.quartet = kinds.map((k, i) => { const a = i / 4 * Math.PI * 2; const e = spawnEnemy(k, new THREE.Vector3(Math.cos(a) * R.hw * 0.5, 0, Math.sin(a) * R.hd * 0.5 - 2), { aware: true, hpMul: 3.2 }); e.bossMember = true; e.notice(W.player.pos, true); return e; }); boss.quartetMax = boss.quartet.reduce((s, m) => s + m.maxHp, 0); };
   H.dropPropAt = (id, c) => { spawnLoose(id, c.x, 0.5, c.z); };
   H.spawnAt = (type, pos, o = {}) => { const e = spawnEnemy(type, pos, { aware: true, ...o }); e.notice(W.player.pos, true); W.fx.smoke(pos.clone().setY(0.6), 4); };
   H.propDamaged = (pr, dir) => { floorPropGone(pr, dir); onPropDamaged(pr, dir); };
   H.propDestroyed = (pr, dir) => { onPropDestroyed(pr, dir); lootPropGone(pr, dir); floorPropGone(pr, dir); };
+  H.overflowItem = dropItem;
   H.kick = (c, dir) => kickLoot(c, dir);   // пинок по тайнику (raidinv.js)
   H.shotRay = (o, d) => onShotRay(o, d);
-  H.explosion = (c, r) => {
-    const R = W.room; if (!R) return;
-    for (const f of R.fragile) {
-      if (f.open) continue;
-      if (Math.hypot(c.x - f.x, c.z - f.z) < r + 1.4) {
-        f.open = true; R.group.remove(f.mesh); W.phys.removeBody(f.col.body, f.col.collider);
-        R.cell.secretOpen = R.cell.secretOpen || []; R.cell.secretOpen[f.side] = true; R.cell.doors[f.side] = true;
-        const nb = W.floor.cells.get(W.floor.key(R.cell.x + DIRS[f.side][0], R.cell.y + DIRS[f.side][1])); if (nb) nb.mapped = true;
-        // У углового тайника два выхода. После открытия оба проходимы в обе стороны.
-        if (nb && W.floor.officeGrid) for (const [s,[dx,dy]] of DIRS.entries()) {
-          const host = W.floor.cells.get(W.floor.key(nb.x+dx,nb.y+dy));
-          if (host?.secret?.includes(OPP[s])) {
-            host.doors[OPP[s]] = true;
-            (host.secretOpen ||= [])[OPP[s]] = true;
-          }
-        }
-        hud.toast('Тайник!'); audio.play('jewel', { vol: 0.9 }); W.fx.dust(new THREE.Vector3(f.x, 1, f.z), 30, 0xa8a49a);
-        hud.minimap();
-      }
-    }
-  };
+  H.explosion = explodeLocks;
 }
 // боевой модуль ДРЁМЫ: стена вырастает из пола
 function raiseWall(at, ry) {
@@ -1415,22 +1512,89 @@ function cityVoice(dt) {
   W.run.cityLine = (i+1) % cityLines.length;
   W.run.cityVoiceT = 38 + Math.random()*19;
 }
+function showAccess(p,target){
+  if(!canHack(p))return;
+  clearAccess();disposeFloor();hud.prompt(null);
+  const h=p.hack={target,manual:true};
+  W.mode='hacking';input.unlock();input.clear();
+  h.challenge=terminal(p,target,action=>{
+    if(p.hack!==h)return;
+    endHack(p);input.clear();
+    if(action==='bypass')openHackPanel(p,target,h.challenge.overlay);
+    else {W.mode='play';input.lock($('gl'));}
+  });
+}
+function openHackPanel(p,target,screen) {
+  if(!canHack(p))return;
+  const {profile,manual,tool}=hackOptions(target);
+  if(!manual&&!tool)return;
+  const h=p.hack={target,manual:true};
+  W.mode='hacking';
+  input.unlock();input.clear();hud.prompt(null);
+  const sound=kind=>audio.play(kind==='error'?'empty':kind==='done'?'jewel':kind==='alarm'?'btn1':'btn0',
+    {vol:kind==='tick' ? .16 : kind==='alarm' ? .25 : .4,rev:0,rate:kind==='alarm'?1.5:1});
+  function finish(status) {
+    if(p.hack!==h)return;
+    if(W.mode!=='hacking'){endHack(p);return;}
+    try {
+      if(status==='success' && !finishHackLoot(p))hud.toast('Цель недоступна');
+      if(status==='timeout'){sound('error');hud.toast('Время вышло');}
+    } finally {
+      endHack(p);input.clear();W.mode='play';
+      if(status==='success'&&target.spilled&&['atm','computer'].includes(target.kind))showAccess(p,target);
+      else if(status==='timeout')input.active=true;
+      else input.lock(document.getElementById('gl'));
+    }
+    if(status==='auto' && hackOptions(target).tool)beginHack(p,ASSETS.multitool,target);
+  }
+  function startManual(){
+    profile.order=target.hackOrder ||= lockOrder(profile.level);
+    h.challenge=startChallenge(profile,target.nm,sound,finish,screen);
+  }
+  if(tool)h.challenge=chooseHack(target.nm,profile,manual,mode=>{
+    if(mode==='manual' && manual)startManual();
+    else finish(mode);
+  },screen);
+  else startManual();
+}
 export function update(dt) {
+  if(wakeStart!==null){
+    if(!wakeStart){
+      wakeStart=performance.now();
+      audio.syn('wakeVision',{vol:.7});
+    }
+    const phase=W.run?.hub && W.mode==='play' ? Math.min(1,(performance.now()-wakeStart)/1500) : 1;
+    W.post.uniforms.uWake.value=quietSignal()?1:phase;
+    if(phase===1){
+      document.body.classList.remove('waking');
+      wakeStart=null;
+    }
+  }
+  if(tickSignal(dt) && !W.run?.tutorial && !W.test){endRun(false);return;}
   if (W.prof) { W.prof.cur = {}; _pt = performance.now(); }
   if (fadeTarget !== fade) fade = clamp(fade + Math.sign(fadeTarget - fade) * dt * 6, 0, 1);
   // переход ждёт полного затемнения; если экран уже чёрный (пропустила катсцену перехода, пока шла прогрузка) — сразу
   if (fade >= 1 && pendingTransition) { const f = pendingTransition; pendingTransition = null; f(); warmRoom(() => { if (!pendingTransition) fadeTarget = 0; }); }
-  W.post.uniforms.uFade.value = fade;
-  if (W.mode !== 'play') disposeFloor();   // выноска вещи на полу — только в игре
+  W.post.uniforms.uFade.value = wakeStart && quietSignal() ?
+    Math.max(fade,1-(performance.now()-wakeStart)/1500) : fade;
+  if (W.mode !== 'play' && audio.railVoice) audio.railTick(null);
+  if (W.mode !== 'play') {clearAccess();disposeFloor();}   // выноска вещи на полу — только в игре
   if (W.run && W.run.hub && W.room && W.room.trains && W.mode !== 'pause') updateTrains(dt);
+  if (W.mode !== 'hacking' && W.player?.hack?.challenge) endHack(W.player);
+  if (W.mode === 'hacking') {
+    const h=W.player?.hack;
+    if (!h?.challenge) { W.mode='play';input.clear();return; }
+    h.challenge.update();
+    return;
+  }
   if (W.mode === 'cut') { updateCut(dt); return; }
   // кино (сцены, катсцены) и редактор катсцен: персонажи живут, камерой правит сцена или редактор
   if (W.mode === 'cine' || W.mode === 'edit') {
     updateVendor(dt);
     const p = W.player, wk = p ? p.cutWalk || 0 : 0;   // катсцена: Санко идёт (доля скорости бега) или держит позу
-    if (p) { p.faceTick(dt); if (!p.dead) p.rig.locomotion(dt, wk, 0, wk * 5, { pose: wk ? undefined : p.cutPose && p.rig.actions[p.cutPose] ? p.cutPose : p.talk > 0 && p.rig.actions.Talk ? 'Talk' : undefined }); p.rig.update(dt); if (p.life && p._unarmed && !p.dead) p.life.update(dt, { talking: p.talk > 0, listening: p.talk <= 0, work: false, still: !wk }); if (!p.dead && W.cineLook) p.rig.headLook(W.cineLook, 0.9, 1.1); }
+    if (p) { p.faceTick(dt); if (!p.dead) p.rig.locomotion(dt, wk, 0, Math.abs(wk) * 5, { pose: wk ? undefined : p.cutPose && p.rig.actions[p.cutPose] ? p.cutPose : p.talk > 0 && p.rig.actions.Talk ? 'Talk' : undefined }); p.rig.update(dt); if (p.life && p._unarmed && !p.dead) p.life.update(dt, { talking: p.talk > 0, listening: p.talk <= 0, work: false, still: !wk }); if (!p.dead && W.cineLook) p.rig.headLook(W.cineLook, 0.9, 1.1); }
     // босс в кадре: дышит; актёр катсцены — идёт (cutWalk) и смотрит (lookTarget)
-    const b = W.boss; if (b && !b.dead && b.vel && b.animate) { const bw = b.cut ? b.cutWalk || 0 : 0, f = b.forward(); b.vel.set(f.x * bw * 4, 0, f.z * bw * 4); b.animate(dt); if (b.lookTarget && b.rig) b.rig.headLook(b.lookTarget, 0.9, 1.1); }
+    const b = W.room?.clubActor || W.boss; if (b && (!b.dead || b.yielded) && b.vel && b.animate && !(b.takano?.mode === "intro" && b.takano.launch >= 0)) { const bw = b.cut ? b.cutWalk || 0 : 0, f = b.forward(); b.vel.set(f.x * bw * 4, 0, f.z * bw * 4); b.animate(dt); if (b.lookTarget && b.rig) b.rig.headLook(b.lookTarget, 0.9, 1.1); }
     for (const a of W.allies || []) if (a.cineTick) a.cineTick(dt);   // разговор со спутницей в рейде: стоит, слушает, говорит
     if (W.mode === 'cine' && W.cineTick) W.cineTick(dt);
     if (W.mode === 'edit' && W.editTick) W.editTick(dt);
@@ -1439,10 +1603,18 @@ export function update(dt) {
     return;
   }
   if (W.mode === 'shop') { updateMist(dt, W.camera); updateSky(dt, W.camera); updateShop(dt); W.fx.update(dt, W.camera); PS1.uniforms.uTime.value = (W.time += dt * 0.0); return; }
+  if (W.mode === 'inv' && W.run?.tutorial) W.hooks.lessonInventory?.();
   if (W.mode !== 'play') return;
   cityVoice(dt); audio.tickLines(dt);
   if (W.room && W.room.cutZones && W.hooks.cutZones) W.hooks.cutZones();
-  if (W.run && W.run.tutorial && W.hooks.tutorialTick) W.hooks.tutorialTick(dt);   // подсказки обучения (tutorial.js)
+  if (W.run?.tutorial) {
+    W.hooks.tutorialTick(dt);
+    if(W.mode!=='play')return;
+    if(W.room.lessonGate && W.hooks.lessonReady()){
+      W.room.lessonGate=false;
+      openGates(W.room);
+    }
+  }
   // замедление после босса / хитстоп
   let sdt = dt;
   if (W.slowT > 0) { W.slowT -= dt; sdt *= 0.35; }
@@ -1451,12 +1623,22 @@ export function update(dt) {
   W.time += sdt; W.gtime += sdt;
   runTimers(); pm('timers');
   const p = W.player;
-  if (input.pressed('inv') && !p.dead) { openInv(null); return; }   // в Убежище — тоже инвентарь Санко (склад — только у станции «Склад»)
+  if (p.hack && (pendingTransition || !advanceHack(p, sdt))) endHack(p);
+  if (p.hack && !p.hack.manual && p.hack.time+1e-8>=MULTITOOL_SECONDS) {
+    const target=p.hack.target;
+    if(finishHackLoot(p))audio.play('jewel',{vol:.4,rev:0});
+    else hud.toast('Цель недоступна');
+    endHack(p);
+    if(target.spilled&&['atm','computer'].includes(target.kind)){showAccess(p,target);return;}
+  }
+  if (input.pressed('inv') && !p.dead && !p.hack) { openInv(null); return; }   // в Убежище — тоже инвентарь Санко (склад — только у станции «Склад»)
   tickDraws(W.room, sdt);
   updateLootFx(W.time);
   updateVendor(sdt);
   pm('misc'); p.update(sdt); pm('player');
+  if (p.gunId==='railgun' || audio.railVoice) audio.railTick(p.dead ? null : p.gun(),p.pulseShot);
   p.updateCamera(W.camera, dt);
+  positionQuickItem(p,W.camera);
   updateMist(sdt, W.camera); updateSky(sdt, W.camera); updateEnv(sdt); updateClub(dt); pm('sky');
   if (W.debugCam) { W.camera.position.copy(W.debugCam.pos); W.camera.lookAt(W.debugCam.target); }
   director.update(sdt); pm('director');
@@ -1507,11 +1689,15 @@ export function update(dt) {
   { const wk = W.room.exitWake != null ? Math.max(0, 1 - (W.time - W.room.exitWake) / 1.2) : 0;
     for (const ex of W.room.exits || []) if (ex.group) { const on = exitOn(ex); ex.group.visible = on; if (on) { ex.fill.material.opacity = 0.14 + Math.sin(W.time * 3) * 0.06 + wk * 0.5; ex.line.opacity = 0.75 + Math.sin(W.time * 3) * 0.15; } } }
   // ворота
+  updateLocks(W.room,dt);
   for (const g of W.room.gates || []) { const target = g.open ? 1 : 0; g.t += (target - g.t) * Math.min(1, dt * 4); gateAnim(g, W.time); }
   pm('room'); checkClear(); checkDoors(); pm('clear');
   // взаимодействие
-  const it = nearestInteract();
-  hud.prompt(it ? interactText(it) : null);
+  const it = p.hack ? null : nearestInteract();
+  hud.prompt(p.hack || it?.hack ? null : it ? interactText(it) : null);
+  if(it?.hack)disposeFloor();
+  accessTick(it?.hack,L=>showAccess(p,L));
+  if(W.mode!=='play')return;
   // вещь на полу: E нажать — поднять, E держать — выпить/съесть или взять ствол в руки (floorloot.js)
   const canUse = !p.dead && !p.aiming;
   if (it && it.floor) { if (canUse) floorInteract(it.floor, sdt, input.pressed('use'), input.held('use')); else floorInteract(null); W._useT = 0; for (const a of W.allies || []) if (a.healT || a.healLock) healTick(a, false, sdt); }
@@ -1523,7 +1709,7 @@ export function update(dt) {
     if (hold) W._useT = (W._useT || 0) + dt;
     else { if (it.talk && W._useT > 0 && W._useT < 0.25 && !p.aiming) doInteract({ ally: it.heal }); W._useT = 0; }
   }
-  else { floorInteract(null); W._useT = 0; for (const a of W.allies || []) if (a.healT || a.healLock) healTick(a, false, sdt); if (it && !it.floor && input.pressed('use') && !p.aiming) doInteract(it); }
+  else { floorInteract(null); W._useT = 0; for (const a of W.allies || []) if (a.healT || a.healLock) healTick(a, false, sdt); if (it && !it.hack && !it.floor && input.pressed('use') && !p.aiming) doInteract(it); }
   // HUD
   if (W.boss) hud.boss(W.boss);
   const ae = W.enemies.find((e) => !e.dead && e.hitbox && (() => { const hb = e.hitbox(); if (!hb) return false; const c = hb.caps[0][1]; return W.aimPoint && c.distanceTo(W.aimPoint) < 0.8; })());
@@ -1532,11 +1718,14 @@ export function update(dt) {
     const g = p.gun();
     if (g) {
       const d = GUNS[g.id], P = PROJ[d.proj], S = p.stats;
-      const sp = d.spread * S.spreadMul * (p.aimBlend > 0.5 ? 0.6 : 1) * p.movementSpread() + (p.recoil || 0) * 0.02;
+      const sp = p.shotSpread(g) + (p.recoil || 0) * 0.02;
       const mag=d.mag>0 ? effMag(S,g) : 0;
-      const charge=d.regen && g.loaded<mag ? (g.recharge || 0)/effReload(S,g) : null;
-      hud.reticle({ gun: g.id, mag, loaded: g.loaded, reserve: S.ammo, reserveMax: P.electro ? 0 : S.ammoMax,
-        reloadK: g.reloading ? 1 - g.reloadT / Math.max(0.01, g.reloadDuration || effReload(S, g)) : charge, spread: sp, electro: !!P.electro });
+      const energy=g.id==='railgun' && !g.ammoMode;
+      const charge=g.id==='rocket' && p.pulseShot ? p.pulseShot.elapsed/p.pulseShot.duration :
+        energy ? (p.pulseShot ? p.pulseShot.elapsed : g.cd>0 ? 1-g.cd : null) :
+        d.regen && g.loaded<mag ? (g.recharge || 0)/effReload(S,g) : null;
+      hud.reticle({ gun: g.id, mag, loaded: energy ? mag : g.loaded, reserve: S.ammo, reserveMax: P.electro ? 0 : S.ammoMax,
+        reloadK: g.reloading ? 1 - g.reloadT / Math.max(0.01, g.reloadDuration || effReload(S, g)) : charge, spread: sp, electro: energy || !!P.electro });
     }
   }
   if (input.pressed('map')) hud.toggleMap();

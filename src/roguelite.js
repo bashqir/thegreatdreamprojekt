@@ -1,4 +1,5 @@
 // Роглайт: бафы (49 из старой игры), редкости, карточки, подбор, лавки, мета-прогресс.
+import { autoPlace, newUid } from './loot.js';
 import { rigGrow } from './ammo.js';
 import * as THREE from 'three';
 import { supplyCase, lootSurface, dropMark } from './loot-art.js';
@@ -54,7 +55,7 @@ export const BUFFS = [
   { id: 'heavy', ic: '🐌', nm: 'Тяжёлый калибр', ds: 'РИСК: +30% урона, но −15% скорости бега', base: 55, stack: true },
   { id: 'fanat', ic: '🏹', nm: 'Фанатик', ds: 'РИСК: +12% крит-шанс, но −18% скорострельности', base: 55, stack: true },
   { id: 'swift', ic: '💨', nm: 'Стремительная', ds: '+2 заряда кувырка', base: 60, stack: true, max: 3 },
-  { id: 'katana', ic: '🗡️', nm: 'Киберкатана', ds: 'Пинок → взмах катаны: 120 урона по кругу', base: 70 },
+  { id: 'katana', ic: '🗡️', nm: 'Киберкатана', ds: 'Даёт киберкатану для ближнего боя.', base: 70 },
   { id: 'carbon', ic: '🛠', nm: 'Карбоновые пластины', ds: 'Неуязвимость при входе в комнату: 2с → 6с', base: 60 },
   { id: 'flywh', ic: '⚙️', nm: 'Маховик', ds: 'Убийство: +8% хода и стрельбы, до 3 стаков', base: 55 },
 ];
@@ -67,6 +68,13 @@ const BUFF_RARITY = { magnet: 'common', spd: 'common', range: 'common', dmg: 'co
 const CURSED = new Set(['glass', 'thick', 'vabank', 'heavy', 'fanat']);
 BUFFS.forEach((b) => { b.rr = BUFF_RARITY[b.id] || 'common'; b.cursed = CURSED.has(b.id); });
 
+function giveItem(id,drop=true) {
+  const it={id,uid:newUid(),r:0}, I=W.run.inv;
+  const grids=id==='grenade'?[I.pockets,I.backpack]:[I.backpack,I.pockets];
+  if(grids.some(G=>G && autoPlace(G,it))) return true;
+  if(drop) emit('overflowItem',it);
+  return false;
+}
 export function applyBuff(id) {
   const p = W.player, S = p.stats; W.run.owned[id] = (W.run.owned[id] || 0) + 1;
   switch (id) {
@@ -80,12 +88,12 @@ export function applyBuff(id) {
     case 'glass': S.damage *= 1.6; S.maxHp = Math.round(S.maxHp * 0.75); S.hp = Math.min(S.hp, S.maxHp); break;
     case 'revive': S.revive = true; break; case 'thorns': S.thorns = true; break; case 'magnet': S.magnet = true; break; case 'lucky': S.luck += 0.04; break;
     case 'ebat': S.eMagBonus += 1; break; case 'thick': S.maxHp += 40; S.hp += 40; S.moveSpeed *= 0.88; break; case 'patron': S.priceMult *= 0.85; break;
-    case 'stim': S.stim = true; break; case 'sapper': S.bombs += 1; S.bombDmgMul *= 1.35; break; case 'rico': S.bounceBonus += 1; break;
+    case 'stim': S.stim = true; break; case 'sapper': giveItem('grenade'); S.bombDmgMul *= 1.35; break; case 'rico': S.bounceBonus += 1; break;
     case 'rungun': S.runGun = true; break; case 'first': S.firstShotBuff = true; break; case 'medkit': S.repairMax += 1; S.repair += 1; S.healMul += 0.1; break;
     case 'vest': S.armorShieldMax += 10; S.armorShield += 10; break; case 'collect': S.sphereCards = 4; break;
     case 'vabank': S.damage *= 1.3; S.maxHp = Math.round(S.maxHp * 0.85); S.hp = Math.min(S.hp, S.maxHp); break;
     case 'heavy': S.damage *= 1.3; S.moveSpeed *= 0.85; break; case 'fanat': S.critChance += 0.12; S.fireRateMul *= 0.82; break;
-    case 'swift': S.dashMax += 2; p.dashCharges += 2; break; case 'katana': S.katana = true; break; case 'carbon': S.carbon = true; break; case 'flywh': S.flywheel = true; break;
+    case 'swift': S.dashMax += 2; p.dashCharges += 2; break; case 'katana': giveItem('cyberkatana'); break; case 'carbon': S.carbon = true; break; case 'flywh': S.flywheel = true; break;
   }
   emit('hud'); emit('buffs');
 }
@@ -212,10 +220,18 @@ export function updatePickups(dt) {
 }
 export function takePickup(k) {
   const p = W.player, S = p.stats;
-  if (k.kind === 'coin') { W.run.coins += k.value || 1; audio.syn('coin', { vol: 0.5 }); emit('hud'); return true; }
+  if (k.kind === 'coin') {
+    if(k.atmKey){
+      const coins=W.room.cell.state.atmCoins;
+      if(!coins?.[k.atmKey] || k.collected)return false;
+      k.collected=true;
+      coins[k.atmKey]--;
+    }
+    W.run.coins += k.value || 1; audio.syn('coin', { vol: 0.5 }); emit('hud'); return true;
+  }
   if (k.kind === 'hp') { if (S.hp >= S.maxHp) return false; p.heal(k.value || 10); audio.play('take', { vol: 0.6 }); return true; }
   if (k.kind === 'ammo') { if (S.ammo >= S.ammoMax) return false; S.ammo = Math.min(S.ammoMax, S.ammo + (k.value || 12)); audio.play('take', { vol: 0.6 }); emit('hud'); return true; }
-  if (k.kind === 'bomb') { S.bombs++; audio.play('take', { vol: 0.6 }); emit('hud'); return true; }
+  if (k.kind === 'bomb') { if(!giveItem('grenade',false)) return false; audio.play('take', { vol: 0.6 }); emit('hud'); return true; }
   if (k.kind === 'repair') { if (S.repair >= S.repairMax) return false; S.repair++; audio.play('repair', { vol: 0.6 }); emit('hud'); return true; }
   if (k.kind === 'buff') { applyBuff(k.buff); audio.play('jewel', { vol: 0.8 }); emit('toast', `${BUFF_BY_ID[k.buff].ic} ${BUFF_BY_ID[k.buff].nm}: ${BUFF_BY_ID[k.buff].ds}`); return true; }
   if (k.kind === 'gun') { emit('takeGun', k.gun); return true; }

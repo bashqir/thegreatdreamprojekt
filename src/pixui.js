@@ -29,12 +29,18 @@ export const PIX = { S: 2, mul: 0, sprites: {}, ready: false, fontK: 1 };   // f
 const SKEY = 'hood_ui_scale';
 try { PIX.mul = parseInt(localStorage.getItem(SKEY) || '0', 10) || 0; } catch (e) { }
 // 0 — авто; иначе прямо задан размер пикселя интерфейса
-export function calcScale() { return PIX.mul > 0 ? PIX.mul : Math.max(1, Math.min(6, Math.round(innerHeight / 480))); }
+export function calcScale() { // Пиксель интерфейса должен помещаться по обеим осям, включая узкие окна.
+  const preferred = PIX.mul || Math.round(innerHeight / 480);
+  return Math.max(1, Math.min(6, preferred, Math.floor(innerWidth / 500), Math.floor(innerHeight / 360))); }
 const onScale = [];
 export function onScaleChange(fn) { onScale.push(fn); }
 export function setUiScale(m) { PIX.mul = m | 0; try { localStorage.setItem(SKEY, String(PIX.mul)); } catch (e) { } applyScale(true); }
 function applyScale(force) {
   const s = calcScale(); if (s === PIX.S && !force) return;
+  // Минимумы, измеренные на старом масштабе, мешают сеткам сжиматься.
+  for (const panel of document.querySelectorAll('.kpanel')) if (panel._kitMin) {
+    panel.style.minWidth = ''; panel._kitMin = false;
+  }
   PIX.S = s; const R = document.documentElement.style; R.setProperty('--s', s);
   // шрифт SGPix: кегль — 12 пикселей шрифта, чёткий только при размере, кратном 12 px. FONT_PX — сколько пикселей экрана
   // в пикселе шрифта на каждой ступени при масштабе s (округляется до целого)
@@ -354,7 +360,7 @@ function skinTabs(el, S) {
   let ears, need;
   for (const [f, pad] of KT_F) { if (el.style.getPropertyValue('--ktf') !== f) el.style.setProperty('--ktf', f); ({ ears, need } = tabEars(el, S, pad)); if (need <= w) break; }
   if (!ears.length) return;
-  if (w < need) { el.style.minWidth = need * S + 'px'; return; }
+  if (w < need) { el._kitMin = true; el.style.minWidth = need * S + 'px'; return; }
   for (const e of ears) { e.b.style.left = e.x * S + 'px'; e.b.style.width = e.w * S + 'px'; }
   const key = [w, h, S, ears.map((e) => e.x + ':' + e.w + (e.on ? '*' : '')).join('/')].join(); if (el._kk === key) return; el._kk = key;
   el.style.backgroundImage = `url(${kitTabsCanvas(w, h, ears).toDataURL()})`; el.style.backgroundSize = `${w * S}px ${h * S}px`;
@@ -377,7 +383,7 @@ function skinPanel(el) {
   // панель не уже своей вкладки с заголовком (иначе «ИНВЕНТАРЬ 120 КР» вылезает за край); размер сменится — придёт новый вызов
   const lift = el.dataset.lift === 'tab' ? KP.ph + 2 : KP.lift;
   const need = tw ? tw + lift + 8 : 0;
-  if (need && w < need) { el.style.minWidth = need * S + 'px'; return; }
+  if (need && w < need) { el._kitMin = true; el.style.minWidth = need * S + 'px'; return; }
   const plate = el.dataset.plate === 'on';   // плашку с обводкой вокруг заголовка автор убрал 2026-12-09: ушко и так декоративное
   const key = [w, h, tw, S, lift, plate].join(); if (el._kk === key) return; el._kk = key;
   el.style.backgroundImage = `url(${kitPanelCanvas(w, h, Math.min(tw, w - 12), lift, plate).toDataURL()})`; el.style.backgroundSize = `${w * S}px ${h * S}px`;
@@ -406,6 +412,24 @@ export function fitCells(sc, grids, o = {}) {
     return true;
   };
   sc.scrollTop = 0; sc.scrollLeft = 0;
+  // Учесть минимальную ширину заголовков до двоичного поиска, а не после ResizeObserver.
+  apply(lo);
+  for (const panel of sc.querySelectorAll('.kpanel')) {
+    if (!panel.offsetWidth) continue;
+    const tabs = panel.querySelector(':scope > .ktabs');
+    const title = panel.querySelector(':scope > .ktitle');
+    let need = 0;
+    if (tabs) {
+      panel.style.setProperty('--ktf', 'var(--tm)');
+      need = tabEars(panel, S, 4).need;
+    } else if (title?.offsetWidth) {
+      need = Math.ceil(title.offsetWidth / S) + KP.b + 18 + (panel.dataset.lift === 'tab' ? KP.ph + 2 : KP.lift);
+    }
+    if (need || panel._kitMin) {
+      panel.style.minWidth = need ? need * S + 'px' : '';
+      panel._kitMin = !!need;
+    }
+  }
   let a = lo, z = hi, best = lo;
   while (a <= z) { const n = (a + z) >> 1; apply(n); if (fitsNow()) { best = n; a = n + 1; } else z = n - 1; }
   setCell(best * S); apply(best);

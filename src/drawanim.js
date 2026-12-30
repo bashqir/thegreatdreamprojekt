@@ -1,11 +1,13 @@
 // Первое лицо. Время меняется один раз в update, обе установки IK читают одну фазу.
 import * as T from 'three';
+import {drawLMG} from './lmg.js';
+import {carbineDraw} from './carbine.js';
 import {audio} from './audio.js';
 
 const ease=(u,a,b)=>T.MathUtils.smoothstep(u,a,b);
 const beat=(u,a,b,c,d)=>ease(u,a,b)*(1-ease(u,c,d));
 const rackable=new Set(['pistol','civar','carbine','sniper','lmg','smg','shotgun','xbow']);
-const nodes={pistol:['pistol_slide',.042],smg:['pipe_slide',.05],civar:['civar_bolt',.068]};
+const nodes={lmg:['lmg_handle',.112],carbine:['carbine_bolt',.058],pistol:['pistol_slide',.042],smg:['pipe_slide',.05],civar:['civar_bolt',.068]};
 
 export function stopDraw(p){
   const d=p.drawAction;
@@ -35,8 +37,21 @@ export function tickDraw(p,dt){
   d.u=Math.min(1,prev+dt);
   p.drawT=1-d.u;
   if(d.rack){
-    if(prev<.55&&d.u>=.55)audio.play('bulletout',{rate:1.42,vol:.36});
-    if(prev<.70&&d.u>=.70)audio.play('bulletin',{rate:1.32,vol:.55});
+    const m4=p.gunId==='carbine';
+    const pull=m4 ? (d.manual?.495:11/46) : .55;
+    const snap=m4 ? (d.manual?.747:26/46) : .70;
+    if(p.gunId==='lmg'){
+      const phase=t=>d.manual?.21+.79*(t-.36)/.64:t;
+      if(phase(prev)<.4 && phase(d.u)>=.4)audio.play('bulletout',{vol:.49,rate:.9});
+      if(phase(prev)<.53 && phase(d.u)>=.53)audio.play('bulletin',{vol:.58,rate:1.04});
+    }else if(p.gunId==='shotgun'){
+      const phase=d.manual ? (d.u-.36)/.64 : d.u, last=d.manual ? (prev-.36)/.64 : prev;
+      const at=d.manual?.12:.23;
+      if(last<at && phase>=at) audio.shotgun('rack',.49);
+    }else{
+      if(prev<pull&&d.u>=pull)audio.play('bulletout',{rate:1.42,vol:.36});
+      if(prev<snap&&d.u>=snap)audio.play('bulletin',{rate:1.32,vol:.55});
+    }
   }
   if(d.u>=1-1e-7)stopDraw(p);
 }
@@ -45,6 +60,9 @@ export function tickDraw(p,dt){
 export function drawPose(p,obj,sign,second=false){
   const d=p.drawAction;
   if(!d)return;
+  if(p.gunId==='shotgun')return;
+  if(p.gunId==='lmg')return drawLMG(d,obj,sign);
+  if(p.gunId==='carbine')return carbineDraw(d,obj,sign);
   const u=d.u,low=d.manual?0:1-ease(u,second?.075:0,d.light?.42:.49);
   const tilt=d.rack?beat(u,d.manual?.36:.15,.54,.72,.99):beat(u,.12,.39,.45,.91);
   const snap=d.rack?beat(u,.68,.72,.725,.84):0;
@@ -73,8 +91,18 @@ export function drawHand(p,g,sup,sign){
   let aim;
   if(id==='shotgun')aim=sup.clone().addScaledVector(new T.Vector3(0,0,-1).applyQuaternion(g.quaternion),.09*d.pull);
   else {
+    if(id==='lmg'){
+      sup.lerp(d.part.localToWorld(new T.Vector3(.062,-.023,-.043)),d.reach);
+      return;
+    }
+    if(id==='carbine'){
+      const lever=d.part.getWorldPosition(new T.Vector3());
+      lever.add(new T.Vector3(sign*.05,-.02,-.039).applyQuaternion(g.quaternion));
+      sup.lerp(lever,d.reach);
+      return;
+    }
     const at=id==='pistol'?[sign*.069,.066,.038-.042*d.pull]:
-      id==='smg'?[sign*.058,.067,.043-.05*d.pull]:
+      id==='smg'?[-.066,.056,.09-.05*d.pull]:
       id==='civar'?[sign*.076,.088,.103-.068*d.pull]:
       [sign*.062,(info.top||.2)*.58,info.sup.z*.25-.074*d.pull];
     aim=g.localToWorld(new T.Vector3(...at));

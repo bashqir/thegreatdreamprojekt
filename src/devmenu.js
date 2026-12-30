@@ -6,8 +6,9 @@ import { hud } from './hud.js';
 import { loadRaid, saveRaid, fitGrid, STASH, BAG, SECURE } from './raid.js';
 import { MODULES, hubState, addRes } from './hideout.js';
 import { newUid, autoPlace } from './loot.js';
-import { initStory, DEBT, GEN_GIFT } from './story.js';
+import { cutOf, initStory, DEBT, GEN_GIFT } from './story.js';
 import { loadRoom } from './game.js';
+import { SKILL_COST } from './skill-info.js';
 
 const KEY = 'hood_meta_v1', BAK = 'hood_meta_v1_bak';
 const st = document.createElement('style');
@@ -36,6 +37,41 @@ const say = (t) => { note = t || ''; render(); };
 function give(m, ids) { let n = 0; for (const id of ids) if (autoPlace(m.stash, { uid: newUid(), id, x: 0, y: 0, r: 0 })) n++; return n; }
 const UPG_ITEMS = ['wires', 'wires', 'wires', 'battery', 'battery', 'car_bat', 'car_bat', 'bolts', 'bolts', 'bolts', 'bolts', 'tape', 'tape', 'wrench', 'drill', 'rope', 'rope', 'plugs', 'plugs', 'cpu', 'cpu', 'gpu', 'gas', 'gas', 'matches', 'matches', 'vodka'];
 
+function spentXP(ranks) {
+  let total = 0;
+  for (const [id, costs] of Object.entries(SKILL_COST)) {
+    for (let i = 0; i < costs.length && i < (ranks?.[id] | 0); i++) total += costs[i];
+  }
+  return total;
+}
+
+function changeSkills(reset) {
+  const m = loadRaid(), amount = reset ? spentXP(m.sankoSkills) : 1000;
+  if (reset) m.sankoSkills = {};
+  m.sankoXP = (m.sankoXP ?? 0) + amount;
+  saveRaid(m);
+  const live = W.run?.meta;
+  if (live) {
+    live.sankoXP = m.sankoXP;
+    if (reset) {
+      live.sankoSkills = m.sankoSkills;
+      if (W.player) {
+        W.player.applySkills();
+        // Бонусные ремкомплекты могли уже израсходовать.
+        const stats = W.player.stats;
+        stats.repair = Math.max(0, stats.repair);
+        hud.update();
+      }
+    }
+    // Повторно открыть активную вкладку, чтобы обновить цены и кнопки покупки.
+    if (W.mode === 'inv') {
+      const tab = document.querySelector('#ri_invPanel .ktab.on[data-t="sanko"]');
+      if (tab) { tab.classList.remove('on'); tab.click(); }
+    }
+  }
+  say(reset ? `Навыки сброшены. Возвращено ${amount} XP` : '+1000 XP');
+}
+
 const ACTS = {
   // ---- прогресс
   reset: () => {
@@ -50,6 +86,24 @@ const ACTS = {
     s.intro = 'done'; s.q.gen = 'active'; s.q.debt = 'active'; s.debt = DEBT; m.money += GEN_GIFT.money; give(m, GEN_GIFT.items);
   }, 'Вступление пропущено: как после разговора с Шустрилой'),
   // ---- ресурсы
+  resetBossIntro: () => {
+    const m = loadRaid();
+    const seen = m.story?.cutsSeen || [];
+    const keep = id => cutOf(id)?.on !== 'boss_intro';
+    const remaining = seen.filter(keep);
+    if (remaining.length === seen.length) return say('Вступления боссов уже доступны при следующей встрече.');
+    m.story.cutsSeen = remaining;
+    saveRaid(m);
+    const live = W.run?.meta?.story;
+    if (live?.cutsSeen) live.cutsSeen = live.cutsSeen.filter(keep);
+    say('При следующей встрече катсцена сыграет снова.');
+  },
+  xp: () => changeSkills(false),
+  resetSkills: () => {
+    if (armed !== 'resetSkills') { armed = 'resetSkills'; say('Подтверди сброс навыков повторным нажатием'); return; }
+    armed = null;
+    changeSkills(true);
+  },
   money1: () => meta((m) => { m.money += 1000; }, '+1 000 КР'),
   money10: () => meta((m) => { m.money += 10000; }, '+10 000 КР'),
   items: () => { let n = 0; meta((m) => { n = give(m, UPG_ITEMS); }, ''); say(`Вещи на улучшения: положено ${n} из ${UPG_ITEMS.length}${n < UPG_ITEMS.length ? ' — склад забит' : ''}`); },
@@ -92,6 +146,9 @@ function render() {
     ${bak ? b('restore', 'Вернуть сохранение до сброса') : ''}
     ${b('intro', 'Посмотреть вступление (прогресс не меняется)')}
     ${s.intro !== 'done' ? b('skipIntro', 'Пропустить вступление') : ''}
+    <h3>Навыки Санко · ${m.sankoXP ?? 0} XP</h3>
+    ${b('xp', 'Дать 1000 XP')}
+    ${b('resetSkills', armed === 'resetSkills' ? `Сбросить все навыки и вернуть ${spentXP(m.sankoSkills)} XP? Нажми ещё раз` : 'Сбросить все навыки')}
     <h3>Кредиты и вещи</h3>
     <div class="row">${b('money1', '+1 000 КР')}${b('money10', '+10 000 КР')}</div>
     ${b('items', 'Вещи на улучшения')}${b('bigStash', 'Склад 10×10')}
@@ -100,10 +157,11 @@ function render() {
     <h3>Задания</h3>
     ${b('docLead', 'Открыть «Найди Дока»')}${b('fail', 'Засчитать проваленный рейд')}${b('debt', 'Закрыть долг Шустриле')}
     <h3>Рейд</h3>
+    ${b('resetBossIntro', 'Сбросить встречу с боссом')}
     ${b('god', W.god ? 'Бессмертие: вкл' : 'Бессмертие: выкл')}
     ${inRaid ? b('kill', 'Убить всех в комнате') + b('heal', 'Здоровье и патроны') + b('map', 'Открыть карту') + b('boss', 'К боссу') : '<div class="small">Остальное — в рейде</div>'}
     <div class="note">${note}</div>`;
-  for (const x of el.querySelectorAll('[data-a]')) x.onclick = () => { const a = x.dataset.a; if (a !== 'reset') armed = null; ACTS[a] && ACTS[a](); };
+  for (const x of el.querySelectorAll('[data-a]')) x.onclick = () => { const a = x.dataset.a; if (a !== armed) armed = null; ACTS[a] && ACTS[a](); };
 }
 function show() {
   if (open) return; open = true; armed = null; note = '';
@@ -115,6 +173,7 @@ function close() {
   if (prevMode === 'play' && W.mode === 'dev') { W.mode = 'play'; input.hit.clear(); input.lock(document.getElementById('gl')); }
 }
 addEventListener('keydown', (e) => {
+  if (document.getElementById('settingsScr')?.classList.contains('on')) return;
   if (e.code === 'F9') { e.preventDefault(); e.stopImmediatePropagation(); if (open) close(); else if (!['cine', 'cut', 'dead'].includes(W.mode)) show(); return; }
   if (open && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); }
 }, true);

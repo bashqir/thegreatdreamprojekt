@@ -1,0 +1,128 @@
+/* Локальные терминалы */
+body:has(.accessOS) :is(#hud,#khints,#questHud,#nowPlaying){visibility:hidden}
+.accessWire,.accessHint{position:fixed;top:0;left:0;z-index:35;pointer-events:none}
+.accessWire{height:2px;transform-origin:left center;background:#edbd62;box-shadow:0 1px #171411}
+.accessWire:before{content:'';position:absolute;left:-4px;top:-3px;background:#ffdc95;width:8px;height:8px}
+.accessHint{font:clamp(16px,2.4vh,30px)/1.12 SGPix,monospace;color:#f6ede0;background:#100f14eb;padding:.4em .65em;border-left:3px solid #edbd62;max-width:55vw}
+.accessHint strong,.accessHint span{display:block;font-weight:normal}
+.accessHint div{color:#edbd62;margin:.14em 0}
+.accessOS{--lit:#83e5dc;--line:#305b61;--dark:#091718;position:fixed;inset:0;z-index:450;display:grid;place-items:center;background:#03060995;color:#e3ece8;font:clamp(16px,min(3.1vh,3.8vw),36px)/1.13 SGPix,monospace}
+
+.accessOS section{width:min(94vw,19em);max-height:94vh;display:flex;flex-direction:column;border:2px solid var(--lit);background:var(--dark);box-shadow:0 0 0 5px #090b0f,0 0 0 7px var(--line);overflow:auto}
+.accessOS section.desktop{width:min(93vw,29em);height:min(84vh,19em)}
+.accessOS header,.accessOS footer{display:flex;align-items:center;justify-content:space-between;gap:.45em;padding:.35em .6em;background:var(--line)}
+.accessOS header strong{font-weight:normal;letter-spacing:.07em;color:var(--lit)}
+.accessOS main{padding:.75em;display:flex;flex:1 0 auto;flex-direction:column;gap:.36em}
+.accessOS h2,.accessOS p{font:inherit;margin:0;white-space:pre-line}
+.accessOS h2{color:var(--lit);border-bottom:2px solid var(--line);padding-bottom:.24em;margin-bottom:.3em}
+.accessOS output{display:block;text-align:center;padding:.3em;background:#0006;font-size:1.55em;color:var(--lit)}
+.accessOS button,.accessOS input{box-sizing:border-box;font:inherit;min-width:0;margin:0;border:2px solid var(--line);padding:.25em .55em;color:inherit;background:#0005;cursor:pointer;text-shadow:none}
+.accessOS input{width:100%;cursor:text;outline-color:var(--lit)}
+.accessOS button:enabled:hover,.accessOS button:focus-visible{background:var(--lit);color:#091718}
+.accessOS button:disabled{opacity:.55;cursor:default}
+.accessOS nav,.accessOS form{display:grid;gap:.32em}
+.accessOS nav{grid-template-columns:repeat(3,1fr)}
+.accessOS nav button{min-height:4em;text-align:left;background:linear-gradient(140deg,var(--line),transparent 90%);border-top-color:var(--lit)}
+.accessOS .desktop main>button{text-align:left}
+.accessOS .status:not(:empty){padding:.35em .8em;color:#ffbe7a}
+@media(max-height:500px){.accessOS{font-size:clamp(13px,3.95vh,18px)}.accessOS main{gap:.15em;padding:.35em}.accessOS button{padding:.12em .5em}}
+
+/* ATM / AOI Bank */
+.accessOS.bank{--lit:#81fff1;--line:#30658a;--gold:#ffcc79;--dark:#07152a;background:radial-gradient(ellipse,#06131e70,#020510d6);font-size:min(3.9vw,4.35vh);color:#eafaff}
+.bank .atmShell{width:24em;box-sizing:border-box;padding:0 .72em;background:linear-gradient(#465563 0%,#283443 8%,#1d2834 85%,#34414e 100%);box-shadow:inset 0 .09em #82909b,inset .09em 0 #536375,inset -.12em -.16em #101720,0 0 0 .1em #070e17,0 .6em 1.8em #000b;border-radius:.34em}
+.bank .atmRim{height:1.04em;display:flex;align-items:center;gap:.45em;color:#a6b0bd}
+.bank .atmRim span{font-size:.51em;letter-spacing:.06em;text-shadow:0 2px #141d26}
+.bank .atmRim i{width:.3em;height:.3em;border-radius:50%;background:#030b15;box-shadow:0 1px #768491,inset 0 0 0 .07em #101924}
+.bank .atmRim b{margin-left:auto;width:.88em;height:.14em;background:#7fffd9;box-shadow:0 0 .24em #60ecde}
+.bank .atmLCD{background:#0b244b;position:relative;box-shadow:0 0 0 .2em #060e18,0 .09em 0 .23em #505e67;overflow:hidden}
+.bank .atmLCD:after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(#03133316 0 1px,transparent 1px 3px);box-shadow:inset 0 0 .55em #0006}
+.bank .atmSky{position:relative;aspect-ratio:288/61;border-bottom:.08em solid #63cfd3}
+.bank canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.bank .atmSky strong,.bank .atmSky small{position:absolute;left:16%;font-weight:normal}
+.bank .atmSky strong{top:19%;font-size:1.45em;letter-spacing:.015em}
+.bank .atmSky small{top:56%;font:bold .48em sans-serif;color:var(--lit);letter-spacing:.23em}
+.bank main{display:grid;grid-template-columns:1.28fr 1fr;grid-template-rows:10.1em 1em;gap:.23em 1em;padding:.57em 1em .12em;background:linear-gradient(105deg,#132f56,#0d2544)}
+.bank h2{border:0;font-size:1.1em;margin:0;padding:0;color:white}
+.bank form{display:flex;flex-direction:column;justify-content:space-between;gap:0}
+.bank label,.bank .atmHolder small,.bank .atmBalance span{display:block;color:#a9cfea;font-size:.74em}
+.bank input{display:block;margin-top:.08em;padding:.1em .36em;height:1.58em;font-size:1.44em;background:#051832;border:.07em solid #4d83ae;cursor:text;outline:0;caret-color:var(--lit)}
+.bank input:focus{border-color:var(--lit);box-shadow:inset .12em 0 var(--lit)}
+.bank button{box-shadow:inset 0 2px #ffffff25,0 .11em #061831;border:0;background:#255080;padding:.16em .4em}
+.bank button:enabled:hover,.bank button:focus-visible{background:#ddfafa;outline:0}
+.bank button:enabled:active{transform:translateY(.07em);box-shadow:none}
+.bank .atmKeys{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:.2em}
+.bank .atmKeys button{padding:0}
+.bank .go{height:1.62em;color:#03243b;background:var(--lit)}
+.bank .atmMsg{grid-column:1/-1;color:var(--gold);font-size:.67em}
+.bank .atmBase{min-height:1.55em;box-sizing:content-box;padding:.32em 1.35em;background:#071932;display:flex;justify-content:space-between;align-items:center;font-size:.74em;color:#bad7ef}
+.bank .leave{padding:.22em 1em}
+.bank .atmSlot{height:1.35em;display:grid;place-items:center}
+.bank .atmSlot i{width:10em;height:.23em;border:.08em solid #0e1621;background:#030a13;box-shadow:0 .06em #69757c}
+.bank .atmSlot.paid i{background:var(--lit);box-shadow:0 0 .35em var(--lit)}
+.bank .atmAccount,.bank .atmReceipt{grid-column:1/-1;display:flex;flex-direction:column;justify-content:space-between}
+.bank .atmHolder,.bank .atmBalance,.bank .atmReceipt div{display:flex;align-items:center;justify-content:space-between;gap:.25em}
+.bank .atmBalance{border-block:2px solid #3c6789;padding:.33em .1em}
+.bank .atmBalance strong{font-size:1.65em;color:var(--gold)}
+.bank strong,.bank b{font-weight:normal}
+.bank .atmReceipt{padding:.7em 1.25em;background:#deedef;color:#10243f;box-shadow:0 .15em #020d20}
+.bank .atmReceipt h2{color:#133e58;border-bottom:.07em dashed #769499;padding-bottom:.3em}
+.bank .atmReceipt button{background:#134379;color:white}
+.bank .atmReceipt button:focus-visible{background:#134379;color:white;outline:2px solid #498da4}
+.bank .atmReceipt button:hover:enabled{background:#185980;color:white}
+@media(prefers-reduced-motion:no-preference){
+.bank .atmReceipt{animation:atmPrint .24s steps(9) both}
+@keyframes atmPrint{from{clip-path:inset(0 0 100%)}to{clip-path:inset(0)}}
+}
+@media(max-aspect-ratio:4/5){
+.bank main{grid-template-rows:12em 1.4em}
+.bank form,.bank .atmMsg,.bank .atmBase{font-size:1em}
+.bank label{font-size:.9em}
+}
+/* Команда КПК расположена вне корпуса банка. */
+.accessOS .atmOverride{
+  position:absolute;right:5%;top:5%;display:flex;align-items:center;gap:.45em;
+  font-size:min(4.4vw,3.55vh);line-height:1;padding:.28em .48em;
+  color:#18151a;background:#ffca58;border:.08em solid;border-color:#fff1b1 #cc872b #b06b20 #ffe697;
+  box-shadow:0 .12em #784621,0 .07em 0 .18em #100f14,0 .3em .65em #0009;
+}
+.accessOS .atmOverride:before{
+  content:'';width:1.04em;height:1.04em;background:currentColor;
+  clip-path:polygon(0 42%,14% 42%,14% 14%,28% 14%,28% 0,72% 0,72% 14%,86% 14%,86% 29%,71% 29%,71% 15%,29% 15%,29% 42%,86% 42%,86% 100%,0 100%,0 42%,36% 42%,36% 86%,50% 86%,50% 57%,36% 57%,36% 42%);
+}
+.accessOS .atmOverride strong{font-size:1.26em;font-weight:normal;text-transform:uppercase;letter-spacing:.04em}
+.accessOS .atmOverride small{font-size:.84em;background:#18151a;color:#ffca58;padding:.17em .3em}
+.accessOS .atmOverride span{font-size:.8em}
+.accessOS .atmOverride:disabled{opacity:1;background:#27252a;border-color:#918b80;color:#dfdbcf;box-shadow:0 0 0 .14em #100f14}
+.accessOS .atmOverride:disabled strong{font-size:1em}
+.accessOS .atmOverride:disabled:before{clip-path:polygon(0 42%,14% 42%,14% 14%,28% 14%,28% 0,72% 0,72% 14%,86% 14%,86% 42%,71% 42%,71% 15%,29% 15%,29% 42%,86% 42%,86% 100%,0 100%)}
+.accessOS .atmOverride:enabled:is(:hover,:focus-visible){background:#fff0a9;color:#100f14;outline:.09em solid #fff3c0;outline-offset:.15em}
+.accessOS .atmOverride:enabled:active{transform:translateY(.11em)}
+.accessOS:is(.bank,.kiri):has(.atmOverride){box-sizing:border-box;padding-top:13vh}
+.accessOS.bank.withOverride{font-size:min(3.9vw,3.55vh)}
+
+/* KIRI KP-04 */
+.accessOS.pinOS{--ink:#252628;--led:#ffb852;--lamp:#ff4d31;--case:#bcb8a9;font-size:min(3.76vh,6vw);align-content:center;gap:.55em;background:radial-gradient(ellipse,#0c101352,#05070ac7)}
+@media(max-aspect-ratio:6/5){.accessOS.pinOS.withOverride{box-sizing:border-box;padding-top:13vh}}
+.pinBox{box-sizing:border-box;width:12.8em;padding:.6em .84em .62em;background:linear-gradient(105deg,#d4d0c2,var(--case) 45%,#99968c);border:.12em solid;border-color:#edeadc #77756e #605f5a #dad7cb;border-radius:.32em;box-shadow:0 .22em #393836,0 .28em 0 .1em #131315,0 .55em 1em #0009;color:var(--ink)}
+.pinPlate,.pinLine{display:flex;align-items:center;gap:.45em}
+.pinPlate b{font-style:italic;letter-spacing:.08em}
+.pinPlate span{font-size:.72em}
+.pinPlate i{flex:1;height:.52em;background:repeating-linear-gradient(115deg,#434343 0 .14em,transparent .14em .24em)}
+.pinPlate button{padding:0;width:1.13em;height:1.1em;background:#343638;color:#fff;border:0;line-height:1}
+.pinName{font-size:.81em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:.48em 0 .32em;display:flex;align-items:center;gap:.48em}
+.pinName:before{content:'';width:.55em;height:.55em;background:var(--lamp);border:.12em solid #4d4140;box-shadow:0 0 .24em var(--lamp)}
+.pinLCD{background:repeating-linear-gradient(#0000 0 2px,#0003 2px 3px),#221d13;border:.13em solid;border-color:#57544c #eee9dc #e4dfd1 #625f58;color:var(--led);padding:.43em .58em;box-shadow:inset 0 0 0 .15em #101014;text-shadow:0 0 .22em #ff962954}
+.pinLine{justify-content:space-between;font-size:.8em}
+.pinLine span+span{opacity:.68}
+.pinDigits{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:2em;line-height:1.05}
+.pinBox[data-state=error]{--led:#ff7454}
+.pinBox[data-state=open]{--led:#83ffc0;--lamp:#42ff91}
+.pinKeys{display:grid;grid-template-columns:repeat(3,1fr);gap:.29em;background:#272628;padding:.36em .34em .47em;margin-top:.5em;box-shadow:0 .07em #e8e2d4,inset 0 .13em #16151a;border-radius:.15em}
+.pinKeys button{background:#56575a;color:#fff7e2;font-size:1.32em;height:1.58em;padding:0;border:.075em solid;border-color:#89898a #424245 #3e3d40 #727274;box-shadow:0 .1em #15151a;border-radius:.09em;text-shadow:0 .06em #262629}
+.pinKeys button:nth-child(10){background:#993e2e;border-color:#cb7462 #793627 #743327 #bd6042}
+.pinKeys button:last-child{background:#23695f;border-color:#71aa98 #1c5349 #17473d #498577}
+.pinKeys button:enabled:is(:hover,:focus-visible){background:#ffd082;color:#16161a;text-shadow:none}
+.pinKeys button:active{transform:translateY(.09em);box-shadow:none}
+.pinGrille{height:.46em;width:44%;margin:.62em auto 0;background:repeating-linear-gradient(90deg,#464641 0 .09em,#dbd7cc .09em .13em,transparent .13em .24em)}
+.hkOverlay .pinOS.hkDevice{font-size:min(3.25vw,4.2vh)}
+@media(max-aspect-ratio:4/5){.hkOverlay .pinOS.hkDevice{font-size:min(1.63vh,5vw)}}

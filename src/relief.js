@@ -24,13 +24,50 @@ export function trunkPose(height,x,z,yaw,scale){
   return {y:(a+b)*.5-.14*scale,tilt:Math.atan2(b-a,2*half)};
 }
 
-export function buildRelief(B){
+// Sample the playable grid at its original resolution. Beyond the near field,
+// add rows at terrain features instead of stretching the finished hills.
+function axis(half,near,margin,density,edits,key){
+  const limit=half+margin;
+  const n=Math.min(360,Math.ceil(near*density));
+  const points=[-limit,limit];
+  for(let i=0;i<=n;i++){
+    const x=i*(2*near/n)-near;
+    if(Math.abs(x)<=limit)points.push(x);
+  }
+  for(const sign of [-1,1]){
+    for(let d=near+10;d<limit;d+=10)points.push(sign*d);
+    if(limit<=near)continue;
+    for(const p of edits){
+      const center=sign*p[key],a=Math.abs(p.c),b=Math.abs(p.s);
+      const radius=key==='x'?p.w*a+p.d*b:p.w*b+p.d*a;
+      if(center+radius<near||center-radius>limit)continue;
+      const lo=Math.max(near,center-radius),hi=Math.min(limit,center+radius);
+      const count=Math.max(2,Math.min(16,Math.ceil((hi-lo)/1.5)));
+      for(let j=0;j<=count;j++)points.push(sign*(lo+(hi-lo)*j/count));
+      for(const d of [center,center-radius+p.rim,center+radius-p.rim])
+        if(d>lo&&d<hi)points.push(sign*d);
+    }
+  }
+  points.sort((a,b)=>a-b);
+  const out=[];
+  for(const x of points)if(!out.length||x-out[out.length-1]>.005)out.push(x);
+  out[out.length-1]=limit;
+  return out;
+}
+function cellAt(axis,x){
+  let a=0,b=axis.length-1;
+  while(b-a>1){const mid=(a+b)>>1;if(axis[mid]<=x)a=mid;else b=mid;}
+  return a;
+}
+export function buildRelief(B,exits=[]){
   const c=B.channel, edits=B.relief||[], cuts=edits.filter(p=>!p.trail), paths=edits.filter(p=>p.trail);
   const hw=Math.max(B.hw+15,c?(c.horiz?c.length/2:Math.abs(c.off)+c.half+c.bank+6):0);
   const hd=Math.max(B.hd+15,c?(!c.horiz?c.length/2:Math.abs(c.off)+c.half+c.bank+6):0);
   const density=paths.length ? 6 : 4;
-  const nx=Math.min(360,Math.ceil(hw*density)),nz=Math.min(360,Math.ceil(hd*density));
-  const stride=nx+1,dx=2*hw/nx,dz=2*hd/nz;
+  const margin=B.horizon??15;
+  const xs=axis(B.hw,hw,Math.max(margin,hw-B.hw>15?hw-B.hw:0),density,edits,'x');
+  const zs=axis(B.hd,hd,Math.max(margin,hd-B.hd>15?hd-B.hd:0),density,edits,'z');
+  const nx=xs.length-1,nz=zs.length-1,stride=nx+1;
   const pos=new Float32Array(stride*(nz+1)*3),uv=new Float32Array(stride*(nz+1)*2);
   const depth=new Float32Array(stride*(nz+1));
   const groups=[[],[],[],[]],wet=[],faces=[];
@@ -50,14 +87,19 @@ export function buildRelief(B){
     parts.forEach((p,i)=>{for(let j=2;j<p.length;j++)groups[i].push(p[0],p[j-1],p[j]);});
   }
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
-    const x=i*dx-hw,z=j*dz-hd,k=j*stride+i;
+    const x=xs[i],z=zs[j],k=j*stride+i;
     let h=0;
     for(const p of cuts){
       const m=inset(p,x,z);
       if(m>0)h+=p.rise*smooth(clamp(m/Math.min(p.rim,p.w,p.d)));
     }
     // Стыки с соседними комнатами оставляем ровными.
-    h*=smooth(clamp(Math.min(B.hw-Math.abs(x),B.hd-Math.abs(z))/3));
+    if(h)for(const e of exits){
+      const along=e.side%2?z-e.z:x-e.x;
+      const across=e.side%2?x-e.x:z-e.z;
+      const gap=Math.max(Math.abs(across)-1,Math.abs(along)-e.w/2-1);
+      h*=smooth(clamp(gap/2));
+    }
     let dist=c?c.distance(x,z):999;
     if(c?.ford){
       const u=c.horiz?x:z;
@@ -77,7 +119,8 @@ export function buildRelief(B){
     if(!i||!j)continue;
     const a=k-stride-1,b=k-1,f=k-stride;
     const tri=[a,b,f,f,b,k];
-    faces.push(...tri);
+    const dx=x-xs[i-1],dz=z-zs[j-1];
+    if(x<=hw+.001&&xs[i-1]>=-hw-.001&&z<=hd+.001&&zs[j-1]>=-hd-.001)faces.push(...tri);
     const near=Math.min(depth[a],depth[b],depth[f],dist);
     const slope=Math.max(Math.abs(h-pos[3*b+1])/dx,Math.abs(h-pos[3*f+1])/dz);
     if(slope>1.19 && Math.abs(x)<B.hw && Math.abs(z)<B.hd){
@@ -103,6 +146,7 @@ export function buildRelief(B){
     g.setAttribute('uv',new T.BufferAttribute(renderUV,2));
     g.setIndex(indices);
     const m=g.toNonIndexed();
+    m.userData.horizon=true;
     if(water)m.attributes.position.array.forEach((v,i,a)=>{if(i%3===1)a[i]=c.waterY;});
     m.computeVertexNormals();
     return m;
@@ -111,9 +155,9 @@ export function buildRelief(B){
   if(c)c.surface=grid(wet,true);
   // Барицентрическая высота по той же диагонали, что у Rapier.
   B.heightAt=(x,z)=>{
-    const u=(x+hw)/dx,v=(z+hd)/dz,i=Math.floor(u),j=Math.floor(v);
-    if(i<0||j<0||i>=nx||j>=nz)return 0;
-    const a=3*(j*stride+i)+1,s=u-i,t=v-j;
+    if(x<xs[0]||x>xs[nx]||z<zs[0]||z>zs[nz])return 0;
+    const i=cellAt(xs,x),j=cellAt(zs,z);
+    const a=3*(j*stride+i)+1,s=(x-xs[i])/(xs[i+1]-xs[i]),t=(z-zs[j])/(zs[j+1]-zs[j]);
     const h0=pos[a],hx=pos[a+3],hz=pos[a+3*stride],h1=pos[a+3*stride+3];
     return s+t<=1?h0*(1-s-t)+hx*s+hz*t:h1*(s+t-1)+hx*(1-t)+hz*(1-s);
   };

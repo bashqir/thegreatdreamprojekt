@@ -1,6 +1,7 @@
 // Неон 2050-го: светящиеся трубки и вывески с подсветкой своего цвета (город, офисы, ТЦ, небоскрёбы).
 // Всё ставится в системе стены: локальный x — вдоль стены, +z — от стены в комнату (как frame() у префабов).
 import * as THREE from 'three';
+import { adFaces } from './atlas.js';
 import { mat } from './ps1.js';
 import { frame } from './prefabs.js';
 import { doorAt } from './room.js';
@@ -78,10 +79,12 @@ export function neonAlleyF(B, F, o = {}) {
   if (o.ground !== false) { P(F, 'cables', B.R(-L / 3, L / 3), 0.4, 0); if (B.chance(0.6)) P(F, 'vent_hex', B.R(-L / 3, L / 3), 0.03); }
 }
 // рекламный щит у дороги: две опоры и экран 4 × 2,3 м с подсветкой; лицом в +z
-export function billboardF(B, F) {
-  for (const k of [-1, 1]) F.box(k * 1.6, 2.6, 0, 0.25, 5.2, 0.25, 'metal_dark', 0xffffff, { noNav: false });
-  F.box(0, 4.4, -0.08, 4.3, 2.5, 0.14, 'carbon', 0xffffff, { noNav: true, noCol: true });
-  const g = new THREE.PlaneGeometry(4, 2.3); F.geo(g.translate(0, 4.4, 0.0), mat('ad_cyber', 0xffffff, { basic: true }));
+export function billboardF(B, F, opts={}) {
+  for (const k of [-1, 1]) F.box(k * 1.6, 2.6, -.27, 0.25, 5.2, 0.25, 'metal_dark', 0xffffff, { noNav: false });
+  F.box(0, 4.4, -0.08, 4.3, 2.5, 0.14, 'carbon', 0xffffff, { noNav: true, noCol: true, stable:true });
+  const ads=adFaces({x:F.x,z:F.z,rot:F.rot,...opts},false);
+  for (const g of ads) F.geo(g.translate(0,4.4,.01),mat('atlas_ads',0xffffff,{basic:true,stable:true}));
+  if (!ads.length) F.geo(new THREE.PlaneGeometry(4,2.3).translate(0,4.4,.01),mat('ad_cyber',0xffffff,{basic:true,stable:true}));
   for (const y of [3.13, 5.67]) glow(F, 4.2, 0.05, 0.05, 0, y, 0.02, 0xffb030);
   F.light(0, 1.2, { y: 4.4, col: 0xffb030, i: 1.6, d: 10, flicker: 0 });
 }

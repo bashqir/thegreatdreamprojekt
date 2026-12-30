@@ -25,7 +25,7 @@
    "name": "forest_trial_01_sugi",
    "title": "Лес 01 · Врата Суги",
    "weight": 1,
-   "on": false,
+   "on": true,
    "types": [
     "normal"
    ],
@@ -422,6 +422,26 @@
   },
   {
    "zone": "forest",
+   "name": "gen_roadside",
+   "title": "Генератор: roadside",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "big"
+   ],
+   "w": 52,
+   "d": 50,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": false,
+   "rotate": true
+  },
+  {
+   "zone": "forest",
    "name": "gen_turbaza",
    "title": "Генератор: turbaza",
    "weight": 1,
@@ -663,7 +683,7 @@
    "weight": 1,
    "on": true,
    "types": [
-    "normal"
+    "point"
    ],
    "w": 30,
    "d": 40,
@@ -877,7 +897,8 @@
     "duel",
     "switches",
     "timedfight",
-    "cross"
+    "cross",
+    "forge"
    ],
    "w": 22,
    "d": 22,
@@ -939,6 +960,86 @@
   },
   {
    "zone": "metro",
+   "name": "metro_a06",
+   "title": "A06 · Нагихама-Тюо · Пересадка на B06",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 30,
+   "d": 24,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "metro_a07",
+   "title": "A07 Хатимантё",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 36,
+   "d": 20,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "metro_a08",
+   "title": "A08 · Кюсигай — Старый район",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 28,
+   "d": 22,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "metro_a09",
+   "title": "A09 Минамитё — Южный жилой квартал",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "normal"
+   ],
+   "w": 32,
+   "d": 24,
+   "doors": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
    "name": "novaya_komnata",
    "title": "Новая комната",
    "weight": 1,
@@ -947,7 +1048,28 @@
     "normal"
    ],
    "w": 20,
-   "d": 40,
+   "d": 21,
+   "doors": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "indoor": true,
+   "rotate": true
+  },
+  {
+   "zone": "metro",
+   "name": "toilets",
+   "title": "туалеты",
+   "weight": 1,
+   "on": true,
+   "types": [
+    "treasure",
+    "secret"
+   ],
+   "w": 20,
+   "d": 20,
    "doors": [
     true,
     true,
@@ -2132,6 +2254,19 @@
   },
   {
    "zone": "prefab",
+   "name": "moy_prefab_10",
+   "title": "Мой префаб",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 1,
+   "d": 26,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "prefab",
    "name": "moy_prefab_2",
    "title": "Мой префаб",
    "weight": 1,
@@ -2217,6 +2352,19 @@
    "types": [],
    "w": 1.85,
    "d": 0.91,
+   "doors": null,
+   "indoor": null,
+   "rotate": null
+  },
+  {
+   "zone": "prefab",
+   "name": "moy_prefab_9",
+   "title": "Мой префаб",
+   "weight": 1,
+   "on": false,
+   "types": [],
+   "w": 0.58,
+   "d": 3,
    "doors": null,
    "indoor": null,
    "rotate": null
@@ -2599,6 +2747,166 @@
   },
   {
    "zone": "town",
+   "name": "pro_cistern",
+   "title": "Пролог 6 · Северный резервуар",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 44,
+   "d": 58,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": true,
+   "rotate": false
+  },
+  {
+   "zone": "town",
+   "name": "pro_control",
+   "title": "Пролог 4 · Пост оператора затворов",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "tut"
+   ],
+   "w": 16,
+   "d": 26,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": true,
+   "rotate": false
+  },
+  {
+   "zone": "town",
+   "name": "pro_echo",
+   "title": "Пролог 3 · Отстойник № 04",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "normal"
+   ],
+   "w": 32,
+   "d": 52,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": true,
+   "rotate": false
+  },
+  {
+   "zone": "town",
+   "name": "pro_pipe",
+   "title": "Пролог · Коллектор 04",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "tut"
+   ],
+   "w": 24,
+   "d": 164,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": true,
+   "rotate": false
+  },
+  {
+   "zone": "town",
+   "name": "pro_road",
+   "title": "Пролог 1 · Последние километры",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "start"
+   ],
+   "w": 256,
+   "d": 168,
+   "doors": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "indoor": false,
+   "rotate": false
+  },
+  {
+   "zone": "town",
+   "name": "pro_spill",
+   "title": "Пролог 5 · Аварийный сброс",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "tut"
+   ],
+   "w": 24,
+   "d": 84,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": true,
+   "rotate": false
+  },
+  {
+   "zone": "town",
+   "name": "pro_tracks",
+   "title": "Пролог · Отстойник № 05 / Красная ветка",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "tut"
+   ],
+   "w": 46,
+   "d": 42,
+   "doors": [
+    false,
+    false,
+    true,
+    false
+   ],
+   "indoor": true,
+   "rotate": false
+  },
+  {
+   "zone": "town",
+   "name": "pro_watch",
+   "title": "Пролог 2 · Пост охраны",
+   "weight": 1,
+   "on": false,
+   "types": [
+    "tut"
+   ],
+   "w": 24,
+   "d": 38,
+   "doors": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "indoor": true,
+   "rotate": false
+  },
+  {
+   "zone": "town",
    "name": "sidorovich",
    "title": "ПодвалСидорович",
    "weight": 1,
@@ -2764,25 +3072,33 @@
   {
    "zone": "town",
    "name": "tut_6",
-   "title": "Обучение 6 — непобедимый босс",
+   "title": " Капитан Такано",
    "weight": 1,
-   "on": false,
+   "on": true,
    "types": [
     "boss"
    ],
    "w": 50,
    "d": 50,
    "doors": [
-    true,
+    false,
     false,
     true,
     false
    ],
    "indoor": false,
-   "rotate": false
+   "rotate": true
   }
  ],
  "floors": [
+  {
+   "zone": "town",
+   "name": "prologue",
+   "title": "Пролог · Последние километры",
+   "weight": 1,
+   "on": false,
+   "cells": 7
+  },
   {
    "zone": "town",
    "name": "tutorial",

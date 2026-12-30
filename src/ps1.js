@@ -82,15 +82,16 @@ export function mat(texKey, color = 0xffffff, opts = {}) {
   const p = { color: new THREE.Color(color) };
   if (texKey) p.map = tex(texKey);
   if (opts.vc) p.vertexColors = true;
+  if (opts.decal) Object.assign(p,{polygonOffset:true,polygonOffsetFactor:-1.5,polygonOffsetUnits:-1});
   if (opts.transparent) { p.transparent = true; p.opacity = opts.opacity ?? 0.6; p.depthWrite = !!opts.depthWrite; }
   if (opts.alphaTest) p.alphaTest = opts.alphaTest;
   if (opts.side === 'double') p.side = THREE.DoubleSide;
   if (opts.emissive) { p.emissive = new THREE.Color(opts.emissive); p.emissiveIntensity = opts.ei ?? 1; }
   if (opts.blending === 'add') { p.blending = THREE.AdditiveBlending; p.transparent = true; p.depthWrite = false; }
   const m = opts.basic ? new THREE.MeshBasicMaterial(p) : new THREE.MeshLambertMaterial(p);
-  if (opts.ground) m.userData.nosnap = true;   // пол и его слои — без дрожания вершин (см. patch)
+  if (opts.ground || opts.stable) m.userData.nosnap = true;   // пол и его слои — без дрожания вершин (см. patch)
   m.onBeforeCompile = patch;
-  m.customProgramCacheKey = () => 'ps1' + (opts.basic ? 'b' : 'l') + (opts.ground ? 'g' : '');
+  m.customProgramCacheKey = () => 'ps1' + (opts.basic ? 'b' : 'l') + (m.userData.nosnap ? 'g' : '');
   if (opts.fog === false) m.fog = false;
   m.userData.mk = { tex: texKey, col: color, opts };
   matCache.set(k, m);
@@ -108,7 +109,7 @@ export function ps1ify(m, extra = {}) {
   n.onBeforeCompile = patch; n.customProgramCacheKey = () => 'ps1l';
   return n;
 }
-export function patchMaterial(m) { m.onBeforeCompile = patch; m.customProgramCacheKey = () => 'ps1' + m.type; return m; }
+export function patchMaterial(m) { m.onBeforeCompile = patch; m.customProgramCacheKey = () => 'ps1' + m.type + (m.userData.nosnap?'g':''); return m; }
 
 // ------------------------------------------------------------------ целочисленное масштабирование
 // Низкое разрешение растягиваем только в целое число раз (в физических пикселях экрана):
@@ -134,7 +135,7 @@ export class PS1Post {
     this.uniforms = {
       tDiffuse: { value: this.rt.texture }, uRes: { value: new THREE.Vector2(320, 240) },
       uFade: { value: 0 }, uHurt: { value: 0 }, uLow: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 },
-      uDither: { value: 1 }, uSlow: { value: 0 },
+      uDither: { value: 1 }, uSlow: { value: 0 }, uWake: { value: 1 },
     };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false,
@@ -144,6 +145,7 @@ export class PS1Post {
           uniform sampler2D tDepot;
           uniform float uSurface;
         #endif
+        uniform float uWake;
         uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uFade, uHurt, uLow, uTime, uFlash, uDither, uSlow;
         varying vec2 vUv;
         float bayer(vec2 p){
@@ -159,10 +161,16 @@ export class PS1Post {
           vec2 uv = (px + 0.5) / uRes;
           vec3 c;
           float ab = uHurt * 1.5 / uRes.x;
-          c.r = texture2D(tDiffuse, uv + vec2(ab, 0.0)).r;
-          c.g = texture2D(tDiffuse, uv).g;
-          c.b = texture2D(tDiffuse, uv - vec2(ab, 0.0)).b;
-          c = toSRGB(max(c, 0.0));
+          if(uWake < 1.0){
+            float focus = 1.0-smoothstep(.22,.96,uWake);
+            float block = uWake < .32 ? 8.0 : uWake < .49 ? 4.0 : uWake < .68 ? 2.0 : 1.0;
+            uv = (floor(px/block)*block + block*.5)/uRes;
+            ab = focus*(.024 + .012*cos(18.0*uWake));
+          }
+          vec3 leftSample = texture2D(tDiffuse,uv+vec2(ab,0.)).rgb;
+          vec3 middle = texture2D(tDiffuse,uv).rgb;
+          vec3 rightSample = texture2D(tDiffuse,uv-vec2(ab,0.)).rgb;
+          c = toSRGB(max(uWake < 1.0 ? middle : vec3(leftSample.r,middle.g,rightSample.b),0.0));
           // низкое здоровье — выцветание и красная кромка
           float lum = dot(c, vec3(0.299, 0.587, 0.114));
           c = mix(c, vec3(lum) * vec3(1.05, 0.9, 0.9), uLow * 0.5);
@@ -172,6 +180,19 @@ export class PS1Post {
           c = mix(c, vec3(0.6, 0.0, 0.0), clamp(uHurt * 0.35 + uLow * 0.25 * (1.0 - vig), 0.0, 0.6));
           c = mix(c, vec3(1.0, 0.95, 0.85), uFlash);
           c = mix(c, c * vec3(0.8, 0.95, 1.15), uSlow);
+          if(uWake < 1.0){
+            // Grayscale tube with two displaced monochrome exposures.
+            float focus = 1.0-smoothstep(.22,.96,uWake);
+            vec3 weights = vec3(.299,.587,.114);
+            float red = dot(toSRGB(max(leftSample,0.)),weights);
+            float blue = dot(toSRGB(max(rightSample,0.)),weights);
+            vec3 fringe = max(vec3(red-lum,0.,blue-lum),0.);
+            c = mix(c,vec3(lum)*1.2 + fringe*1.65,focus);
+            vec2 aperture=vec2(smoothstep(.01,.14,uWake),.009+smoothstep(.115,.30,uWake));
+            vec2 mask=1.-smoothstep(aperture,aperture+3./uRes,abs(q)*2.);
+            float beam=smoothstep(.0,.05,uWake)*(1.-smoothstep(.105,.16,uWake));
+            c=smoothstep(.0,.025,uWake)*mask.x*mask.y*mix(c,vec3(.82,.95,1.),beam);
+          }
           // 15-бит + Байер
           float d = bayer(px) * uDither;
           c = floor(c * 31.0 + 0.5 + d) / 31.0;

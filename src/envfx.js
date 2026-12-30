@@ -45,7 +45,7 @@ export function initEnv(room, zoneId) {
   const rng = makeRng((((room.cell && room.cell.seed) >>> 0) + 4242) >>> 0);
   const a = rng() * Math.PI * 2;
   E = { g, room, rng, t: 0, wind: new THREE.Vector2(Math.cos(a), Math.sin(a)), sets: [], drips: [], pours: [], hw: room.hw || 20, hd: room.hd || 20 };
-  const dk = !room.indoor && DEBRIS[zoneId]; if (dk) initDebris(dk[0], dk[1]);
+  const dk = !room.indoor && room.cell?.tplName !== 'pro_road' && DEBRIS[zoneId]; if (dk) initDebris(dk[0], dk[1]);
   initWater(room);
 }
 

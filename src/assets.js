@@ -1,5 +1,7 @@
 // Загрузка GLB: героиня, андроиды, мебель Kenney, оружие. Всё переводится на PS1-материалы.
 import * as THREE from 'three';
+import { loadDevices } from './hackmodels.js';
+import { loadMultitool } from './multitool.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ps1ify } from './ps1.js';
 import { addDeathKneel } from './poses.js';
@@ -50,6 +52,14 @@ export async function loadAll(progress = () => { }) {
   // Санко с лицом для диалогов (dialogue-faces/Sanko.glb — та же модель + материал лица); если нет — обычная
   let girl; try { girl = await load('assets/dialogue-faces/Sanko.glb'); } catch (e) { girl = await load('assets/hooded_girl.glb'); } convert(girl.scene); ASSETS.girl = { scene: girl.scene, clips: clipsByName(girl.animations) }; addDeathKneel(ASSETS.girl); tick('героиня');
   try {
+    const printer=await load('assets/enemies/K07.glb');
+    convert(printer.scene);ASSETS.printer=printer.scene;
+  } catch(e) { console.warn('K07',e); }
+  try {
+    const city=await load('assets/enemies/CityRig.glb');
+    convert(city.scene);ASSETS.cityWing=city.scene;
+  } catch(e) { console.warn('CityRig',e); }
+  try {
     const guard=await load('assets/enemies/Guardian.glb');
     convert(guard.scene); ASSETS.guardian=guard.scene;
   } catch(e) { console.warn('Guardian',e); }
@@ -60,6 +70,7 @@ export async function loadAll(progress = () => { }) {
   // турель и граната — модели автора (FF/turret.zip, FF/grenade.zip, 2026-12-02)
   try { const g = await load('assets/enemies/Turret.glb'); convert(g.scene); ASSETS.turret = g.scene; } catch (e) { console.warn('turret', e); }
   try { const g = await load('assets/shaker.glb'); convert(g.scene); ASSETS.shaker = g.scene; } catch (e) { console.warn('shaker', e); }
+  [ASSETS.multitool] = await Promise.all([loadMultitool(),loadDevices(loader)]);
   try { const g = await load('assets/grenade.glb'); convert(g.scene); ASSETS.grenade = g.scene; } catch (e) { console.warn('grenade', e); }
   await Promise.all(ANDROIDS.map(async (n) => {
     try { const g = await load(`assets/enemies/${n}.glb`); convert(g.scene); ASSETS.enemies[n] = { scene: g.scene, clips: clipsByName(g.animations) }; } catch (e) { console.warn('enemy', n, e); }
@@ -114,14 +125,17 @@ export async function loadAll(progress = () => { }) {
     for (const child of [...cl.scene.children]) { convert(child, { detail: 'noise' }); clubMats(child); child.position.set(0, 0, 0); child.rotation.set(0, 0, 0); ASSETS.furniture[child.name] = child; ASSETS.furnSize[child.name] = new THREE.Box3().setFromObject(child).getSize(new THREE.Vector3()); }
   } catch (e) { console.warn('club.glb', e); }
   // стойка диджея — модель автора (docs/club_insomnia.md): лицом в +Z, в метрах. Опору ставим в центр низа сами.
-  // Файла нет — props.js рисует на её месте контур-заглушку
   try {
     const dj = await load('assets/club/dj_booth.glb'), root = new THREE.Group(); root.name = 'club_dj_booth';
     convert(dj.scene); clubMats(dj.scene); root.add(dj.scene);
     const bb = new THREE.Box3().setFromObject(root), c = bb.getCenter(new THREE.Vector3());
     dj.scene.position.set(-c.x, -bb.min.y, -c.z);
     ASSETS.furniture.club_dj_booth = root; ASSETS.furnSize.club_dj_booth = bb.getSize(new THREE.Vector3());
-  } catch (e) { /* модели автора ещё нет */ }
+  } catch (e) { console.warn('dj_booth.glb', e); }
+  try {
+    const dj = await load('assets/club/dj.glb');
+    convert(dj.scene); ASSETS.clubDJ = dj.scene;
+  } catch (e) { console.warn('club/dj.glb', e); }
   tick('мебель');
   const w = await load('assets/weapons.glb');
   for (const child of w.scene.children) { convert(child); ASSETS.weapons[child.name] = child; }
@@ -152,6 +166,19 @@ export async function loadAll(progress = () => { }) {
   const arms=await load('assets/sidearms.glb');
   convert(arms.scene);
   for(const id of ['pistol','epistol']) ASSETS.guns[id]=arms.scene.getObjectByName(id);
+  const [shotgun,dbl,lmg]=await Promise.all([load('assets/shotgun.glb'),load('assets/dbl.glb'),load('assets/lmg.glb')]);
+  convert(lmg.scene);
+  ASSETS.guns.lmg=lmg.scene.getObjectByName('lmg');
+  convert(dbl.scene);
+  ASSETS.guns.dbl=dbl.scene.getObjectByName('dbl');
+  convert(shotgun.scene);
+  ASSETS.guns.shotgun=shotgun.scene.getObjectByName('shotgun');
+  const carbine=await load('assets/carbine.glb');
+  convert(carbine.scene);
+  ASSETS.guns.carbine=carbine.scene.getObjectByName('carbine');
+  const electric=await load('assets/electric.glb');
+  convert(electric.scene);
+  for(const id of ['railgun','eshotgun']) ASSETS.guns[id]=electric.scene.getObjectByName(id);
   ASSETS.cyberkatana = custom.scene.getObjectByName('cyberkatana');
   tick('оружие');
 }

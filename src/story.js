@@ -1,15 +1,17 @@
 // Сюжет: сцены, камера, проигрыватель диалогов. Реплики, задания и правила — в данных (game/data/story.json, редактор — story.html),
 // движок условий и заданий — storydata.js. Состояние — в мете рейдов: m.story = { intro, q, debt, fails, bosses, pending, track, flags, rules }.
-// Начало игры: обучающий рейд → отряд ДРЁМЫ → Шустрила находит Санко → депо (диалоги intro_rescue, intro_depot).
+// Пролог: трасса, водосброс, встреча с Шустрилой на старой ветке и intro_depot.
 // Реплики — ЧЕРНОВИК по пунктам автора (docs/intro_script.md), ждут правки.
+import { lolaLine, lolaScreen, tvOn } from './lola.js';
 import * as THREE from 'three';
 import { W, emit } from './state.js';
+import { SKILL_COST } from './skill-info.js';
 import { input } from './input.js';
 import { hud } from './hud.js';
 import { audio } from './audio.js';
 import { loadRaid, saveRaid } from './raid.js';
 import { hubState, modLv, hasRes, addRes } from './hideout.js';
-import { spawnResident } from './shop.js';
+import { spawnResident, hangakuAtBar } from './shop.js';
 import { newUid, autoPlace } from './loot.js';
 import { GROUPS } from './physics.js';
 import { kitPanel } from './pixui.js';
@@ -141,20 +143,52 @@ function say(who, text, o = {}) {
     dlgEl.dataset.plate = 'none';   // имя прямо во вкладке, без плашки с рамкой (автор)
     dlgEl.innerHTML = `<div class="ktitle"><span class="cineName" style="color:${col}">${who}</span></div><div class="cineLine"><span class="cineTxt"></span></div>`;
     const line = dlgEl.querySelector('.cineTxt'); kitPanel(dlgEl);
-    const draw = () => { line.innerHTML = `${text.slice(0, n)}${done ? '<span class="cineNext"></span>' : ''}`; };
+    const draw = () => { line.innerHTML = `${text.slice(0, n)}${done && !o.autoSec ? '<span class="cineNext"></span>' : ''}`; };
     if (npc) npc.talk = Math.max(1.2, text.length * 0.045);
-    const fin = () => { if (o.noWait) { cine.next = null; res(); } };   // ответы появляются сразу, без лишнего нажатия
-    const speak = audio.dialogue(o.key, text, o.pitch, 14);
+    const fin = () => { npc?.speakVowel?.(null); if (o.noWait) { cine.next = null; res(); } };   // ответы появляются сразу, без лишнего нажатия
+    // A broken-off interjection starts on the first beat, even with a leading ellipsis.
+    const speak = audio.dialogue(o.key, o.rushed ? text.replace(/^…/, ' ') : text, o.pitch, 14);
     let clock = 0;
+    if(o.key==='pda')lolaLine(+o.autoSec||speak?.seconds||text.length*.014,o.emo);
     if (npc && speak) npc.talk = speak.seconds;
-    const tick = globalThis.setInterval(() => { clock += 2; n = speak ? speak.visible(clock) : clock; if (n >= text.length) { n = text.length; done = true; globalThis.clearInterval(tick); fin(); } draw(); if (speak) speak(clock); else if (n % 6 === 0 && audio.ready) audio.play('btn0', { vol: 0.08, rev: 0, rate: o.hero ? 1.2 : 1.5 }); }, 28);
+    const tick = globalThis.setInterval(() => { clock += 2; n = speak ? speak.visible(clock) : clock; if (n >= text.length) { n = text.length; done = true; globalThis.clearInterval(tick); fin(); } draw(); if (speak) { const vowel=speak(clock); if(!done && vowel)npc?.speakVowel?.(vowel); } else if(npc?.speakVowel && clock%10===0)npc.speakVowel(['A','O','EI'][clock/10%3]); else if (n % 6 === 0 && audio.ready) audio.play('btn0', { vol: 0.08, rev: 0, rate: o.hero ? 1.2 : 1.5 }); }, 28);
     draw();
+    let call;
+    if(o.key==='pda' && o.autoSec>0){
+      dlgEl.style.display='none';
+      if(o.radio){
+        call=lolaScreen();
+        call.c.style.cssText='position:fixed;right:4%;bottom:22%;width:min(39vw,55vh);z-index:10000;pointer-events:none;image-rendering:pixelated';
+        document.body.append(call.c); tvOn(call.c);
+        const start=performance.now();
+        call.draw(text,0,o.emo);
+        cine.tasks.push(()=>{
+          if(!call.c.isConnected)return false;
+          call.draw(text,(performance.now()-start)/1000,o.emo);
+          return true;
+        });
+      }
+    }
+    if (+o.autoSec > 0) {
+      const finish = () => {
+        globalThis.clearTimeout(timer); globalThis.clearInterval(tick); call?.c.remove();
+        dlgEl.style.display = 'none';
+        cine.next = cine.skipNow = null;
+        if (npc) {npc.talk = 0; npc.speakVowel?.(null);}
+        res();
+      };
+      const timer = o.trackTimed?null:globalThis.setTimeout(finish, o.autoSec * 1000);
+      cine.next = () => { n = text.length; done = true; globalThis.clearInterval(tick); draw(); };
+      cine.skipNow = finish;
+      return;
+    }
     cine.next = () => { if (!done) { n = text.length; done = true; globalThis.clearInterval(tick); draw(); if (npc) npc.talk = 0.4; fin(); return; } globalThis.clearInterval(tick); cine.next = null; dlgEl.style.display = 'none'; if (npc) npc.talk = 0; res(); };
-    cine.skipNow = () => { globalThis.clearInterval(tick); dlgEl.style.display = 'none'; res(); };
+    cine.skipNow = () => { npc?.speakVowel?.(null); globalThis.clearInterval(tick); dlgEl.style.display = 'none'; res(); };
   });
 }
 // подпись поверх игры (не останавливает бой): голос ДРЁМЫ по рации
 export function caption(who, text, sec = 5) {
+  if(who==='pda')lolaLine(sec);
   const c = STORY.chars[who] || {}; audio.greet(who, text, c.voice); capEl.innerHTML = `<span class="cineName" style="color:${c.col || '#fff'};font-size:var(--t1)">${c.nm || who}</span> ${text}`; capEl.style.display = 'block';
   caption.until = performance.now() + sec * 1000;
   globalThis.clearTimeout(caption.t); caption.t = globalThis.setTimeout(() => { capEl.style.display = 'none'; }, sec * 1000);
@@ -172,11 +206,11 @@ addEventListener('keydown', (e) => {
     const n = cine.pick.n, d = e.code.match(/^Digit([1-9])$/);
     if (d && +d[1] <= n) { e.preventDefault(); e.stopImmediatePropagation(); cine.pick.done(+d[1] - 1); return; }
     if (['ArrowDown', 'KeyS', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); cine.pick.move(e.code === 'ArrowDown' || e.code === 'KeyS' ? 1 : -1); return; }
-    if (['KeyE', 'Space', 'Enter'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); cine.pick.done(cine.pick.i); return; }
+    if (input.matches('use', e.code) || ['Space', 'Enter'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); cine.pick.done(cine.pick.i); return; }
     if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); cine.pick.done(n - 1); return; }   // Esc — последний вариант («Пока»)
   }
   if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); cine.skip = true; if (cine.skipNow) cine.skipNow(); return; }
-  if (['KeyE', 'Space', 'Enter'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (cine.next) cine.next(); }
+  if (input.matches('use', e.code) || ['Space', 'Enter'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (cine.next) cine.next(); }
 }, true);
 addEventListener('mousedown', () => { if (cine && cine.next && !cine.pick) cine.next(); });
 
@@ -301,11 +335,20 @@ function dxEnd() {
 }
 W.cineTick = (dt) => {
   if (!cine) return;
+  if(cine.trackClock)dt=cine.trackClock();
   if (cine.tasks && cine.tasks.length) cine.tasks = cine.tasks.filter((f) => f(dt));   // катсцена: ходьба, повороты, взгляды
   const c = cine.cam; if (!c) return;
   c.t += dt; const k = c.dur > 0 ? Math.min(1, c.t / c.dur) : 1, e = k * k * (3 - 2 * k);
-  V.lerpVectors(c.from, c.to, e); c.lookNow.lerpVectors(c.lookFrom, c.look, e);
-  W.camera.position.copy(V); W.camera.lookAt(c.lookNow);
+  if(c.path){
+    // Position and gaze share knot times. Slow only at the ends of the flight.
+    const u=k<.1?5*k*k/.9:k>.9?1-5*(1-k)**2/.9:(k-.05)/.9;
+    c.path.getPoint(u,V);c.gaze.getPoint(u,c.lookNow);
+  }else{
+    V.lerpVectors(c.from, c.to, e); c.lookNow.lerpVectors(c.lookFrom, c.look, e);
+  }
+  W.camera.position.copy(V);
+  if(c.followHero)c.lookNow.copy(W.player.group.position).y+=.72;
+  W.camera.lookAt(c.lookNow);
   if (c.fovTo) { const f = c.fovFrom + (c.fovTo - c.fovFrom) * e; if (Math.abs(W.camera.fov - f) > 1e-3) { W.camera.fov = f; W.camera.updateProjectionMatrix(); } }
 };
 function begin() {
@@ -403,58 +446,59 @@ function faceToFace(v, d = 1.4) {
 export async function startIntro(o = {}) {
   W.storyPreview = !!o.preview;
   begin(); fadeEl.style.transition = 'none'; fadeEl.style.opacity = 1;
-  await card('2050 год', 'Десять лет после Великого Сна', 3.2);
-  emit('storyStartTutorial');
-  cine = null; document.body.classList.remove('letterbox', 'cine');
-  await new Promise((r) => globalThis.setTimeout(r, 600)); fade(0, 1.4);
+
+  emit('storyStartTutorial',true);
+  W.mode='cine'; input.unlock();
+  if(W.run.lesson.unavailable)return W.hooks.finishLesson(true);
+  cine.skip=false;
+  if(W.room.cell.panorama){
+    try { await playCut('pro_city',{inside:true}); }
+    finally { emit('finishPanorama'); }
+  }
+  if(W.room.cell.tplName==='pro_road')await playCut('pro_depart',{inside:true});
+  end();
   if (!W.storyPreview) { const m = loadRaid(); S(m).intro = 'raid'; saveRaid(m); }
 }
-// подсказки обучающего рейда по комнатам — tutorial.js (W.hooks.tutorialRoom, W.hooks.tutorialTick)
-// засада и бой с непобедимым боссом: голос ДРЁМЫ по рации (game.js: dreamSquad, tutorialBoss)
-W.hooks.dreamRadio = (n) => {
-  const D = dlgOf('radio_drema'); if (!D) return;
-  let id = D.start; for (let i = 0; i < n && id; i++) id = D.nodes[id] && D.nodes[id].next;
-  const node = id && D.nodes[id]; if (node) caption(speaker(D, node.who).key, textOf(loadRaid(), node), 6);
-};
-
-// 2) Санко остановлена → Шустрила находит её → уносит в ветку метро → депо
-// тело без сознания — лёжа на спине, руки вдоль тела (poses.js LieRest; нет — конец DeathBack). Гибель в бою — на колени
-// (DeathKneel), а сцены, где Санко находят (спасение в обучении), ставились под лежащее тело — переводим, пока экран чёрный
-function layDown(P) {
-  const rig = P && P.rig, nm = rig && rig.actions.LieRest ? 'LieRest' : 'DeathBack', a = rig && rig.actions[nm]; if (!a) return;
-  rig.play(nm, { hold: true, fadeIn: 0 }); rig.dead = true;
-  for (const x of Object.values(rig.actions)) if (x !== a) x.setEffectiveWeight(0);
-  if (rig.special) rig.special.setEffectiveWeight(0);
-  a.setEffectiveWeight(1); a.time = a.getClip().duration; if (rig.over) rig.over.t = rig.over.dur;
-  rig.mixer.update(0); rig.root.updateMatrixWorld(true); if (rig.resetCloak) rig.resetCloak();
-}
-W.hooks.tutorialDied = async () => {
+W.hooks.bridgeCut = async () => {
   begin();
-  await fade(1, 1.6);
-  layDown(W.player);
-  // поле пустое: враги, босс, их ловушки, пули и обломки (game.js clearFight); старый способ — если хука нет
-  if (W.hooks.clearFight) W.hooks.clearFight(); else { for (const e of W.enemies.slice()) { try { e.remove(); } catch (er) { } } W.enemies.length = 0; W.boss = null; hud.boss && hud.boss(null); }
-  capEl.style.display = 'none';
-  await sleep(1.2);
-  const p = W.player.pos.clone();
-  // тело лежит от таза к голове; Шустрила встаёт сбоку, у груди, лицом к Санко
-  const H = headOf(true) || p.clone(), ax = H.clone().sub(p).setY(0); if (ax.lengthSq() < 0.01) ax.set(1, 0, 0); ax.normalize();
-  const chest = p.clone().addScaledVector(ax, 0.55), perp = new THREE.Vector3(ax.z, 0, -ax.x);
-  let sx = chest.x + perp.x * 0.9, sz = chest.z + perp.z * 0.9;
-  if (!spotOk(sx, sz, 0.45)) { sx = chest.x - perp.x * 0.9; sz = chest.z - perp.z * 0.9; }
-  if (!spotOk(sx, sz, 0.45)) ({ x: sx, z: sz } = besideSpot(chest, 0.95));
-  const v = spawnResident(W.room, { x: sx, z: sz, rot: Math.atan2(chest.x - sx, chest.z - sz), model: 'Mora', id: 'shoha' });
-  v.rig.update(0);
-  // камера — по другую сторону тела от Шустрилы, низко: тело на переднем плане, Шустрила над ним
-  const look = new THREE.Vector3((chest.x * 2 + sx) / 3, 0.7, (chest.z * 2 + sz) / 3);
-  const cam = camAround(look, [2.4, 2.0, 2.9], 0.95, (x, z) => Math.hypot(x - sx, z - sz));
-  shot(cam, look, 0); shot(cam.clone().lerp(look, 0.18).setY(1.15), look.clone().setY(0.8), 9);
-  await fade(0, 1.8);
-  await playDialogue('intro_rescue', v, { establish: true });
-  await fade(1, 1.6);
-  await card('Заброшенная ветка метро', 'Депо', 2.6);
-  emit('storyEnterHub', { at: 'junk' });   // main.js: депо без музыки меню и без подсказок
-  W.mode = 'cine'; input.unlock();
+  await playCut('pro_jump',{inside:true});
+  emit('underBridge');
+  if(W.room.cell.tplName==='pro_pipe'){
+    W.room.landed=true;
+    await playCut('pro_land',{inside:true});
+  }
+  end();
+};
+W.hooks.tutorialDied = () => {
+  if(!W.run?.tutorial)return;
+  emit('storyStartTutorial');
+};
+W.hooks.finishLesson = async (skip=false) => {
+  const run=W.run;
+  if(!run?.tutorial || run.lesson.finishing)return;
+  run.lesson.finishing=true;
+  emit('hideLesson');
+  begin();
+  if(!skip)await playCut('pro_depot',{inside:true});
+  await fade(1,.4);
+  if(!W.storyPreview){
+    const m=loadRaid(), st=S(m);
+    if(!st.prologuePaid){
+      const skills=m.sankoSkills ||= {};
+      let xp=run.meta.sankoXP+(run.lesson.terminal?0:1500);
+      for(const id of ['athletics','oneHand']){
+        if(!run.meta.sankoSkills[id])xp-=SKILL_COST[id][0];
+        skills[id]=Math.max(skills[id]||0,1);
+      }
+      m.sankoXP=(m.sankoXP||0)+Math.max(0,xp);
+      st.prologuePaid=true;
+    }
+    delete st.prologue;
+    saveRaid(m);
+  }
+  emit('storyEnterHub',{at:'junk'});
+  W.mode='cine';input.unlock();
+  cine.skip=false;
   await hubIntro();
 };
 
@@ -550,7 +594,11 @@ export function cutXform(C, F, toWorld = true) {
   const pt = (p) => P(F, p[0], p[1]).map(r2);
   for (const A of Object.values(D.actors || {})) { if (A.at) A.at = pt(A.at); if (A.rot != null) A.rot = rr(A.rot); }
   for (const s of D.steps || []) {
-    if (s.t === 'shot' && s.pos && s.look) { const p = pt([s.pos[0], s.pos[2]]), l = pt([s.look[0], s.look[2]]); s.pos = [p[0], s.pos[1], p[1]]; s.look = [l[0], s.look[1], l[1]]; }
+    if (s.t === 'shot' && s.pos && s.look) {
+      for(const v of [s.pos,s.look,...(s.via||[]).flat()]){
+        const [x,z]=pt([v[0],v[2]]);v[0]=x;v[2]=z;
+      }
+    }
     else if (s.t === 'move') { if (s.to) s.to = pt(s.to); if (s.rot != null && s.rot !== '') s.rot = rr(s.rot); }
     else if (s.t === 'turn' && !s.face && s.rot != null && s.rot !== '') s.rot = rr(s.rot);
   }
@@ -606,10 +654,49 @@ W.hooks.cutZones = () => {
   }
 };
 // босс появился: система координат арены и катсцена «перед боем» (пока она идёт, бой стоит)
+W.hooks.hangakuDefeat=()=>{
+  const m=loadRaid(),story=initStory(m);
+  (story.flags ||= {}).hangaku_rematch=true;
+  saveRaid(m);W.run.meta=m;
+};
 W.hooks.storyBossSpawn = (b) => {
   if (!W.room || !b) return; W.room.cutFrame = bossFrame(b, W.player && W.player.pos);
   if (!raidOk()) return;
-  const id = pickCut('boss:' + b.id, 'boss_intro'); if (id) later(0.15, () => playCut(id));
+  const id = b.takano&&W.test?.room&&cutOf('takano_intro')?'takano_intro':pickCut('boss:' + b.id, 'boss_intro');
+  if(b.id==='club_free'){
+    if(!id){b.def.nm='Хангаку';music.brawl(false);}
+    else if(id==='club_brawl'||id==='club_rematch'){
+      if(id==='club_rematch')b.def.nm='Хангаку';
+      const desk=W.room.props.find(o=>o.id==='club_dj_booth');
+      if(desk) W.room.cutFrame.a=desk.rot;
+      b.clubIntro=true;
+    }
+  }
+  if(b.takano&&!id)music.takano(false);
+  if(id)later(b.takano||b.clubIntro?0:.15,()=>{
+    if(W.boss!==b||b.dead)return;
+    if(!cine)playCut(id,{preview:!!((b.takano||b.clubIntro)&&(W.test||W.cutTest))});
+    else if(b.clubIntro){b.clubIntro=false; music.brawl(false);}
+  });
+};
+// The duel has already been settled. Keep the yielded actor out of combat and the boss HUD.
+W.hooks.clubAfterFight=async b=>{
+  const room=W.room;
+  if(!room || !b.yielded || cine || !cutOf('club_after') || W.player.dead)return;
+  const entry=W.player.pos.clone(), yaw=W.player.yaw, origin=b.pos.clone(), oldFrame=room.cutFrame;
+  b.def.nm='Хангаку';
+  const desk=room.props.find(o=>o.id==='club_dj_booth');
+  if(desk){
+    room.cutFrame={ox:desk.x+Math.sin(desk.rot)*6.4,oz:desk.z+Math.cos(desk.rot)*6.4,a:desk.rot};
+    b.pos.y=W.player.pos.y=.33;
+  }
+  room.clubActor=b;
+  try {await playCut('club_after',{preview:!!W.test});}
+  finally {
+    room.clubActor=null;room.cutFrame=oldFrame;
+    b.speakVowel?.(null);b.pos.copy(origin);b.group.position.copy(origin);
+    if(W.room===room){hangakuAtBar(room,b);W.player.enterRoom(entry,yaw);W.player.camYaw=yaw;W.player.camPos.copy(entry).add(new THREE.Vector3(-Math.sin(yaw)*2.5,1.7,-Math.cos(yaw)*2.5));}
+  }
 };
 const angLerp = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
 const rotOf = (v) => (v === W.player || v.isBoss ? v.yaw : v.rot || 0);
@@ -632,7 +719,7 @@ function headPos(v) { if (v === W.player) return headOf(true); if (v.isBoss) ret
 export function cutCast(C) {
   const K = { cast: {}, spawned: [], saved: [] };
   for (const [key, A] of Object.entries(C.actors || {})) {
-    let v = key === 'hero' ? W.player : key === 'boss' ? (W.boss && !W.boss.dead ? W.boss : null) : residentOf(key);
+    let v = key === 'hero' ? W.player : key === 'boss' ? (W.room.clubActor || (W.boss && !W.boss.dead ? W.boss : null)) : residentOf(key);
     if (!v && key === 'boss') continue;
     if (!v) {
       const ch = STORY.chars[key]; if (!ch || !ch.model) continue;
@@ -650,12 +737,12 @@ export function cutUncast(K) {
   for (const v of K.spawned) { v.group.removeFromParent(); const R = (W.room && W.room.residents) || []; const i = R.indexOf(v); if (i >= 0) R.splice(i, 1); delete K.cast[v.id]; }
   for (const [v, p, r] of K.saved) cutPlace(v, p.x, p.z, r);
   // босс остаётся, где его оставила сцена: тело физики — туда же
-  const b = K.cast.boss; if (b && b.isBoss) { b.cutWalk = 0; if (b.vel) b.vel.set(0, 0, 0); if (b.ch && W.phys) { try { W.phys.removeCharacter(b.ch); } catch (e) { } b.ch = W.phys.character(b.pos.x, 1, b.pos.z, Math.min(1, b.radius), Math.max(0.3, b.height / 2 - b.radius), GROUPS.char); } }
+  const b = K.cast.boss; if (b && b.isBoss && !b.yielded) { b.cutWalk = 0; if (b.vel) b.vel.set(0, 0, 0); if (b.ch && W.phys) { try { W.phys.removeCharacter(b.ch); } catch (e) { } b.ch = W.phys.character(b.pos.x, 1, b.pos.z, Math.min(1, b.radius), Math.max(0.3, b.height / 2 - b.radius), GROUPS.char); } }
   W.cineLook = null;
 }
 // двигаются и меняют позы только актёры сцены (их вернут на места); остальные жильцы могут лишь говорить и быть собеседницей
 const actorOf = (K, key) => (!key ? null : key === 'hero' ? W.player : K.cast[key] || null);
-const voiceOf = (who) => (who === 'boss' ? { nm: (W.boss && W.boss.def.nm) || 'Босс', col: '#ff7a5a' } : STORY.chars[who] || { nm: who });
+const voiceOf = (who) => (who === 'boss' ? { nm: (W.room?.clubActor||W.boss)?.def.nm || 'Босс', col: '#ff7a5a' } : STORY.chars[who] || { nm: who });
 // fast — шаг без ожидания: просмотр «с шага» в редакторе проматывает всё до него
 async function cutStep(s, K, fast) {
   const v = actorOf(K, s.who);
@@ -664,6 +751,12 @@ async function cutStep(s, K, fast) {
       if (!s.pos || !s.look) return;
       cine.lastWho = null;   // следующая реплика «через плечо» поставит свой план
       shot(new THREE.Vector3(...s.pos), new THREE.Vector3(...s.look), fast ? 0 : +s.dur || 0, +s.fov || null);
+      cine.cam.followHero=!!s.followHero;
+      if(s.via?.length && cine.cam.dur){
+        const c=cine.cam;
+        const curve=(a,i,b)=>new THREE.CatmullRomCurve3([a,...s.via.map(pair=>new THREE.Vector3(...pair[i])),b]);
+        c.path=curve(c.from,0,c.to);c.gaze=curve(c.lookFrom,1,c.look);
+      }
       if (!fast && s.wait && s.dur > 0) await sleep(+s.dur);
       return;
     }
@@ -677,7 +770,7 @@ async function cutStep(s, K, fast) {
         if (!cine) { res(); return false; }
         t += cine.skip ? 1e9 : dt; const k = Math.min(1, t / dur);
         if (k >= 1) { cutPlace(v, tx, tz, endRot, false); setWalk(v, 0); res(); return false; }
-        cutPlace(v, fx + (tx - fx) * k, fz + (tz - fz) * k, angLerp(r0, head, Math.min(1, t / 0.35)), false); setWalk(v, s.run ? 1 : 0.3);
+        cutPlace(v, fx + (tx - fx) * k, fz + (tz - fz) * k, angLerp(r0, s.backward ? endRot : head, Math.min(1, t / 0.35)), false); setWalk(v, (s.backward && v === W.player ? -1 : 1) * (s.run ? 1 : 0.3));
         return true;
       }));
       if (s.wait !== false) await done;
@@ -704,13 +797,14 @@ async function cutStep(s, K, fast) {
     }
     case 'line': {
       if (fast) return;
+      if(s.introduces && W.boss?.id==='club_free')W.boss.def.nm='Хангаку';
       const who = s.who || 'hero', ch = voiceOf(who), hero = who === 'hero';
       if (s.cam === 'dx') {   // через плечо: Санко и собеседница
         const other = hero ? actorOf(K, s.to) || residentOf(s.to) : v || residentOf(who);
         if (other && other !== W.player && cine.npc !== other) { cine.npc = other; dxBegin(); }
         else if (other && !cine.dx) dxBegin();
       }
-      await say(ch.nm || who, fill(loadRaid(), s.text || ''), { key: who, pitch: ch.voice, npc: v || (hero ? W.player : residentOf(who)), emo: s.emo || 'neutral', col: ch.col, role: ch.role, hero, shot: s.cam === 'dx' ? undefined : false });
+      await say(s.speaker || ch.nm || who, fill(loadRaid(), s.text || ''), { autoSec: +s.autoSec || 0, radio:!!s.radio, rushed:s.rushed, trackTimed:s.trackTimed, key: who==='boss'&&W.boss?.takano?'takano':who==='boss'&&v?.id==='club_free'?'hangaku':who, pitch: ch.voice, npc: v || (hero ? W.player : residentOf(who)), emo: s.emo || 'neutral', col: ch.col, role: ch.role, hero, shot: s.cam === 'dx' ? undefined : false });
       return;
     }
     case 'dialogue': {
@@ -720,7 +814,17 @@ async function cutStep(s, K, fast) {
       K.post.push(...await playDialogue(s.id, nv));
       return;
     }
-    case 'wait': if (!fast) await sleep(+s.sec || 1); return;
+    case 'wait':
+      if (fast || cine.skip) return;
+      if (s.gameTime) {
+        let left = +s.sec;
+        await new Promise(resolve => cine.tasks.push(dt => {
+          left -= dt;
+          if (!cine.skip && left > 0) return true;
+          resolve(); return false;
+        }));
+      } else await sleep(+s.sec || 1);
+      return;
     case 'fade': if (fast) { fadeEl.style.transition = 'none'; fadeEl.style.opacity = s.to ? 1 : 0; } else await fade(s.to ? 1 : 0, +s.dur || 0.8); return;
     case 'card': if (!fast) await card(s.text || '', s.sub || '', +s.dur || 2.6); return;
     case 'sound': if (!fast && s.name && audio.ready) audio.play(s.name, { vol: +s.vol || 0.8 }); return;
@@ -739,24 +843,78 @@ export async function playCut(id, o = {}) {
   const C0 = o.data || cutOf(id); if (!C0 || !W.room || !W.player || (cine && !o.inside)) return null;
   const C = o.world ? C0 : cutXform(C0, cutFrame(C0.where));
   const prevPrev = W.storyPreview; if (o.preview) W.storyPreview = true;
-  if (!o.preview && id && !o.data) markSeen(id);
+  if (!o.preview && id && !o.data && !W.run?.tutorial) markSeen(id);
   // враги (кроме босса) уходят: после боя — по умолчанию
   if (o.clear ?? C.clear ?? (C.on === 'boss_dead')) { const keep = W.enemies.filter((e) => e.isBoss); for (const e of W.enemies) if (!e.isBoss) { try { e.remove(); } catch (er) { } } W.enemies.length = 0; W.enemies.push(...keep); clearProjectiles(); }
   if (!o.inside) begin();
   const fov0 = W.camera.fov; cine.tasks = []; cine.looks = {}; cine.cam = null;
+  const intro=id==='takano_intro'&&W.boss?.takano;
+  const entry=intro&&W.player.pos.clone();
+  const rematch=id==='club_rematch'&&W.boss?.id==='club_free';
+  const brawl=(id==='club_brawl'||rematch)&&W.boss?.id==='club_free';
+  if(brawl){W.player.pos.y=W.boss.pos.y;W.boss.clubIntro=true;}
   const K = cutCast(C); K.post = [];
+  const stage=intro?intro.introStage(entry):W.hooks.lessonStage?.(id,K.cast);
+  if(stage)cine.tasks.push(stage.tick);
+  // Sample the music cursor rather than accumulating the capped physics timestep.
+  const sync=(intro||brawl)&&!rematch&&!o.editor&&!o.from;
+  let elapsed=0,deadline=0;
+  if(sync){
+    const el=brawl?music.brawl(true):music.takano(true);
+    let last=performance.now(),stalled=0,fallback=!el;
+    cine.trackClock=()=>{
+      const now=performance.now(),delta=(now-last)/1000;
+      last=now;
+      const cursor=el?.currentTime||0;
+      stalled=cursor>elapsed?0:stalled+delta;
+      if(cursor>0&&!el.error&&stalled<4)fallback=false;
+      else if(stalled>5||el?.error)fallback=true;
+      const old=elapsed;
+      elapsed=fallback?elapsed+Math.min(delta,.1):Math.max(elapsed,cursor);
+      return elapsed-old;
+    };
+  }
   // взгляды следят за головой цели
   cine.tasks.push(() => { if (!cine) return false; for (const [w, a] of Object.entries(cine.looks || {})) { if (!a) continue; const v = actorOf(K, w), t = actorOf(K, a); if (!v || !t) continue; const hp = headPos(t); if (v === W.player) W.cineLook = hp; else v.lookTarget = hp; } return true; });
   const steps = (C.steps || []).filter((s) => s && !s.off), from = Math.min(o.from || 0, steps.length);
   // экран чёрный (после рейда), а затемнения в сцене нет — проявить
-  if (+fadeEl.style.opacity > 0.5 && !steps.some((s) => s.t === 'fade')) fade(0, 1.4);
+  if (id!=='pro_city' && +fadeEl.style.opacity > 0.5 && !steps.some((s) => s.t === 'fade')) fade(0, 1.4);
   for (let i = 0; i < steps.length; i++) {
     if (!cine) break;
-    try { await cutStep(steps[i], K, i < from); } catch (e) { console.error('катсцена', id, i, e); }
+    try {
+      const s=steps[i];
+      if(!cine.skip)stage?.cue?.(s);
+      if(sync&&cine.skip)break;
+      if(sync&&(s.t==='wait'||s.t==='line'&&s.autoSec)){
+        deadline+=+(s.autoSec||s.sec);
+        const line=s.t==='line'?cutStep({...s,trackTimed:true},K,false):null;
+        await new Promise(resolve=>cine.tasks.push(()=>{
+          if(!cine.skip&&elapsed+1e-6<deadline)return true;
+          if(line)cine.skipNow?.();
+          resolve();return false;
+        }));
+        if(line)await line;
+      }else await cutStep(s,K,i<from);
+    }catch(e){console.error('катсцена',id,i,e);}
   }
   if (cine) { cine.tasks.length = 0; cine.looks = {}; }
+  if(sync){
+    music.finishIntro(cine.skip||music.decks?.[music.di]?.el.currentTime<(brawl?55.95:47.95));
+    cine.trackClock=null;
+  }
+  if(rematch&&!o.editor){audio.syn('clank',{vol:.9});music.brawl(false);}
+  if(brawl){W.boss.clubIntro=false;W.boss.def.nm='Хангаку';W.boss.speakVowel?.(null);}
+  stage?.dispose();
   cutUncast(K);
-  W.player.enterRoom(W.player.pos.clone(), W.player.yaw);   // физика — туда, где Санко осталась
+  if(intro){
+    const b=intro.b;
+    W.phys.placeCharacter(b.ch,b.pos.x,b.pos.y+b.height/2,b.pos.z);
+    const p=W.player;
+    p.pos.copy(entry);p.group.position.copy(entry);
+    p.yaw=Math.atan2(b.pos.x-entry.x,b.pos.z-entry.z);
+    p.camPitch=Math.atan2(b.pos.y-entry.y,Math.max(1,Math.hypot(entry.x-b.pos.x,entry.z-b.pos.z)));
+  }
+  if(!W.room?.clubActor)W.player.enterRoom(W.player.pos.clone(), W.player.yaw);   // физика — туда, где Санко осталась
   if (!o.inside) end({ keep: !!o.editor });
   W.camera.fov = fov0; W.camera.updateProjectionMatrix();
   W.storyPreview = prevPrev;

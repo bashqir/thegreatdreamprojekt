@@ -70,15 +70,20 @@ export function clearGibs() { for (const r of live) if (!r.removed) r.life = Mat
 // разобрать врага на детали; true — разобран (модель спрятана), false — нечем (тогда обычная смерть)
 export function gibEnemy(e, o = {}) {
   const guardian=e.guardian?.rig?.mesh;
-  const root = guardian || (e.rig ? e.rig.root : e.model); if (!root || !W.phys || !W.room) return false;
+  const root = guardian || e.cityWing?.root || (e.rig ? e.rig.root : e.model); if (!root || !W.phys || !W.room) return false;
   if (liveRoom !== W.room) { live = []; liveRoom = W.room; }
+  if(e.cityWing){
+    e.group.updateMatrixWorld(true);
+    e.cityWing.light.visible=false;
+  }
   if(guardian){
     e.group.updateMatrixWorld(true);
     guardian.material.emissive.setHex(0);
   }
   root.updateMatrixWorld(true); if (e.gun) e.gun.updateMatrixWorld(true);
   const parts = [];
-  root.traverse((m) => { if (!m.isMesh || !m.visible || m.material?.transparent && m.material.opacity < 0.5) return; if (m.isSkinnedMesh) bakeSkinned(m, parts, !!guardian); else bakeRigid(m, parts); });
+  root.traverse((m) => { if (!m.isMesh || !m.visible || m.material===e.cityWing?.light || m.material?.transparent && m.material.opacity < 0.5) return; if (m.isSkinnedMesh) bakeSkinned(m, parts, !!guardian); else bakeRigid(m, parts); });
+  if(e.cityWing)e.cityWing.sword.traverse(m=>{if(m.isMesh)bakeRigid(m,parts);});
   if (e.gun && e.gun.visible) e.gun.traverse((m) => { if (m.isMesh) bakeRigid(m, parts); });
   if (!parts.length) return false;
   if(guardian){
@@ -96,7 +101,7 @@ export function gibEnemy(e, o = {}) {
     const half = { type: 'box', hx: Math.max(0.035, sz.x / 2), hy: Math.max(0.035, sz.y / 2), hz: Math.max(0.035, sz.z / 2) };
     if (m.userData.shared) { const ctr = bb.getCenter(new THREE.Vector3()).multiply(m.scale).applyQuaternion(m.quaternion); m.position.add(ctr); m.geometry = m.geometry.clone(); m.geometry.translate(-bb.getCenter(V).x, -bb.getCenter(V).y, -bb.getCenter(V).z); m.userData.shared = false; }
     const rec = W.phys.dynamic(m, half, { groups: GROUPS.debris, life: rand(12, 18), density: 260, rest: 0.22, friction: 0.8, ldamp: 0.12, adamp: 0.35, ccd: blast });
-    if(guardian) rec.onExpire=()=>m.geometry.dispose();
+    if(guardian||e.cityWing) rec.onExpire=()=>m.geometry.dispose();
     rec.baseScale = 1; m.userData.s = [m.scale.x, m.scale.y, m.scale.z];
     // скорость: от центра наружу + по выстрелу + вверх
     const outV = m.position.clone().sub(c); outV.y = Math.max(outV.y, 0) + 0.25; outV.normalize();
@@ -112,6 +117,6 @@ export function gibEnemy(e, o = {}) {
   // лишние детали — старые тают
   live = live.filter((r) => !r.removed);
   for (let i = 0; i < live.length - MAX; i++) live[i].life = Math.min(live[i].life, 0.8);
-  if (W.fx) { W.fx.sparks(c, blast ? 40 : 24, dir, 0xffd080); if(!guardian) W.fx.blood(c, dir, blast ? 22 : 12); W.fx.smoke(c, blast ? 6 : 3); }
+  if (W.fx) { W.fx.sparks(c, blast ? 40 : 24, dir, 0xffd080); if(!guardian&&!e.cityWing) W.fx.blood(c, dir, blast ? 22 : 12); W.fx.smoke(c, blast ? 6 : 3); }
   return true;
 }

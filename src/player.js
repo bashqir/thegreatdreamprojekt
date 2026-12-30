@@ -1,23 +1,31 @@
 // Героиня в плаще: управление, камера через плечо, оружие, кувырок, пинок, урон.
 import { startBlade, bladeMotion, bladeHit, bladePose, resetBlade } from './blade.js';
+import { consumeOne } from './loot.js';
 import { ammoProps } from './ammo.js';
 import * as THREE from 'three';
+import { holdPhone, endHack } from './multitool.js';
 import { W, emit, later } from './state.js';
 import { Rig } from './character.js';
 import { ASSETS, grenadeMesh } from './assets.js';
 import { rangeAt } from './range.js';
 import { kickWindow } from './office-glass.js';
 import { beginDraw, stopDraw, tickDraw, drawPose, drawHand } from './drawanim.js';
+import { electricTick } from './electric.js';
 import { kickSlide, sidearmTick } from './sidearms.js';
-import { GUNS, PROJ, newGun, gunModel, gunMods, effMag, effReload, cylinderPose } from './weapons.js';
+import { GUNS, PROJ, newGun, gunModel, gunMods, effMag, effReload, baseSpread, cylinderPose, gunRank, recoilFactor, HEAVY_FIRE } from './weapons.js';
 import { hitscan, spawnProjectile, damageProp, explode, grenLed } from './combat.js';
 import { GROUPS } from './physics.js';
 import { audio } from './audio.js';
+import { combatStride, prepareStride, resetStride, wallStride } from './combatstride.js';
+import { startDodge, resetDodge, animateDodge } from './dodgepose.js';
+import { flopPose, flopCamera, SLAP } from './fatroll.js';
+import { releaseChicken } from './chicken.js';
 import { input } from './input.js';
 import { blobShadow } from './fx.js';
 import { attachDialogueFace } from './dialogue-faces.js';
 import { Life } from './life.js';
 import { ViewMotion } from './viewmotion.js';
+import { poseM3,pumpSound,shellPlan } from './pump.js';
 import { Reloader, updateDropped, clearDropped } from './reloadanim.js';
 import { windNow } from './gimmicks.js';
 import { rand, pick, clamp, damp, dampAngle, angDiff } from './util.js';
@@ -62,7 +70,7 @@ export function baseStats() {
     critChance: 0.05, critMult: 2, lifesteal: 0, damageReduction: 0, dodge: 0, coinMult: 1, bossDmg: 1, magBonus: 0, reloadMul: 1,
     explosive: 0, priceMult: 1, eMagBonus: 0, bounceBonus: 0, luck: 0, healMul: 1, bombDmgMul: 1, sphereCards: 3,
     firstShotBuff: false, runGun: false, stim: false, baryga: false, adrenaline: false, berserk: false, killstreak: false, revive: false, thorns: false, magnet: false,
-    armorShield: 0, armorShieldMax: 0, bombs: 2, repair: 3, repairMax: 3, hpDropCap: 15, ammoDropCap: 8,
+    armorShield: 0, armorShieldMax: 0, repair: 3, repairMax: 3, hpDropCap: 15, ammoDropCap: 8,
     dashMax: 2, henCount: 0, droneCount: 0,
   });
 }
@@ -103,8 +111,9 @@ const FACE_MOUTHS = ['A', 'O', 'EI', 'MBP', 'U', 'rest'];
 export class Player {
   constructor(stats, slots) {
     this.stats = stats || baseStats();
+    this.applySkills();
     this.slots = slots || { electro: newGun('epistol'), primary: newGun('pistol'), secondary: null };
-    this.active = 'primary';
+    this.active = this.slots.primary ? 'primary' : this.slots.secondary ? 'secondary' : this.slots.electro ? 'electro' : 'primary';
     this.rig = new Rig(ASSETS.girl, { cloak: true, ownMaterials: true, hero: true });
     // лицо: моргает, в диалогах шевелит губами (talk > 0), морщится от боли
     this.face = null; try { this.face = attachDialogueFace(this.rig.root); } catch (e) { this.face = null; }
@@ -130,14 +139,31 @@ export class Player {
     try { this.fp = localStorage.getItem('hood_fp') === '1'; } catch (e) { this.fp = false; }
     this.equip(this.active, true);
   }
+  applySkills() {
+    const ranks = W.run?.meta?.sankoSkills;
+    const rank = id => clamp(ranks?.[id] | 0, 0, 3);
+    const delta = rank('medicine') - (this.medicine || 0);
+    this.stats.repairMax += delta;
+    this.stats.repair += delta;
+    this.stats.healMul += .1 * delta;
+    this.medicine = rank('medicine');
+    this.athletics = rank('athletics');
+    this.awareness = rank('awareness');
+    this.running = rank('run');
+    this.stats.training = {oneHand:rank('oneHand'),medium:rank('medium'),heavy:rank('heavy')};
+    const g = this.slots && this.gun();
+    if (g && !!this.akimboObj !== gunMods(g,this.stats).akimbo) this.equip(this.active,true);
+  }
   get hp() { return this.stats.hp; } set hp(v) { this.stats.hp = v; }
   get maxHp() { return this.stats.maxHp; }
-  gun() { return this.slots[this.active]; }
+  weaponAt(slot) { return slot==='pack' ? this.packGun : this.slots[slot]; }
+  gun() { return this.weaponAt(this.active); }
   // ---------------------------------------------------------------- спавн в комнате
   enterRoom(pos, yaw) {
     this.pulseShot=null;
     resetBlade(this);
     this.sprinting = false; this.sprintTime = 0;
+    this.wallT = this.wallSide = this.wallLean = 0;
     this.rammed.clear();
     if (this.reloader?.held) W.scene.add(this.reloader.held);
     clearDropped();   // гильзы и магазины прошлой комнаты
@@ -162,9 +188,17 @@ export class Player {
     return { head: this.headPos(), headR: 0.13, caps: [[this.pos.clone().setY(this.pos.y + 0.25), this.pos.clone().setY(this.pos.y + 1.2), 0.27]] };
   }
   // ---------------------------------------------------------------- оружие
+  clearQuickItem() {
+    if (!this.quickItem) return;
+    this.quickItem.node?.removeFromParent();
+    if(this.quickItem.sword && !this.blade && this.bladeFx) this.bladeFx.obj.visible=false;
+    this.quickItem=null;
+    this.showGun(!this._scoped && this.parkour?.kind!=='climb');
+  }
   equip(slot, silent = false) {
-    const g = this.slots[slot]; if (!g) return;
+    const g = this.weaponAt(slot); if (!g) return;
     this.pulseShot=null;
+    if (!silent || this._drawGun!==g) this.clearQuickItem();
     const fresh = !silent || this._drawGun !== g;
     this._drawGun = g;
     stopDraw(this);
@@ -173,42 +207,104 @@ export class Player {
     if (this.gunObj) { W.scene && W.scene.remove(this.gunObj); }
     if (this.akimboObj) { W.scene && W.scene.remove(this.akimboObj); this.akimboObj = null; }
     const m = gunModel(g.id); this.gunObj = m.obj; this.gunInfo = m.info; this.gunId = g.id; this.viewMotion.equip(g.id,m.obj);
-    if (gunMods(g).akimbo) { const m2 = gunModel(g.id); this.akimboObj = m2.obj; }
+    if (gunMods(g,this.stats).akimbo) { const m2 = gunModel(g.id); this.akimboObj = m2.obj; }
     if (W.scene) { W.scene.add(this.gunObj); if (this.akimboObj) W.scene.add(this.akimboObj); }
     if (g.reloading && !this.akimboObj) this.reloader.start(g);
     this.updateSidearms(g,0);
     this.drawT = fresh ? 0.35 : 0;
     if (fresh && (!W.run?.hub || this.inRange)) beginDraw(this);
-    if (!silent) { audio.play(GUNS[g.id].draw || 'gun_draw', { vol: 0.7 }); emit('hud'); }
+    if (!silent) {
+      if(g.id==='shotgun')audio.shotgun('draw',.46);
+      else audio.play(GUNS[g.id].draw || 'gun_draw', { vol: 0.7 });
+      emit('hud');
+    }
   }
   cycle(dir) {
-    const order = ['primary', 'secondary', 'electro'].filter((k) => this.slots[k]);
-    const i = order.indexOf(this.active); this.equip(order[(i + dir + order.length) % order.length]);
+    this.clearQuickItem();
+    const order = ['primary','secondary','electro'].filter(k=>this.slots[k]);
+    const bag=W.run?.inv?.backpack;
+    if(!W.run?.hub || this.inRange) for(const it of bag?.items||[]) {
+      if(it.id==='gun' && !it.hid && !it.personal && !it.g?.base) order.push(it);
+    }
+    if(!order.length) return;
+    const i=order.indexOf(this.active==='pack'?this.packItem:this.active);
+    const next=order[i<0 ? (dir>0?0:order.length-1) : (i+dir+order.length)%order.length];
+    if(typeof next==='string') this.equip(next);
+    else emit('usePackGun',this,{it:next,G:bag});
   }
   ammoW(type) { return Math.max(1, PROJ[type].weight); }
   get inRange() { return !!(W.run?.hub && rangeAt(W.room,this.pos)); }
   canFire(g) {
     if(W.run?.hub && !this.inRange)return false;
     const d = GUNS[g.id], P = PROJ[d.proj];
-    if (d.mag > 0) return g.loaded > 0;
+    if (g.id==='railgun') {
+      if (!g.ammoMode) return true;
+      const mods=gunMods(g);
+      if (mods.feed) return this.inRange || this.stats.ammo>=P.weight*mods.ammo;
+    }
+    if (d.mag > 0 && !gunMods(g).feed) return g.loaded > 0;
+    if (d.mag > 0) return this.inRange || this.stats.ammo>=this.ammoW(d.proj)*gunMods(g).ammo;
     if (P.electro || this.inRange) return true;
     return this.stats.ammo >= this.ammoW(d.proj) * gunMods(g).ammo * 0.25;
   }
-  startReload(manual = false) {
+  toggleFire() {
+    const g=this.gun();
+    if (!g || !HEAVY_FIRE[g.id] || gunRank(this.stats,g.id)!==3 || this.pulseShot ||
+        g.reloading || (W.run?.hub && !this.inRange)) return;
+    if (g.id==='railgun' && !g.alt && !g.ammoMode) {
+      this.toggleRail();
+      if (!g.installing) return;
+    }
+    g.alt=!g.alt;
+    audio.syn('metal',{vol:.33});
+    emit('hud');
+  }
+  toggleRail() {
+    const g=this.gun();
+    if (g?.id!=='railgun' || g.reloading || this.pulseShot || g.cd>1e-8 ||
+        this.drawT>0 || this.rolling || this.parkour || this.blade || (W.run?.hub && !this.inRange)) return;
+    if (g.ammoMode) {
+      g.ammoMode=false; g.alt=false;
+      emit('hud');
+    } else this.startReload(false,true);
+  }
+  startReload(manual = false, install = false, spent = 0) {
     const g = this.gun();
     if(!g || (W.run?.hub && !this.inRange))return;
     const d = GUNS[g.id];
+    if(this.pulseShot) return;
+    if(d.pump && g.cd>1e-8){g.queueReload=true;return;}
+    if (g.id==='railgun' && (this.pulseShot || (!g.ammoMode && !install))) return;
     if (d.regen || d.mag <= 0 || g.reloading) return;
-    if (g.loaded >= effMag(this.stats,g)) { if(manual) beginDraw(this,true); return; }
+    if (!install && g.loaded >= effMag(this.stats,g)) { if(manual) beginDraw(this,true); return; }
     const P = PROJ[d.proj];
-    if (!this.inRange && !P.electro && this.stats.ammo < this.ammoW(d.proj)) { audio.play('empty', { vol: 0.6 }); emit('toast', 'Нет патронов'); return; }
-    if (gunMods(g).feed) return;
+    const feed=gunMods(g).feed;
+    if (feed && !install) return;
+    if (!spent && !(install && g.loaded && !feed) && !this.inRange && !P.electro && this.stats.ammo < this.ammoW(d.proj)*(feed ? gunMods(g).ammo : 1)) { audio.play('empty', { vol: 0.6 }); emit('toast', 'Нет патронов'); return; }
+    if (install) g.installing=true;
     stopDraw(this);
     g.reloading = true; g.reloadDuration = g.reloadT = effReload(this.stats, g); this.reloading = true;
-    if (!gunMods(g).akimbo) this.reloader.start(g);
-    if ((g.id !== 'civar' && g.id !== 'pistol') || this.akimboObj) audio.play(d.ro || 'bulletout', { vol: 0.8 });
+    if(g.id==='dbl'){
+      g.spent=spent;
+      const need=effMag(this.stats,g)-g.loaded;
+      g.dbLoad=Math.min(2,need,this.inRange ? need : Math.floor(this.stats.ammo/this.ammoW(d.proj)));
+    }
+    if(d.pump){
+      const need=effMag(this.stats,g)-g.loaded;
+      g.shellCount=this.inRange ? need : Math.min(need,Math.floor(this.stats.ammo/this.ammoW(d.proj)));
+      g.shellPlan=shellPlan(g.shellCount);
+      g.reloadT=g.reloadDuration*=.34+.66*g.shellCount/d.mag;
+    }
+    if (!gunMods(g,this.stats).akimbo) this.reloader.start(g);
+    if (!d.pump && g.id!=='dbl' && g.id!=='lmg' && ((g.id !== 'civar' && g.id !== 'carbine' && g.id !== 'pistol') || this.akimboObj)) audio.play(d.ro || 'bulletout', { vol: 0.8 });
     this.reloadMid = false;
     emit('noise', this.pos, 7);
+  }
+  shotSpread(g, mods = gunMods(g)) {
+    const expert = gunRank(this.stats,g.id) === 3;
+    const move = expert && g.id==='smg' ? 1 : this.movementSpread();
+    const aim = this.aimBlend > .5 ? (expert && g.id==='shotgun' ? .3 : .6) : 1;
+    return baseSpread(g.id,this.stats) * this.stats.spreadMul * mods.spread * aim * move;
   }
   movementSpread() {
     if (this.sprinting) return this.stats.runGun ? 1.5 : 2.25;
@@ -216,14 +312,25 @@ export class Player {
   }
   finishReload(g) {
     const d = GUNS[g.id], P = PROJ[d.proj]; const need = effMag(this.stats, g) - g.loaded;
-    if (W.run?.hub || P.electro) g.loaded = effMag(this.stats, g);
-    else { const w = this.ammoW(d.proj); const can = Math.min(need, Math.floor(this.stats.ammo / w)); g.loaded += can; this.stats.ammo -= can * w; }
+    // Повторная установка сохраняет остаток батареи. Пустая заряжается как при R.
+    const reuse=g.installing && (g.loaded>0 || gunMods(g).feed);
+    if (g.installing) { g.installing=false; g.ammoMode=true; }
+    if(g.id==='dbl'){delete g.spent;delete g.dbLoad;}
+    if(d.pump){delete g.shellPlan;delete g.shellCount;}
+    else if (!reuse) {
+      if (W.run?.hub || P.electro) g.loaded = effMag(this.stats, g);
+      else { const w = this.ammoW(d.proj); const can = Math.min(need, Math.floor(this.stats.ammo / w)); g.loaded += can; this.stats.ammo -= can * w; }
+    }
     g.reloading = false; g.firstShot = true;
     if (g === this.gun()) { this.reloading = false; this.reloader.cancel(); }
-    if ((g.id !== 'civar' && g.id !== 'pistol') || this.akimboObj) audio.play(d.ri || 'bulletin', { vol: 0.8 });
+    if (!d.pump && g.id!=='dbl' && g.id!=='lmg' && ((g.id !== 'civar' && g.id !== 'carbine' && g.id !== 'pistol') || this.akimboObj)) audio.play(d.ri || 'bulletin', { vol: 0.8 });
     emit('hud');
   }
   updateSidearms(g,dt) {
+    if(g.id==='railgun' || g.id==='eshotgun') {
+      electricTick(this.gunObj,dt,g,effMag(this.stats,g),this.pulseShot,W);
+      return;
+    }
     if(g.id!=='pistol' && g.id!=='epistol')return;
     const pulse=this.pulseShot, phase=pulse ? pulse.elapsed/pulse.duration : -1;
     const cap=effMag(this.stats,g);
@@ -232,9 +339,13 @@ export class Player {
   }
   fire(dt, pulse=null) {
     const g = this.gun(); if (!g || this.drawT > 0 || this.rolling || this.parkour) return;
-    const d = GUNS[g.id], P = PROJ[d.proj], mods = gunMods(g), S = this.stats;
+    const d = GUNS[g.id], P = PROJ[d.proj], mods = gunMods(g,this.stats), S = this.stats;
+    const expert = gunRank(S,g.id) === 3;
+    const alt = expert && g.alt && HEAVY_FIRE[g.id];
+    const bird = alt && g.id==='chicken';
+    const rail = alt && g.id==='railgun';
     if (g.reloading || (W.run?.hub && !this.inRange)) return;
-    if (!this.canFire(g)) { if (input.pressed('fire')) { audio.play('empty', { vol: 0.6 }); if (d.mag > 0) this.startReload(); } return; }
+    if (!bird && !this.canFire(g)) { if (input.pressed('fire')) { audio.play('empty', { vol: 0.6 }); if (d.mag > 0) this.startReload(); } return; }
     let rate = d.rate * S.fireRateMul * mods.rate;
     if (S.adrenaline && S.hp < S.maxHp * 0.3) rate *= 1.4;
     if (S.runGun && this.speedNow > 1) rate *= 1.15;
@@ -244,7 +355,31 @@ export class Player {
     const ak = !!(mods.akimbo && this.akimboObj);
     if (ak) rate *= 2;
     if (g.cd > 1e-8 || this.pulseShot) return;
-    if(g.id==='epistol' && !pulse){
+    const energy=g.id==='railgun' && !g.ammoMode;
+    // Заряженные ракеты уже оплачены при перезарядке. Остаток цены берём из запаса.
+    let loadedCost=0, reserveCost=0;
+    if (alt) {
+      const rounds = rail ? (mods.feed ? effMag(S,g) : g.loaded) : alt.cost;
+      if (bird) reserveCost=alt.reserve;
+      else {
+        if (d.mag && !mods.feed) loadedCost = g.id==='rocket' ? Math.min(rounds,g.loaded) : rounds;
+        reserveCost = (rounds-loadedCost)*this.ammoW(d.proj)*mods.ammo*(d.mag ? 1 : .25);
+      }
+      if (loadedCost>g.loaded || (!this.inRange && S.ammo<reserveCost)) {
+        if (input.pressed('fire')) audio.play('empty',{vol:.6});
+        if (loadedCost>g.loaded && (this.inRange || S.ammo>=this.ammoW(d.proj))) this.startReload();
+        return;
+      }
+      if (g.id==='rocket' && !pulse) {
+        this.pulseShot={elapsed:0,duration:1};
+        return;
+      }
+    }
+    if(energy && !pulse) {
+      this.pulseShot={elapsed:0,duration:1};
+      return;
+    }
+    if((g.id==='epistol' || g.id==='railgun') && !pulse){
       this.pulseShot={elapsed:0,duration:Math.min(.085,.65/rate)};
       return;
     }
@@ -255,12 +390,26 @@ export class Player {
     }
     // У CivAR учитываем долю кадра, прошедшую после окончания интервала.
     g.cd = 1 / rate - (g.id === 'civar' ? Math.min(g.overrun || 0, .9/rate) : 0);
-    if(pulse)g.cd=Math.max(0,g.cd-pulse.elapsed);
+    if(energy)g.cd=1;
+    else if(pulse)g.cd=Math.max(0,g.cd-pulse.elapsed);
+    if (alt) g.cd = Math.max(g.cd,alt.delay);
+    if(g.id==='railgun')g.coolDuration=g.cd;
     const side = ak && !!this.akSide, fobj = side ? this.akimboObj : this.gunObj;   // side — второй ствол, в другой руке; первым бьёт основной
     if (ak) this.akSide = !side;
-    // боеприпас
-    if (d.mag > 0) { if (!mods.feed) g.loaded--; else if(!this.inRange) { const w = this.ammoW(d.proj) * mods.ammo; if (this.stats.ammo < w) return; this.stats.ammo -= w; } }
-    else if (!P.electro && !this.inRange) this.stats.ammo = Math.max(0, this.stats.ammo - this.ammoW(d.proj) * mods.ammo * 0.25);
+    const barrels=g.id==='dbl' && (mods.feed ? this.inRange || S.ammo>=2*this.ammoW(d.proj)*mods.ammo : g.loaded>=2) ? 2 : 1;
+    const rounds = barrels;
+    if (alt) {
+      g.loaded -= loadedCost;
+      if (!this.inRange && reserveCost) S.ammo-=reserveCost;
+    } else if (!energy) {
+      if (d.mag > 0 && !mods.feed) g.loaded-=rounds;
+      else if (!this.inRange && (d.mag > 0 || !P.electro)) {
+        const cost=this.ammoW(d.proj)*mods.ammo*rounds*(d.mag>0 ? 1 : .25);
+        if (d.mag>0 && S.ammo<cost) return;
+        S.ammo=Math.max(0,S.ammo-cost);
+      }
+    }
+    const shotColor=g.id==='railgun' && g.ammoMode ? 0xb48cff : P.col;
     const muz0 = fobj.localToWorld(this.gunInfo.muz.clone());   // настоящее дуло выстрелившего ствола — для вспышки
     let muz = muz0.clone();
     const aimPt = W.aimPoint || muz.clone().add(this.aimDir.clone().multiplyScalar(20));
@@ -274,31 +423,53 @@ export class Player {
     }
     this.lastShotFrom = muz.clone();   // для отладки: откуда ушёл выстрел
     const base = aimPt.clone().sub(muz).normalize();
-    let spread = d.spread * S.spreadMul * mods.spread * (this.aimBlend > 0.5 ? 0.6 : 1) * this.movementSpread();
+    const spread = this.shotSpread(g, mods) * (alt ? .25 : 1);
     const pellets = d.pellets + (d.pellets > 1 || S.pelletBonus ? S.pelletBonus : 0) * 1;
-    let dmg = P.dmg * S.damage * mods.dmg;
+    let dmg = P.dmg * S.damage * mods.dmg * (alt ? alt.damage : 1);
+    let extraPierce = alt?.pierce || 0;
+    if (expert) {
+      if (g.id==='carbine' && g.firstShot) dmg *= 2;
+      if (g.id==='eshotgun') extraPierce += 2;
+      if (g.id==='civar') {
+        g.burst = W.time - (g.burstTime ?? -1) > .35 ? 1 : g.burst+1;
+        g.burstTime = W.time;
+        if (g.burst <= 3) extraPierce++;
+      }
+    }
     if (S.berserk && S.hp < S.maxHp * 0.3) dmg *= 1.4;
     if (S.killstreak) dmg *= 1 + Math.min(0.5, this.streak * 0.05);
     let crit = S.critChance + mods.crit; if (S.firstShotBuff && g.firstShot) crit = 1;
     g.firstShot = false; this.lastShotT = W.time;
-    const n = pellets;
+    if (bird) releaseChicken(this,dmg*.12);
+    const n = pellets*(alt ? alt.count : barrels);
     for (let i = 0; i < n; i++) {
       const dir = base.clone();
+      if (alt && n>1) dir.applyAxisAngle(new THREE.Vector3(0,1,0),alt.fan*(2*i/(n-1)-1));
       if (spread > 0) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * spread; const up = new THREE.Vector3(0, 1, 0); const right = new THREE.Vector3().crossVectors(dir, up).normalize(); const u2 = new THREE.Vector3().crossVectors(right, dir); dir.addScaledVector(right, Math.cos(a) * r).addScaledVector(u2, Math.sin(a) * r).normalize(); }
-      const o = { team: 'player', dmg: dmg, crit, critMult: S.critMult, pierce: S.pierce + (d.pierce || 0) + mods.pierce, bounce: (d.bounce || 0) + S.bounceBonus, source: this, range: S.range * (d.proj === 'rail' ? 2 : 1), push: d.push ?? (d.proj === 'rail' ? 6 : d.pellets > 1 ? 1.5 : 1.2), headMul: 2 };
-      if (P.hitscan) hitscan(muz, dir, { ...o, beam: !!P.beam, col: P.col, tracerChance: d.pellets > 1 ? 0.5 : 0.9 });
-      else spawnProjectile(d.proj, muz.clone(), dir, { ...o, speed: P.spd, areaMul: 1 + S.explosive * 0.3, dmg: dmg });
+      const o = { team: 'player', dmg: dmg, crit, critMult: S.critMult, pierce: S.pierce + (d.pierce || 0) + mods.pierce + extraPierce, bounce: (d.bounce || 0) + S.bounceBonus, source: this, range: S.range * (d.proj === 'rail' ? 2 : 1), push: d.push ?? (d.proj === 'rail' ? 6 : d.pellets > 1 ? 1.5 : 1.2), headMul: expert && g.id==='sniper' ? 4 : 2 };
+      if (rail) {
+        o.ricochetRail=true;
+        o.bounce+=mods.feed ? effMag(S,g) : loadedCost;
+      }
+      if (expert && g.id==='dbl' && barrels===2) o.push *= 3;
+      if (P.hitscan) hitscan(muz, dir, { ...o, beam: !!P.beam, col: shotColor, tracerChance: d.pellets > 1 ? 0.5 : 0.9 });
+      else spawnProjectile(d.proj, muz.clone(), dir, { ...o, speed: P.spd * (expert && g.id==='xbow' ? 2 : alt?.speed || 1), areaMul: (1 + S.explosive * 0.3) * (alt?.radius || 1), dmg });
       if (S.explosive && P.hitscan && Math.random() < 0.35) { const h = W.phys.ray(muz, dir, 40, GROUPS.rayWorld); if (h) explode(h.point.clone().addScaledVector(h.normal, .2), 1.2 + S.explosive, dmg * 0.6, 'player', { selfMul: 0.2 }); }
     }
     // звук, вспышка, отдача
     audio.cue(g.id, d.snd, { vol: 0.95, important: true, jit: 0.05, rate: d.sndRate });
-    if (d.proj === 'bullet' || d.proj === 'rifle') setTimeout(() => audio.syn('tink', { pos: this.pos.clone().add(new THREE.Vector3(rand(-.5, .5), 0.05, rand(-.5, .5))), vol: 0.4 }), rand(250, 500));
+    if (!d.pump && g.id!=='dbl' && (d.proj === 'bullet' || d.proj === 'rifle')) setTimeout(() => audio.syn('tink', { pos: this.pos.clone().add(new THREE.Vector3(rand(-.5, .5), 0.05, rand(-.5, .5))), vol: 0.4 }), rand(250, 500));
     // от первого лица дуло у самого глаза — вспышка меньше, иначе закрывает весь экран
-    if (W.fx) { const fk = this.fp ? (this.aimBlend > 0.5 ? 0.22 : 0.4) : 1; W.fx.flash(muz0, (d.proj === 'fire' ? 0.2 : 0.45 + d.pellets * 0.04) * fk, 0.05, P.col); W.fx.light(muz0, P.col, 3 * (this.fp ? 0.5 : 1), 6, 0.06); if (P.hitscan && !this.fp) W.fx.smoke(muz0, 1, 0x7a7a7a); }
-    const kick = d.kick ?? { pistol: .55, ricochet: .95, smg: .24, lmg: .3, shotgun: 1.7, dbl: 2.4, carbine: .9, sniper: 2.3, railgun: 2.1, rocket: 1.8, xbow: .55, chicken: .9, flamer: .04, epistol: .3, eshotgun: .9 }[g.id] ?? .6;
+    if (W.fx) { const fk = this.fp ? (this.aimBlend > 0.5 ? 0.22 : 0.4) : 1; W.fx.flash(muz0, (d.proj === 'fire' ? 0.2 : 0.45 + d.pellets * 0.04) * fk, 0.05, shotColor); W.fx.light(muz0, shotColor, 3 * (this.fp ? 0.5 : 1), 6, 0.06); if (P.hitscan && !this.fp) W.fx.smoke(muz0, 1, 0x7a7a7a); }
+    const recoilScale = recoilFactor(S,g.id);
+    const kick = recoilScale * (d.kick ?? { pistol: .55, ricochet: .95, smg: .24, lmg: .3, shotgun: 1.7, dbl: 2.4, carbine: .9, sniper: 2.3, railgun: 2.1, rocket: 1.8, xbow: .55, chicken: .9, flamer: .04, epistol: .3, eshotgun: .9 }[g.id] ?? .6);
     if(g.id==='pistol')kickSlide(fobj);
-    if ((this.fp || g.id==='smg') && !ak) this.viewMotion.fire();
-    this.recoil = Math.min(1.5, this.recoil + kick * 0.5); this.camKick += kick * 0.012;
+    if(d.pump){
+      g.pumpVariant=g.pumpVariant===0?1:0;
+      g.pumpDuration=g.cd;
+      g.queueReload=!mods.feed && g.loaded===0;
+    }else if ((this.fp || g.id==='smg' || g.id==='carbine') && !ak) this.viewMotion.fire();
+    this.recoil = Math.min(g.id==='dbl' ? 2.06 : 1.5, this.recoil + kick * 0.5); this.camKick += kick * 0.012;
     // боковой тычок камеры: у лёгких стволов почти нет, у дробовиков и крупного калибра заметный (каждый ствол — свой kick)
     this.camKickX += (Math.random() - 0.5) * kick * 0.018;
     // толчок самого стрелка назад (GUNS.shove): двустволка, ракетница, крупный калибр отбрасывают на шаг
@@ -307,24 +478,68 @@ export class Player {
     if (ak) { if (side) this.kickB = Math.min(1.5, (this.kickB || 0) + kick * 0.5); else this.kickA = Math.min(1.5, (this.kickA || 0) + kick * 0.5); }
     W.shake = Math.max(W.shake, kick * 0.06);
     // тяжёлые стволы (GUNS.climb) уводят прицел вверх и чуть вбок: доводится в update за десятую долю секунды, обратно — мышью
-    if (d.climb) { this.climbLeft = (this.climbLeft || 0) + d.climb; this.climbYaw = (this.climbYaw || 0) + (Math.random() - 0.5) * d.climb * 0.5; }
+    if (d.climb) { this.climbLeft = (this.climbLeft || 0) + d.climb * recoilScale; this.climbYaw = (this.climbYaw || 0) + (Math.random() - 0.5) * d.climb * recoilScale * 0.5; }
     // у револьвера с барабаном-узлом (Vanquish) барабан выстрелившего ствола доворачивается на камору за его паузу (weapons.js cylinderPose)
     { const C = fobj.userData.cyl; if (C) { C.n = (C.n || 0) + 1; C.dur = C.left = g.cd * (ak ? 2 : 1); } }
     W.room.flushBirds?.(this.pos);
     emit('noise', muz, d.proj === 'xbow' ? 8 : 28);
-    if (!d.regen && d.mag > 0 && g.loaded <= 0) setTimeout(() => { if (this.gun()===g) this.startReload(); }, 120);
-    if (d.pump) setTimeout(() => audio.play('sg_ro', { vol: 0.4, rate: 1.3 }), 320);
+    if(g.id==='dbl' && !mods.feed)this.startReload(false,false,barrels);
+    else if (!bird && !mods.feed && !d.pump && g.id!=='dbl' && !energy && !d.regen && d.mag > 0 && g.loaded <= 0) setTimeout(() => { if (this.gun()===g) this.startReload(); }, 120);
     emit('hud');
   }
   // ---------------------------------------------------------------- кувырок, пинок
+  beginWallRun(want,forward) {
+    if(this.athletics<2 || !this.ch.grounded || this.rolling || this.parkour ||
+       this.pull || this.sitting || want.lengthSq()<.01) return false;
+    const directions=[want.clone().normalize()];
+    if(this.sprinting)for(const side of [-1,1])
+      directions.push(new THREE.Vector3(-forward.z*side,0,forward.x*side));
+    for(const dir of directions){
+      const hit=W.phys.ray(this.chestPos(),dir,1.05,GROUPS.rayStatic);
+      if(!hit || Math.abs(hit.normal.y)>.15 || hit.normal.dot(dir)>-.55)continue;
+      const normal=hit.normal.clone().setY(0).normalize();
+      const high=W.phys.ray(this.chestPos().setY(this.pos.y+1.85),dir,1.12,GROUPS.rayStatic);
+      if(!high || high.normal.dot(normal)<.9)continue;
+      this.wallNormal=normal;
+      this.wallT=this.athletics>=3?5:3;
+      this.wallLaunch=.33;
+      this.wallPhase=0;
+      this.ch.vy=5.8;
+      this.vel.addScaledVector(normal,-this.vel.dot(normal));
+      audio.play('parkour',{vol:.7});
+      return true;
+    }
+    return false;
+  }
+  wallMotion(want,right,speed,dt){
+    const n=this.wallNormal,into=n.clone().negate();
+    const origin=this.chestPos();
+    let hit=W.phys.ray(origin,into,1.12,GROUPS.rayStatic);
+    if(!hit)hit=W.phys.ray(origin.setY(this.pos.y+.45),into,1.12,GROUPS.rayStatic);
+    if(!hit || hit.normal.dot(n)<.9)return null;
+    this.wallSide=into.dot(right);
+    this.wallDistance=hit.toi;
+    const climb=want.dot(into);
+    const along=want.clone().addScaledVector(n,climb).multiplyScalar(Math.min(speed,10));
+    // Pull toward a fixed offset, independent of movement input and aim.
+    const gap=this.ch.radius+.095-hit.toi;
+    along.addScaledVector(n,clamp(gap*12,-4,.8));
+    this.wallLaunch=Math.max(0,this.wallLaunch-dt);
+    const vertical=climb>.15?climb*2.7:climb<-.15?climb*3.1:-.32;
+    this.ch.vy=this.wallLaunch>0?3.6+2.2*this.wallLaunch/.33:damp(this.ch.vy,vertical,14,dt);
+    const motion=Math.hypot(want.length(),this.wallLaunch>0?1:0);
+    this.wallPhase+=dt*Math.min(1,motion)*10;
+    return along;
+  }
   roll(dir) {
     if (this.rolling || this.parkour || this.dashCharges <= 0) return;
     this.dashCharges--; this.dashT = 3;
     // перекатом проходится всё ниже 0,7 м (автор 2026-12-01: «что слишком низко для перепрыгивания — проходимо перекатом»)
     this.ch.ctl.enableAutostep(0.7, 0.04, true);
-    this.rolling = true; this.rollT = this.rollDur = 0.5; this.rollDir.copy(dir.lengthSq() > 0.01 ? dir : this.forward()).setY(0).normalize();
-    this.invuln = Math.max(this.invuln, 0.42);
-    this.rig.play('Roll', { speed: 1.45, fadeIn: 0.04, fadeOut: 0.12 });
+    this.rolling = true; this.rollT = this.rollDur = [.74,.5,.54,.56][this.athletics]; this.rollDir.copy(dir.lengthSq() > 0.01 ? dir : this.forward()).setY(0).normalize();
+    this.invuln = Math.max(this.invuln, [.3,.42,.46,.54][this.athletics]);
+    if (this.athletics) startDodge(this);
+    if (this.athletics < 3) this.rig.play('Roll', { speed: .725 / this.rollDur, fadeIn: 0.04, fadeOut: 0.12 });
     audio.play('roll', { vol: 0.85 });
   }
   // Контакты контроллера читаем до удаления тел. У летающих врагов нет коллайдера.
@@ -365,24 +580,28 @@ export class Player {
       if (pr?.alive && pr.def?.hp && !pr.nobreak && !pr.nest) damageProp(pr, pr.hp, dir, null);
     }
   }
+  slash() {
+    if (!this.quickItem?.sword || !ASSETS.cyberkatana || this.kickCd>0 || this.rolling ||
+        this.blade || this.parkour || this.cook || this.throwT>0 || this.dead || W.run.hub) return;
+    startBlade(this,input.held('sprint') && input.held('up'));
+  }
   kick() {
     if (this.kickCd > 0 || this.rolling) return;
     if (this.blade || this.parkour || this.cook || this.throwT > 0 || this.dead) return;
-    if ((W.run.gear?.melee?.id === 'cyberkatana' || this.stats.katana) && ASSETS.cyberkatana) {
-      startBlade(this,input.held('sprint') && input.held('up')); return;
-    }
+    const kickRoom=W.room;
     this.kickCd = 0.75;
     const power = this.sprinting ? 1.5 : 1;
     this.rig.play('Kick', { speed: 1.6, fadeIn: 0.05 });
     audio.play(pick(['foot_sw1', 'foot_sw2', 'foot_sw3']), { vol: 0.8 });
     setTimeout(() => {
-      const c = this.pos.clone().add(this.forward().multiplyScalar(0.9)).setY(0.8);
+      if(this.dead || W.player!==this || W.room!==kickRoom) return;
+      const c = this.pos.clone().add(this.forward().multiplyScalar(0.9)).setY(this.pos.y+.8);
       let hit = false;
       for (const e of W.enemies) {
         if (e.dead) continue;
         const d = e.pos.distanceTo(c);
         if(d<1.4 && kickWindow(this,e)){hit=true;continue;}
-        if (d < 1.4) { e.damage((22 + this.stats.damage * 0.8) * power, { dir: this.forward(), point: e.chestPos(), push: 10, kind: 'melee' }); if (e.stun !== undefined) e.stun = Math.max(e.stun || 0, 0.6); hit = true; }
+        if (d < 1.4) { e.damage((22 + this.stats.damage * 0.8) * power, { dir: this.forward(), point: e.chestPos(), push: 10, kind: 'melee', counter:'kick' }); if (e.stun !== undefined) e.stun = Math.max(e.stun || 0, 0.6); hit = true; }
       }
       if(!hit)hit=kickWindow(this);
       // пинаем реквизит: стулья летят
@@ -401,9 +620,10 @@ export class Player {
     if (this.invuln > 0 && !o.silent) return;
     if (this.invuln > 0 && o.silent) return;
     const S = this.stats;
-    if (!o.silent && Math.random() < S.dodge) return;   // уклонилась — без надписи (автор)
+    if (!o.silent && !o.rollOnly && Math.random() < S.dodge) return;   // уклонилась — без надписи (автор)
     let d = dmg * (1 - S.damageReduction);
     if (S.armorShield > 0) { const a = Math.min(S.armorShield, d); S.armorShield -= a; d -= a; }
+    if(d>=S.maxHp*.18)this.hitSignal=.32;
     S.hp -= d; this.shieldRegenT = 10; emit('playerHurt', d);
     if (W.hpFloor && W.run && W.run.tutorial && S.hp < S.maxHp * W.hpFloor) S.hp = S.maxHp * W.hpFloor;   // обучение, комната лечения: ниже порога не падает
     // вскрики Санко убраны (были мужские) — при ранении только звук удара
@@ -416,10 +636,16 @@ export class Player {
     }
     emit('hud');
   }
-  heal(n) { const S = this.stats; S.hp = Math.min(S.maxHp, S.hp + n * (S.healMul || 1)); emit('hud'); }
+  heal(n, passive=false) {
+    const S=this.stats, before=S.hp;
+    S.hp=Math.min(S.maxHp,S.hp+n*(S.healMul||1));
+    if(!passive && S.hp>before && !this.healSignal)this.healSignal=.42;
+    emit('hud');
+  }
   die() {
     if (this.reloader) this.reloader.cancel();
     resetBlade(this);
+    endHack(this);
     this.dead = true; this.stats.hp = 0;
     // гибель — оседает на колени и роняет голову (poses.js DeathKneel, решение автора 2026-11-25); нет клипа — прежний
     const dk = this.rig.actions.DeathKneel ? 'DeathKneel' : 'DeathBack';
@@ -449,34 +675,55 @@ export class Player {
     this.recoil = damp(this.recoil, 0, this.gunId === 'civar' ? 14 : 9, dt); this.camKick = damp(this.camKick, 0, 7, dt); this.camKickX = damp(this.camKickX, 0, 7, dt);
     if (this.kickA) this.kickA = damp(this.kickA, 0, 9, dt); if (this.kickB) this.kickB = damp(this.kickB, 0, 9, dt);
     if (this.dashCharges < S.dashMax) { this.dashT -= dt; if (this.dashT <= 0) { this.dashCharges++; this.dashT = 3; emit('hud'); } }
-    if (S.regen || this.regenBoost) this.heal((S.regen + (this.regenBoost || 0)) * dt);
+    if (S.regen || this.regenBoost) this.heal((S.regen + (this.regenBoost || 0)) * dt,true);
     if (S.armorShieldMax > 0) { this.shieldRegenT -= dt; if (this.shieldRegenT <= 0 && S.armorShield < S.armorShieldMax) S.armorShield = Math.min(S.armorShieldMax, S.armorShield + dt * 5); }
     this.streakT -= dt; if (this.streakT <= 0) this.streak = 0;
-    for (const k of ['primary', 'secondary', 'electro']) { const g = this.slots[k]; if (!g) continue;
-      if (g.id === 'civar') g.overrun = k===this.active && g.cd>0 && g.cd<=dt && input.held('fire') ? dt-g.cd : 0;
-      g.cd -= dt; if (k !== this.active) g.spin = 0; }
-    if (this.dead) { this.rig.locomotion(dt, 0, 0, 0); this.rig.update(dt); this.rig.simulateCloak(dt); this.group.position.copy(this.pos); return; }
+    // Keep cooldowns, recharge and reload running for holstered backpack weapons.
+    const weapons=this.tickingGuns ||= [];
+    weapons.length=0;
+    for(const slot of ['primary','secondary','electro']) if(this.slots[slot]) weapons.push(this.slots[slot]);
+    if(W.run?.hub) { if(this.packGun) weapons.push(this.packGun); }
+    else for(const it of W.run?.inv?.backpack?.items||[]) if(it.g) weapons.push(it.g);
+    for(const g of weapons) {
+      if (g.id === 'civar') g.overrun = g===this.gun() && g.cd>0 && g.cd<=dt && input.held('fire') ? dt-g.cd : 0;
+      g.cd -= dt; if (g !== this.gun()) g.spin = 0;
+      if(g.pumpDuration){
+        if(g===this.gun() && !this.dead){
+          const crossed=f=>g.cd<=g.pumpDuration*(1-f/34) && g.cd+dt>g.pumpDuration*(1-f/34);
+          if(crossed(6))pumpSound();
+          if(crossed(14))this.reloader.ejectShell(this.gunObj);
+        }
+        if(g.cd<=1e-8){
+          g.pumpDuration=0;
+          if(g.queueReload && g===this.gun() && !this.dead)this.startReload();
+          g.queueReload=false;
+        }
+      }
+    }
+    if (this.dead) { this.clearQuickItem(); this.rig.locomotion(dt, 0, 0, 0); this.rig.update(dt); this.rig.simulateCloak(dt); this.group.position.copy(this.pos); return; }
     // --- ввод
-    const lk = input.look(); this.camYaw -= lk.x * input.sens; this.camPitch = clamp(this.camPitch - lk.y * input.sens, -1.15, 0.75);
+    const lk = this.hack ? {x:0,y:0} : input.look(); this.camYaw -= lk.x * input.sens; this.camPitch = clamp(this.camPitch - lk.y * input.sens, -1.15, 0.75);
     if (this.climbLeft) {
       const k = Math.min(1, dt * 30), dp = this.climbLeft * k, dy = this.climbYaw * k;
       this.camPitch = clamp(this.camPitch + dp, -1.15, 0.75); this.camYaw += dy; this.climbLeft -= dp; this.climbYaw -= dy;
       if (Math.abs(this.climbLeft) < 1e-4) this.climbLeft = this.climbYaw = 0;
     }
-    const mv = input.move();
+    const mv = this.hack ? {x:0,y:0} : input.move();
+    if (this.hack) this.camPitch = damp(this.camPitch, -.12, 12, dt);
     // cf — вперёд по камере, cr — вправо по камере (взгляд +Z, вверх +Y ⇒ право = −X)
     const cf = new THREE.Vector3(Math.sin(this.camYaw), 0, Math.cos(this.camYaw)), cr = new THREE.Vector3(-cf.z, 0, cf.x);
     // cr указывает влево от камеры (правая рука героини — −X): правее = −cr
     const want = new THREE.Vector3().addScaledVector(cf, mv.y).addScaledVector(cr, mv.x);
     if (want.lengthSq() > 1) want.normalize();
-    this.aiming = input.held('aim') && !this.drawAction;
+    this.aiming = !this.quickItem && !this.hack && input.held('aim') && !this.drawAction;
     this.aimBlend = damp(this.aimBlend, this.aiming ? 1 : 0, 12, dt);
     const sprint = input.held('sprint') && mv.y > 0.3 && !this.aiming && !this.rolling && !this.parkour && !this.pull;
-    this.sprintTime = sprint && this.sprinting ? Math.min(3, this.sprintTime + dt) : 0;
+    this.sprintTime = !sprint ? 0 : this.running === 3 ? 3 :
+      this.sprinting ? Math.min(3, this.sprintTime + dt * (this.running ? 2 : 1)) : 0;
     this.sprinting = sprint;
     const turbo = this.spdT > 0 && this.turboMax > 0;
     const runSpeed = turbo ? this.spdMul + (this.turboMax - this.spdMul) * this.sprintTime / 3
-      : 1.45 * (1 + 0.5 * this.sprintTime / 3);
+      : 1.45 * (1 + 0.5 * this.sprintTime / 3) * [1,1,1.3,1.56][this.running];
     let speed = S.moveSpeed * (this.sprinting ? runSpeed : 1) * (this.aiming ? 0.62 : 1) * (this.slowT > 0 ? 0.55 : 1) * (W.room?.slowAt?.(this.pos) ? 0.6 : 1);
     if (this.stimT > 0) { this.stimT -= dt; speed *= 1.4; }
     if (this.spdT > 0) {
@@ -485,40 +732,68 @@ export class Player {
       if (!this.spdT) { this.rammed.clear(); this.turboMax = 0; }
     }
     // пробел: у препятствия — паркур, иначе кувырок
-    if (!this.blade && input.pressed('roll') && !this.tryParkour(want.lengthSq() > 0.01 ? want : cf)) this.roll(want.lengthSq() > 0.01 ? want : cf);
+    if (this.wallT>0) {
+      this.wallT = !this.pull && !this.blade && !input.pressed('roll') ? Math.max(0,this.wallT-dt) : 0;
+      if(this.wallT<1e-8){ this.wallT=0; this.ch.vy=Math.min(this.ch.vy,0); }
+    } else if (!this.hack && !this.blade && input.pressed('roll')) {
+      const dir = want.lengthSq() > .01 ? want : cf;
+      if (!this.tryParkour(dir) && !this.beginWallRun(want,cf)) this.roll(dir);
+    }
     if (this.rolling || this.parkour) this.sprinting = false;
     const hub = !!(W.run && W.run.hub);   // Пинки и бомбы отключены и в тире.
-    if (input.pressed('kick') && !hub) this.kick();
-    if (input.pressed('reload')) this.startReload(true);
-    // в прицеле Q/E — наклон и плечо камеры (Q — влево, E — вправо), без прицела — смена ствола и «взять»
-    let leanT = 0;
-    if (this.aiming) {
-      if (input.held('swap')) { leanT = -1; this.shoulder = -1; } else if (input.held('use')) { leanT = 1; this.shoulder = 1; }
-    } else if (input.pressed('swap')) this.cycle(1);
-    this.lean = damp(this.lean, leanT, 9, dt);
-    this.shBlend = damp(this.shBlend, this.shoulder, 8, dt);
-    if (input.pressed('fp')) { this.fp = !this.fp; try { localStorage.setItem('hood_fp', this.fp ? '1' : '0'); } catch (e) { } emit('toast', this.fp ? 'Вид от первого лица' : 'Вид от третьего лица'); }
-    if (input.wheel()) this.cycle(input.wheel() > 0 ? 1 : -1);
-    for (const [k, sl] of [['w1', 'primary'], ['w2', 'secondary'], ['w3', 'electro']]) if (input.pressed(k) && this.slots[sl] && this.active !== sl) this.equip(sl);
-    if (!this.blade) this.bombTick(dt, hub);
-    if (input.pressed('heal') && !hub) this.useRepair();
+    if (!this.hack) {
+      if (input.pressed('kick') && !hub) this.kick();
+      if (input.pressed('railMode')) this.toggleRail();
+      else if (input.pressed('altFire')) this.toggleFire();
+      if (!this.quickItem && input.pressed('reload')) this.startReload(true);
+      // в прицеле Q/E — наклон и плечо камеры (Q — влево, E — вправо), без прицела — смена ствола и «взять»
+      let leanT = 0;
+      if (this.aiming) {
+        if (input.held('swap')) { leanT = -1; this.shoulder = -1; } else if (input.held('use')) { leanT = 1; this.shoulder = 1; }
+      } else if (input.pressed('swap')) this.cycle(1);
+      this.lean = damp(this.lean, leanT, 9, dt);
+      this.shBlend = damp(this.shBlend, this.shoulder, 8, dt);
+      if (input.pressed('fp')) { this.fp = !this.fp; try { localStorage.setItem('hood_fp', this.fp ? '1' : '0'); } catch (e) { } emit('toast', this.fp ? 'Вид от первого лица' : 'Вид от третьего лица'); }
+      if (input.wheel()) this.cycle(input.wheel() > 0 ? 1 : -1);
+      W.hooks.hotbar?.(this);
+      if (!this.blade) this.bombTick(dt, hub);
+      if (input.pressed('heal') && !hub) this.useRepair();
+    }
     // --- движение
     const acc = 1 - Math.exp(-dt * (this.rolling ? 20 : 12));
-    let target = want.multiplyScalar(speed);
+    let target = (this.wallT > 0 ? want.clone() : want).multiplyScalar(speed);
     if (this.rolling && !this.parkour) this.tryParkour(this.rollDir, { roll: true });
-    if (this.rolling) { this.rollT -= dt; target = this.rollDir.clone().multiplyScalar(8.5); if (this.rollT <= 0) { this.rolling = false; this.ch.ctl.enableAutostep(0.35, 0.08, true); } }
+    if (this.rolling) {
+      this.rollT -= dt;
+      const impact = this.rollDur * (1-SLAP);
+      if (!this.athletics && !this.parkour && this.rollT <= impact && this.rollT+dt > impact && this.ch.grounded) {
+        audio.syn('thud',{pos:this.pos,vol:.68});
+        W.shake = Math.max(W.shake,.09);
+      }
+      target = this.rollDir.clone().multiplyScalar([4.3,8.5,10,10][this.athletics]);
+      if (this.rollT <= 0) { this.rolling = false; this.ch.ctl.enableAutostep(0.35, 0.08, true); }
+    }
     if (this.pull) { this.pull.t -= dt; const to = this.pull.target.clone().sub(this.pos).setY(0); if (to.length() < 1.6 || this.pull.t <= 0) this.pull = null; else target = to.normalize().multiplyScalar(this.pull.speed); }
+    if(this.wallT>0) {
+      const along=this.wallMotion(want,cr,speed,dt);
+      if(along)target=along;
+      else { this.wallT=0; this.ch.vy=Math.min(this.ch.vy,0); }
+    }
+    this.wallLean = damp(this.wallLean,this.wallT>0 ? this.wallSide : 0,10,dt);
+    // Club patrons impede running, but leave dodges and knockback intact.
+    if(W.room?.crowdDrag && this.ch.grounded && !this.blade?.thrust && !this.rolling) target.multiplyScalar(1-W.room.crowdDrag);
     this.vel.x += (target.x - this.vel.x) * acc; this.vel.z += (target.z - this.vel.z) * acc;
     if (this.knock) { this.vel.add(this.knock); this.knock.multiplyScalar(Math.exp(-dt * 10)); if (this.knock.lengthSq() < 0.01) this.knock = null; }
     bladeMotion(this,dt);
     const prev = this.pos.clone();
     if (this.parkour) this.parkourStep(dt);
     else {
-      this.ch.vy = this.ch.grounded ? -1 : this.ch.vy - 22 * dt;
+      if(this.wallT<=0)this.ch.vy = this.ch.grounded ? -1 : this.ch.vy - 22 * dt;
       // Рывок проходит через персонажей, но останавливается у стен, декора и ворот.
       const lunging = this.blade?.thrust && this.blade.t >= .1 && this.blade.t < .37;
       const n = W.phys.moveCharacter(this.ch, this.vel.x * dt, this.ch.vy * dt, this.vel.z * dt, lunging ? GROUPS.rayMove : GROUPS.player);
       this.pos.set(n.x, n.y - 0.8, n.z);
+      if(this.wallT>0 && this.ch.grounded && this.ch.vy<=0)this.wallT=0;
       bladeHit(this);
       if (this.spdT > 0 && turbo && !hub && !this.rolling && !this.pull && !this.aiming && (mv.x || mv.y)) {
         const impactSpeed = Math.hypot(this.vel.x, this.vel.z);
@@ -565,13 +840,11 @@ export class Player {
       const toC = new THREE.Vector3(this.camPos.x - this.pos.x, 0, this.camPos.z - this.pos.z).normalize(), toK = new THREE.Vector3(mate.pos.x - this.pos.x, 0, mate.pos.z - this.pos.z).normalize();
       toC.addScaledVector(toK, 1.4); danceYaw = Math.atan2(toC.x, toC.z);
     }
-    const tgtYaw = danceYaw !== null ? danceYaw : showOff !== null ? this.camYaw + showOff : this.rolling ? Math.atan2(this.rollDir.x, this.rollDir.z) : this.camYaw;
+    const tgtYaw = danceYaw !== null ? danceYaw : showOff !== null ? this.camYaw + showOff : this.rolling ? (this.athletics && this.dodgePose ? this.dodgePose.yaw : Math.atan2(this.rollDir.x, this.rollDir.z)) : this.camYaw;
     this.yaw = dampAngle(this.yaw, tgtYaw, this.rolling ? 18 : 14, dt);
     // --- стрельба
     const g = this.gun();
-    for (const slot of ['primary', 'secondary', 'electro']) {
-      const current = this.slots[slot];
-      if (!current) continue;
+    for (const current of weapons) {
       if (GUNS[current.id].regen) {
         const cap=effMag(S,current);
         if (current.loaded>=cap) { current.recharge=0; continue; }
@@ -586,13 +859,28 @@ export class Player {
         continue;
       }
       if (!current.reloading) continue;
+      // По таймеру активного слота, один раз независимо от числа проходов IK.
+      if(current.shellPlan){
+        for(const [u,cue] of current.shellPlan.ev){
+          const at=current.reloadDuration*(1-u);
+          if(current.reloadT<=at || current.reloadT-dt>at)continue;
+          if(cue==='insert'){
+            const cost=this.ammoW(GUNS[current.id].proj);
+            if(current.loaded>=effMag(S,current)||(!hub && S.ammo<cost))continue;
+            if(!hub)S.ammo-=cost;
+            current.loaded++;
+            if(current===g)audio.shotgun('insert',.34);
+            emit('hud');
+          }else if(current===g)pumpSound();
+        }
+      }else if(current===g)this.reloader.pouchSound(g,dt);
       current.reloadT -= dt;
-      if (current.reloadT <= 0) this.finishReload(current);
+      if (current.reloadT <= 1e-8) this.finishReload(current);
     }
     if (g) {
       const d = GUNS[g.id];
-      const armed = !hub || this.inRange;
-      const want2 = armed && (d.mode === 'auto' ? input.held('fire') : input.pressed('fire'));
+      const armed = !this.quickItem && !this.blockQuickFire && !this.hack && (!hub || this.inRange);
+      const want2 = armed && (d.pump || g.id==='dbl' ? (input.held('fire')||input.pressed('fire')) : d.mode === 'auto' ? input.held('fire') : input.pressed('fire'));
       if(this.pulseShot){
         const pulse=this.pulseShot;
         pulse.elapsed+=dt;
@@ -639,7 +927,7 @@ export class Player {
   }
   // конец танца: слой гаснет за 0,2 с поверх обычной позы со стволом
   endDance() { this.dancing = false; this.danceOut = 0.25; this.showGun(true); }
-  showGun(v) { v = v && !this._unarmed && !this.blade; if (this.gunObj) this.gunObj.visible = v; if (this.akimboObj) this.akimboObj.visible = v; }
+  showGun(v) { v = v && !this.quickItem && !this.hack && !this._unarmed && !this.blade; if (this.gunObj) this.gunObj.visible = v; if (this.akimboObj) this.akimboObj.visible = v; }
   startSit() {
     this.sitting = true; this.showGun(false);
     if (!this.console) this.console = makeConsole();
@@ -664,6 +952,8 @@ export class Player {
     }
   }
   animate(dt) {
+    resetDodge(this);
+    resetStride(this);
     const rig = this.rig;
     // первое лицо сжимает шею и голову в конце кадра — до анимации возвращаем им размер
     for (const b of [rig.bones.neck, rig.bones.head]) if (b) b.scale.setScalar(1);
@@ -671,12 +961,15 @@ export class Player {
     const f = this.forward(), r = new THREE.Vector3(-f.z, 0, f.x);
     const fw = (this.vel.x * f.x + this.vel.z * f.z) / this.stats.moveSpeed, rt = (this.vel.x * r.x + this.vel.z * r.z) / this.stats.moveSpeed;
     rig.locomotion(dt, fw, rt, Math.hypot(this.vel.x, this.vel.z), { runSpeed: this.stats.moveSpeed, sprint: this.sprinting, twist: true, fall: !!this.parkour || (!this.ch.grounded && this.ch.vy < -6), pose: this.sitting ? 'SitPlay' : undefined });
+    const stride=prepareStride(this,dt,fw,rt);
     rig.update(dt);
     this.fpArms();
     this.bodyLean(dt);
+    combatStride(this,stride);
     this.rollSpin();
+    if(this.wallT>0 && !this.fp)wallStride(this);
     // в Убежище — без оружия: ствол убран, руки свободны, поверх клипов — дыхание и привычки (life.js)
-    const unarmed = !!W.run?.hub && !this.inRange;
+    const unarmed = !this.gun() || (!!W.run?.hub && !this.inRange);
     if (unarmed !== !!this._unarmed) {
       this._unarmed = unarmed;
       if (unarmed) { if (!this.life) this.life = new Life(rig, { role: 'hero' }); } else { this.life = null; rig.restore = null; }
@@ -697,6 +990,8 @@ export class Player {
       if (this.life) this.life.snap();
       if (this.fidget && this.fidget.name === 'Wave') rig.headLook(this.camPos, 0.85, 1.1);
       if (this.fidget && this.fidget.name === 'Toss') this.tossGun();
+    } else if (this.dodgeStowed) {
+      this.showGun(false);
     } else if (unarmed) {
       if (!busy) rig.leanSpine(this.lean * 0.3);
       this.life.update(dt, { still: this.speedNow < 0.4, talking: this.talk > 0, work: false });
@@ -708,7 +1003,7 @@ export class Player {
         this._gunCam=null;
         const u=this.blade.t;
         rig.leanSpine(this.blade.thrust ? -.24*Math.sin(u/.58*Math.PI) : .22*Math.sin(u/.58*Math.PI*2));
-      } else this.holdGun(busy ? 0 : 1, dt);
+      } else if (!this.hack && !this.quickItem) this.holdGun(busy ? 0 : 1, dt);
       // голова смотрит туда же, куда прицел, но в пределах шеи (вниз до 43°, вверх до 37°, вбок до 57°)
       rig.headLook(rig.bones.head.getWorldPosition(new THREE.Vector3()).addScaledVector(this.aimDir, 30), busy ? 0 : 0.85, 1.0);
       // танец только что кончился: слой гаснет поверх позы со стволом, без рывка
@@ -720,6 +1015,7 @@ export class Player {
       }
     }
     this.parkourPose();
+
     // где глаза — после наклонов корпуса и доворота головы, до сжатия шеи: по ним ставится камера от первого лица
     if (rig.bones.head) { this.eyeBase ||= new THREE.Vector3(); rig.bones.head.getWorldPosition(this.eyeBase); }
     // первое лицо: шею и голову (с капюшоном) сжимаем в точку — камера стоит на их месте, тело и руки видно
@@ -752,7 +1048,8 @@ export class Player {
     const edge = this.pos.clone().addScaledVector(d, front.toi).setY(y0 + t0.y);
     const mat = front.owner && front.owner.def ? front.owner.def.mat : null;
     // низкое: ищем, где верх снова уходит к полу — там приземлимся
-    if (t0.y <= 1.7) {
+    // На крышу Колосса нужно подняться и остаться, а не перелететь насквозь.
+    if (t0.y <= 1.7 && t0.h.collider.collisionGroups() !== GROUPS.deck) {
       let top = t0.y, land = null;
       for (let k = 0.41; k <= 3.9; k += 0.25) {
         const t = topAt(k); if (!t) break;
@@ -807,6 +1104,8 @@ export class Player {
     return true;
   }
   startParkour(kind, dir, pts, durs, edge, top, mat) {
+    const factor = [1.55,1,.78,.7][this.athletics];
+    durs = durs.map(t => t * factor);
     this.parkour = { kind, dir, pts, durs, t: 0, dur: durs.reduce((a, b) => a + b, 0), edge, top, mat, contact: false };
     this.vel.set(0, 0, 0); this.sprintCarry = this.sprinting;
     if (kind !== 'rollvault') audio.play('parkour', { vol: 0.75, rate: kind === 'climb' ? 0.9 : 1.05 });
@@ -847,6 +1146,11 @@ export class Player {
     let tilt = 0, pitch = 0;
     if (K.kind === 'vault') { const u = clamp((t - a * 0.4) / (b + a * 0.6), 0, 1); tilt = 0.75 * Math.sin(Math.PI * u); pitch = 0.2 * Math.sin(Math.PI * u); }
     else { const u = clamp((t - a) / b, 0, 1); pitch = 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.1)); }
+    if (K.kind === 'vault') {
+      const phase = Math.PI * t / K.dur;
+      if (this.athletics === 3) { tilt *= 1.8; pitch -= .38 * Math.sin(phase); }
+      if (!this.athletics) { tilt *= .42; pitch += .28 * Math.sin(phase * 3); }
+    }
     const q = yawQ.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, 0, -tilt, 'XYZ')));
     const piv = new THREE.Vector3(0, 0.9, 0);
     rig.root.quaternion.copy(q); rig.root.position.copy(piv).sub(piv.clone().applyQuaternion(q));
@@ -923,11 +1227,20 @@ export class Player {
     rb.quaternion.copy(this.rootRest.q); rb.position.copy(this.rootRest.p);
     // разгон в начале, мягкое торможение в конце; центр поворота опускается вместе с телом и встаёт обратно
     const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2, ang = e * Math.PI * 2;
+    if (this.athletics && this.dodgePose && !this.parkour) {
+      animateDodge(this,u);
+      if(this.athletics===3){
+        this.dodgeStowed=true;
+        this.showGun(false);
+      }
+      return;
+    }
     const hp = 0.5 - 0.06 * Math.sin(Math.PI * u);
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), ang));
     const P = new THREE.Vector3(0, hp, 0);
     rig.root.quaternion.copy(q); rig.root.position.copy(P).sub(P.clone().applyQuaternion(q));
     rig.root.updateMatrixWorld(true);
+    if (!this.athletics && !this.parkour) flopPose(this,u);
   }
   // ствол летит вверх и возвращается в руку (клип Toss: бросок 0.32, поимка 0.75)
   tossGun() {
@@ -960,7 +1273,7 @@ export class Player {
     const d = GUNS[this.gunId];
     const aimPt = W.aimPoint || chest.clone().addScaledVector(this.aimDir, 20);
     const shoulder = rig.bones['upperarm' + main].getWorldPosition(new THREE.Vector3());
-    const oneHand = d.hand && !gunMods(this.gun()).akimbo;
+    const oneHand = d.hand && !gunMods(this.gun(),this.stats).akimbo;
     // точка хвата: перед грудью/у плеча, по линии на точку прицела
     const base = d.shoulder ? shoulder.clone().add(new THREE.Vector3(0, 0.08, 0)) : chest.clone().addScaledVector(side, oneHand ? 0.12 : 0.1).add(new THREE.Vector3(0, oneHand ? 0.06 : -0.02, 0));
     const dir = aimPt.clone().sub(base).normalize();
@@ -969,6 +1282,19 @@ export class Player {
     // опущенное оружие при спринте/кувырке
     const low = chest.clone().addScaledVector(this.forward(), 0.25).addScaledVector(side, 0.15).add(new THREE.Vector3(0, -0.35, 0));
     const lowDir = this.forward().clone().add(new THREE.Vector3(0, -0.6, 0)).normalize();
+    if (!this.fp && this.rolling && !this.athletics && !this.parkour) {
+      // На спине прижать оружие к груди и отвести ствол от пола.
+      const k = clamp((this.pos.y+.87-chest.y)/.55,0,1);
+      low.y += .57*k;
+      lowDir.y += .96*k;
+      lowDir.normalize();
+    }
+    if (!this.fp && this.rolling && this.athletics>0 && !this.parkour) {
+      const tuck=clamp((this.pos.y+1.12-chest.y)/.6,0,1);
+      low.lerp(chest.clone().addScaledVector(side,.1).addScaledVector(this.forward(),.13),tuck);
+      low.y=Math.max(low.y,this.pos.y+.25);
+      lowDir.lerp(this.forward().addScaledVector(sideS,-.7).setY(.16).normalize(),tuck).normalize();
+    }
     pos.lerp(low, 1 - w);
     const look = dir.clone().lerp(lowDir, 1 - w).normalize();
     // от первого лица (автор 2026-12-01: «многие стволы в прицеле закрывают обзор, снайперка тоже, Тройка их странно держит»):
@@ -984,7 +1310,10 @@ export class Player {
       // по его габариту: у автомата магазин вбок, у рельсы и карабина высокий корпус. У бедра — ещё ниже и правее
       const top = this.gunInfo.top || 0.12, half = ((this.gunInfo.size && this.gunInfo.size.x) || 0.08) / 2;
       const sA = Math.max(0.075, half + 0.035), uA = -Math.max(0.16, top + 0.02 + (rear + 0.25) * 0.05);
-      const P = d.shoulder ? [[0.24, -0.1, 0.18], [0.22, -0.06, 0.16]] : oneHand ? [[sA + 0.08, uA - 0.05, 0.34], [sA, uA, 0.4]] : [[sA + 0.08, uA - 0.05, 0.27], [sA, uA, 0.25]];
+      // Затыльник ПП у груди, под нижним краем кадра. При вскидке поднимаем его к плечу.
+      const P = this.gunId==='lmg' ? [[.216,-.367,.315],[.106,-.315,.338]] :
+        this.gunId==='smg' ? [[.106,-.188,.204],[.072,-.157,.205]] :
+        d.shoulder ? [[0.24, -0.1, 0.18], [0.22, -0.06, 0.16]] : oneHand ? [[sA + 0.08, uA - 0.05, 0.34], [sA, uA, 0.4]] : [[sA + 0.08, uA - 0.05, 0.27], [sA, uA, 0.25]];
       const s = P[0][0] + (P[1][0] - P[0][0]) * A, u = P[0][1] + (P[1][1] - P[0][1]) * A, fw = P[0][2] + (P[1][2] - P[0][2]) * A;
       // ствол жёстко на камере. Раньше дистанция решалась от анимированного плеча («на длине руки»), и при шаге
       // или повороте корпуса плечо гуляло — ствол ездил вдоль прицела и выпадал из ладони («за большой палец»).
@@ -1028,6 +1357,9 @@ export class Player {
       this.pairBeat = accent((pairU - 0.39) / 0.48);
     }
     g.position.copy(pos); g.lookAt(pos.clone().add(look));
+    if(this.fp && gg?.id==='smg') {
+      g.rotateY((main==='R'?1:-1)*(.055-.035*this.aimBlend)).rotateX(-.04);
+    }
     if (beat) g.rotateZ((off === 'L' ? 1 : -1) * 0.32 * beat).rotateX(-0.15 * beat);
     if (rp?.rotation) {
       const q=rp.rotation;
@@ -1039,6 +1371,7 @@ export class Player {
     else if (bobK > 0.002) g.rotateZ(Math.cos(this.bobT) * 0.007 * bobK);
     if(this.drawAction && this.akimboObj)this._pairBase=pos.clone();
     if (this.drawAction) drawPose(this,g,off==='L'?1:-1);
+    if(d.pump)poseM3(g,gg,this.drawAction,RL?.st,off==='L'?1:-1,this.fp,this.aimBlend);
     // барабан: камора за выстрел, на перезарядке «барабаном» откидывается из паза и защёлкивается обратно
     cylinderPose(g, RL && RL.st.style === 'cyl' ? ru : -1, dt);
     if (this.akimboObj) cylinderPose(this.akimboObj, -1, dt);
@@ -1067,19 +1400,26 @@ export class Player {
     // иначе ладонь оказывается под стволом и героиня держит пушку за кончик рукояти
     const GT = W.gripTune || GRIP_OFS;
     const grip = g.localToWorld(this.gunInfo.grip.clone().add(GT.r)), sup = g.localToWorld(this.gunInfo.sup.clone().add(GT.l));
+    if(this.fp && gg?.id==='smg') {
+      grip.copy(g.localToWorld(new THREE.Vector3(main==='R'?-.037:.037,-.015,-.069)));
+      sup.copy(g.localToWorld(new THREE.Vector3(main==='R'?.025:-.025,-.008,.159)));
+    }
+    if(this.fp && gg?.id==='railgun') {
+      grip.copy(g.localToWorld(new THREE.Vector3(main==='R'?-.014:.014,.012,-.056)));
+    }
+    if(gg?.id==='shotgun')sup.addScaledVector(new THREE.Vector3(0,0,-1).applyQuaternion(g.quaternion),g.userData.pumpTravel||0);
     const tactical=this.fp && !this.akimboObj && (gg?.id==='pistol'||gg?.id==='epistol');
     if(tactical){
       const sign=main==='R'?1:-1;
       grip.copy(g.localToWorld(new THREE.Vector3(-sign*.021,.008,-.072)));
       sup.copy(g.localToWorld(new THREE.Vector3(sign*.049,-.009,-.047)));
     }
-    if(this.drawAction && !this.akimboObj) drawHand(this,g,sup,off==='L'?1:-1);
-    const pipeReload=RL && gg.id==='smg';
-    if (gg?.id==='smg') {
-      const inner=g.children[0];
-      inner.scale.x=Math.abs(inner.scale.x)*(main==='R'?1:-1);
-      if(pipeReload)grip.copy(RL.pipeHand(ru,g,grip));
+    if(this.drawAction && !this.akimboObj) {
+      if(gg?.id==='smg') drawHand(this,g,main==='R'?grip:sup,-1);
+      else drawHand(this,g,sup,off==='L'?1:-1);
     }
+    const pipeReload=RL && gg.id==='smg';
+    if(pipeReload) RL.pipeHands(ru,g,main==='L'?grip:sup,main==='R'?grip:sup);
     // от первого лица ствол жёстко на камере: тянем руки до рукояти/цевья растяжением, чтобы кисть не отставала
     // от ствола при шаге и повороте корпуса (плечо анимировано и гуляет)
     if (this.fp && !this.akimboObj) {
@@ -1145,7 +1485,9 @@ export class Player {
           const origin = shoulder.getWorldPosition(new THREE.Vector3());
           const [upper, lower] = rig.armLen[off];
           const length = upper + lower;
-          const scale = clamp(Math.max(rig.armK[off], origin.distanceTo(tgt) / length * 1.08), 1, 2.6);
+          // The M249 hand leaves the long foregrip to work close to the receiver.
+          const minimum=gg.id==='lmg' ? 1.45 : rig.armK[off];
+          const scale = clamp(Math.max(minimum, origin.distanceTo(tgt) / length * 1.08), 1, 2.6);
           shoulder.scale.setScalar(scale);
           rig.armK[off] = scale;
           shoulder.updateMatrixWorld(true);
@@ -1264,7 +1606,10 @@ export class Player {
     const right = new THREE.Vector3(-Math.cos(this.camYaw), 0, Math.sin(this.camYaw));
     // плечо (правое/левое) плюс выглядывание при наклоне; при наклоне камера чуть ниже
     // ближе и сбоку, через плечо (автор 2026-12-01: «как в Max Payne, только с видом сбоку»): было 2,7 м за спиной и 0,55 м вбок
-    const dist = 2.05 - sh * 0.95, up = 0.1 - Math.abs(this.lean) * 0.08;
+    const pace = this.sprinting || (this.spdT>0 && this.turboMax)
+      ? clamp((this.speedNow / this.stats.moveSpeed - 1) / 1.175,0,this.turboMax?1.6:1) : 0;
+    this.pullback=damp(this.pullback||0,pace,5,dt);
+    const dist = 1.8 - sh * .7 + .28*this.pullback*(1-sh), up = 0.1 - Math.abs(this.lean) * 0.08;
     const off = (0.7 - sh * 0.1) * this.shBlend + this.lean * 0.22;
     const sdir = right.clone().multiplyScalar(off < 0 ? -1 : 1), side = Math.abs(off);
     const shoulder = pivot.clone().addScaledVector(sdir, side).add(new THREE.Vector3(0, up, 0));
@@ -1278,7 +1623,9 @@ export class Player {
     // потолок
     if (W.room && W.room.indoor) want.y = Math.min(want.y, W.room.H - 0.2);
     if (W.room && W.room.locked) { want.x = clamp(want.x, -W.room.hw + 0.25, W.room.hw - 0.25); want.z = clamp(want.z, -W.room.hd + 0.25, W.room.hd - 0.25); }
-    this.camPos.lerp(want, hit ? 1 : 1 - Math.exp(-dt * 25));
+    // At coffee speeds long camera lag would add another metre of pullback.
+    const follow=25+Math.max(0,this.speedNow-8)*2;
+    this.camPos.lerp(want, hit ? 1 : 1 - Math.exp(-dt * follow));
     cam.position.copy(this.camPos);
     const shake = W.shake; W.shake = damp(W.shake, 0, 6, dt);
     cam.position.x += (Math.random() - 0.5) * shake * 0.15; cam.position.y += (Math.random() - 0.5) * shake * 0.15;
@@ -1337,7 +1684,15 @@ export class Player {
     // чтобы ствол внизу справа оставался в кадре
     const gg = this.gun(), scope = !!(GUNS[this.gunId]?.ads && sh > 0.8 && !(gg && gg.reloading) && !this.rolling && !this.parkour);
     if (scope !== !!this._scoped) { this._scoped = scope; scopeOverlay(scope); this.showGun(!scope && !(this.parkour && this.parkour.kind === 'climb')); }
-    cam.fov = damp(cam.fov, (this.sprinting ? 84 : 78) - sh * (GUNS[this.gunId]?.ads ? 58 : 18), 10, dt); cam.updateProjectionMatrix();
+    const phase = this.rolling ? 1-this.rollT/this.rollDur : this.parkour ? this.parkour.t/this.parkour.dur : 0;
+    const sway = this.athletics===3 ? .23 : !this.athletics ? .085 : 0;
+    if (this.rolling && !this.athletics && !this.parkour) flopCamera(cam,phase);
+    else if(this.rolling && this.athletics && this.dodgePose){
+      const d=this.dodgePose, wave=sway*Math.sin(phase*Math.PI*2);
+      cam.rotateZ(wave*d.side*(d.lateral?1:.32));
+      if(!d.lateral)cam.rotateX(wave*(d.back?1:-1)*.52);
+    } else cam.rotateZ(.14*this.wallLean + sway*Math.sin(phase*Math.PI*2));
+    cam.fov = damp(cam.fov, (this.hack ? 56 : this.sprinting ? 84 : 78) - sh * (GUNS[this.gunId]?.ads ? 58 : 18), 10, dt); cam.updateProjectionMatrix();
     const camDir = new THREE.Vector3(); cam.getWorldDirection(camDir);
     let aimPt = cam.position.clone().addScaledVector(camDir, 60);
     const h = W.phys.rayFine(cam.position.clone().addScaledVector(camDir, 0.35), camDir, 60, GROUPS.rayWorld);
@@ -1346,7 +1701,8 @@ export class Player {
     W.aimPoint = aimPt;
     this.aimDir.copy(camDir);
     // ствол и кисти — на готовую камеру (иначе отстают на кадр от её сдвига при шаге/стрейфе)
-    this.glueGunToCamera(cam);
+    if (this.hack) holdPhone(this, cam);
+    else this.glueGunToCamera(cam);
     audio.setListener(cam.position, camDir);
   }
   // ---------------------------------------------------------------- расходники
@@ -1367,10 +1723,20 @@ export class Player {
     this.cookW = damp(this.cookW, want ? 1 : 0, 15, dt);
     if (!this.cook && this.throwT <= 0 && this.cookW < 0.02) this.cookDrop();
     if (hub || this.dead) { this.throwT = 0; if (this.cook) { this.cook = null; this.cookDrop(); } grenadeUi(null); return; }
-    if (!this.cook && input.pressed('bomb')) {
-      if (W.run.gear?.gadget?.id === 'grenade') { W.run.gear.gadget = null; S.bombs++; }
-      if (S.bombs <= 0) { audio.play('empty', { vol: 0.5 }); return; }
-      this.cook = { t: 0 }; this.cookBlink = 0; this.grenDrawT = 0; audio.syn('metal', { vol: 0.3, pitch: 2.2 }); audio.play('rifleout', { vol: 0.35, rate: 1.8 });
+    const quick = this.quickGrenade;
+    this.quickGrenade = null;
+    if (!this.cook && (quick || input.pressed('bomb'))) {
+      if (quick?.take) quick.take();
+      else if(W.run.gear?.gadget?.id==='grenade') {
+        if(W.run.gear.gadget.n>1) W.run.gear.gadget.n--; else W.run.gear.gadget=null;
+      } else {
+        const grenade=it=>it.id==='grenade' && !it.hid;
+        const G=Object.values(W.run.inv||{}).find(g=>g.items.some(grenade));
+        if(!G) { audio.play('empty',{vol:.5}); return; }
+        consumeOne(G,G.items.find(grenade));
+      }
+      emit('hud');
+      this.cook = { t: 0, key:quick?.key }; this.cookBlink = 0; this.grenDrawT = 0; audio.syn('metal', { vol: 0.3, pitch: 2.2 }); audio.play('rifleout', { vol: 0.35, rate: 1.8 });
       this.cookDrop(); this.cookObj = grenadeMesh(); grenLed(this.cookObj, COOK_LED, 0.42); W.scene.add(this.cookObj);
     }
     if (!this.cook) { grenadeUi(null); return; }
@@ -1381,11 +1747,11 @@ export class Player {
     if (L) { const hz = left < 0.7 ? 10 : left < 1.4 ? 6 : 3.5; this.cookBlink += dt * hz; const on = W.noFlash || this.cookBlink % 1 < 0.45; L.core.visible = on; L.halo.visible = on && !W.noFlash; }
     if (left <= 0) {
       // передержала — в руке
-      this.cook = null; this.cookDrop(); grenadeUi(null); S.bombs = Math.max(0, S.bombs - 1); emit('hud');
+      this.cook = null; this.cookDrop(); grenadeUi(null); emit('hud');
       explode(this.chestPos().addScaledVector(this.forward(), 0.3), PROJ.grenade.area * 1.2, 60 * S.bombDmgMul, 'player', { source: this, selfMul: 1 });
       return;
     }
-    if (!input.held('bomb')) { this.cook = null; this.cookDrop(); grenadeUi(null); this.throwBomb(left); return; }
+    if (!input.held(this.cook.key || 'bomb')) { this.cook = null; this.cookDrop(); grenadeUi(null); this.throwBomb(left); return; }
     grenadeUi(this.predictGrenade(left), left);
   }
   // убрать гранату из руки (бросок, взрыв, смена комнаты)
@@ -1409,8 +1775,7 @@ export class Player {
     return { pts, end: pos.clone(), n: n || new THREE.Vector3(0, 1, 0), r: P.area * 1.2 };
   }
   throwBomb(left = GREN.fuse) {
-    const S = this.stats; if (S.bombs <= 0) { audio.play('empty', { vol: 0.5 }); return; }
-    S.bombs--; emit('hud');
+    const S = this.stats; emit('hud');
     const { from, v } = this.grenadeVel();
     const pj = spawnProjectile('grenade', from, v.clone().normalize(), { team: 'player', dmg: 60 * S.bombDmgMul, speed: v.length(), col: 0x2a2a2a, areaMul: 1.2 });
     pj.vel.copy(v); pj.fuse = Math.max(0.12, left); pj.isBomb = true;
@@ -1421,6 +1786,19 @@ export class Player {
   useRepair() {
     const S = this.stats;
     if (S.repair <= 0) { emit('healFromInv'); return; }   // ремкомплектов нет — аптечка или еда из инвентаря
+    if (this.medicine === 3) {
+      let ally = null, best = 2.4;
+      for (const a of W.allies || []) {
+        if (!a.dead || a.lost || (W.boss?.brawl&&!W.boss.dead)) continue;
+        const d = this.pos.distanceTo(a.pos);
+        if (d < best && W.phys.los(this.chestPos(),a.chestPos(),GROUPS.rayMove)) { ally = a; best = d; }
+      }
+      if (ally) {
+        S.repair--; ally.revive();
+        audio.play('repair',{vol:.9}); W.fx?.ring(ally.pos,1.5,0x60ffb0,.5); emit('hud');
+        return;
+      }
+    }
     if (S.hp >= S.maxHp) return;
     S.repair--; this.heal(35); audio.play('repair', { vol: 0.9 }); W.fx && W.fx.ring(this.pos, 1.5, 0x60ffb0, 0.5);
     if (S.stim) this.stimT = 5;

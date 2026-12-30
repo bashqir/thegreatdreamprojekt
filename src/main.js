@@ -18,7 +18,7 @@ import { initStory, startIntro, storyHubCheck, storyRaidEnd, questLines, debtLef
 import { loadStory, dlgOf, bark, charOf } from './storydata.js';
 import './devmenu.js';
 import './questbook.js';   // книга заданий (J)
-import './tutorial.js';    // обучение «Задворки»: подсказки и комнаты
+import './tutorial.js';    // Пролог и подсказки КПК
 import './nowplaying.js';  // плашка «сейчас играет» у мини-карты
 import { PROJ, GUN_RARITY, RARITY, AFFIXES, DEFECTS } from './weapons.js';
 import {
@@ -30,8 +30,9 @@ import { openInv } from './raidinv.js';
 import { inspectPanel } from './inspect.js';
 import { setHints, HINT } from './hints.js';
 // подсказки управления по экранам (hints.js); склад и прилавки ставят свои в buildStash
-const SCR_HINTS = { routeScr: [HINT.back, HINT.pick], pauseScr: [HINT.resume], settingsScr: [HINT.back], keysScr: [HINT.back], stationScr: [HINT.back], cardScr: [HINT.pick] };
-import { ITEMS, iconURL, setIcon, itemPrice, isGun, isImp, isMod, MOD_RR, itemName, gridValue, newUid, autoPlace, removeItem, KR, kr } from './loot.js';
+const SCR_HINTS = { routeScr: [HINT.back, HINT.pick], pauseScr: [HINT.resume], stationScr: [HINT.back], cardScr: [HINT.pick] };
+import { stackCount, consumeOne, ITEMS, iconURL, setIcon, itemPrice, isGun, isImp, isMod, MOD_RR, itemName, gridValue, newUid, autoPlace, removeItem, KR, kr } from './loot.js';
+import { settingsPanel } from './settings.js';
 import { initTitle } from './title.js';
 import { BUILD } from './build.js';
 import { MenuGlobe } from './menu3d.js';
@@ -57,7 +58,8 @@ const ui = {
 };
 
 // ---------- настройки
-const SET = { sens: 0.0022, inv: false, vol: 0.9, mus: 1, res: 480, fog: 1, hum: 1, fs: true, noflash: false };
+const SETTINGS_DEFAULTS = { sens: 0.0022, inv: false, vol: 0.9, mus: 1, res: 480, fog: 1, hum: 1, fs: true, noflash: false };
+const SET = {...SETTINGS_DEFAULTS};
 try { Object.assign(SET, JSON.parse(localStorage.getItem('hood_set') || '{}')); } catch (e) { }
 SET.res = 480;   // единственное разрешение рендера: ниже картинка режется
 function saveSet() { try { localStorage.setItem('hood_set', JSON.stringify(SET)); } catch (e) { } }
@@ -77,7 +79,7 @@ document.addEventListener('fullscreenchange', () => { const b = document.getElem
 // лавка и терминал в рейде. Инвентарь Tab закрывает сам (raidinv.js). В диалогах, катсценах, выборе находки и после гибели — нет
 const TAB_CLOSES = new Set(['pause', 'hubui', 'dev', 'book', 'shop', 'term', 'evac']);
 addEventListener('keydown', (e) => {
-  if (e.code !== 'Tab' || e.repeat || !TAB_CLOSES.has(W.mode)) return;
+  if ($('settingsScr').classList.contains('on') || e.code !== 'Tab' || e.repeat || !TAB_CLOSES.has(W.mode)) return;
   e.preventDefault(); e.stopImmediatePropagation();
   document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true }));
   for (const k of ['Tab', 'Escape']) { input.hit.delete(k); input.down.delete(k); }
@@ -92,23 +94,15 @@ function applySet() {
   if (audio.setHum) audio.setHum(SET.hum ?? 1);
   if (PS1.height !== SET.res) { PS1.height = SET.res; if (W.refit) W.refit(); }
 }
-function bindSettings() {
-  $('sSens').value = SET.sens; $('sInv').checked = !!SET.inv; $('sVol').value = SET.vol; $('sMus').value = SET.mus; $('sHum').value = SET.hum ?? 1;
-  $('sFog').value = SET.fog; $('sUi').value = String(PIX.mul || 0); $('sFs').checked = SET.fs !== false; $('sNoFlash').checked = !!SET.noflash;
+let setBack = 'menu';
+const bindSettings = settingsPanel(SET, SETTINGS_DEFAULTS, id => {
+  applySet(); saveSet();
+  if (id === 'fs') setFS(SET.fs);
+}, () => ui.click(), () => scr(setBack));
+function openSettings(from,tab='video') {
+  setBack=from;
+  ui.click(); scr('settingsScr'); bindSettings(tab);
 }
-$('sFs').onchange = (e) => { SET.fs = e.target.checked; saveSet(); setFS(SET.fs); ui.click(); };
-$('sSens').oninput = (e) => { SET.sens = parseFloat(e.target.value); applySet(); saveSet(); };
-$('sInv').onchange = (e) => { SET.inv = e.target.checked; applySet(); saveSet(); ui.click(); };
-$('sNoFlash').onchange = (e) => { SET.noflash = e.target.checked; applySet(); saveSet(); ui.click(); };
-$('sVol').oninput = (e) => { SET.vol = parseFloat(e.target.value); applySet(); saveSet(); };
-$('sHum').oninput = (e) => { SET.hum = parseFloat(e.target.value); applySet(); saveSet(); };
-$('sVol').onchange = () => ui.click();
-$('sMus').oninput = (e) => { SET.mus = parseFloat(e.target.value); applySet(); saveSet(); };
-$('sFog').onchange = (e) => { SET.fog = parseFloat(e.target.value); applySet(); saveSet(); ui.click(); };
-$('sUi').onchange = (e) => { setUiScale(parseInt(e.target.value, 10) || 0); ui.click(); };
-// пауза: те же настройки
-$('sens').oninput = (e) => { SET.sens = parseFloat(e.target.value); applySet(); saveSet(); };
-$('vol').oninput = (e) => { SET.vol = parseFloat(e.target.value); applySet(); saveSet(); };
 
 // ---------- планета и меню
 $('load').style.display = 'none';
@@ -171,7 +165,7 @@ initTitle(() => {
   else if (TQ.get('cut') && cutOf(TQ.get('cut'))) setTimeout(() => testCut(TQ.get('cut')), 600);
 }, () => ready);
 // сюжет зовёт: обучающий рейд и депо после катсцены
-W.hooks.storyStartTutorial = () => { hideMenu(); scr(null); $('ticker').style.display = 'none'; $('hud').classList.remove('hubmode'); hud.show(true); newRun(['town'], { tutorial: true }); hud.buffs(); setMode('play'); applySet(); input.lock($('gl')); };
+W.hooks.storyStartTutorial = (panorama=false) => { hideMenu(); scr(null); $('ticker').style.display = 'none'; $('hud').classList.remove('hubmode'); hud.show(true); newRun(['town'], { tutorial: true, panorama }); hud.buffs(); setMode('play'); applySet(); input.lock($('gl')); };
 W.hooks.storyEnterHub = (o) => { hideMenu(); scr(null); $('ticker').style.display = 'none'; $('hud').classList.add('hubmode'); hud.show(true); enterHideout(o); applySet(); hubLine(); music.play('menu'); };
 W.hooks.storyHubLine = () => hubLine();
 // отладка поменяла мету — депо пересобирается на месте
@@ -258,15 +252,13 @@ $('bGo').onclick = () => {
     }, 280);
   });
 };
-$('bKeys').onclick = () => { ui.click(); scr('keysScr'); };
-$('bKeysBack').onclick = () => { ui.click(); if (setBack === 'pauseScr') { scr('pauseScr'); return; } if (globe) globe.showRoute(null); scr('menu'); };
-$('bSettings').onclick = () => { ui.click(); bindSettings(); scr('settingsScr'); };
-$('bSetBack').onclick = () => { ui.click(); scr(setBack === 'pauseScr' ? 'pauseScr' : 'menu'); };
+$('bKeys').onclick = () => openSettings('menu','keys');
+$('bSettings').onclick = () => openSettings('menu');
 $('bStash').onclick = () => { ui.click(); openStash('shop', 'menu'); };
 { const b = document.createElement('button'); b.className = 'btn'; b.id = 'bStashUpg'; b.textContent = 'Улучшения'; $('bStashBack').after(b);
   b.onclick = () => { ui.click(); if (stashInv) { stashInv.destroy(); stashInv = null; } openUpgrades(MOD.locker && stCur === 'locker' ? 'locker' : 'stash'); }; }
 $('bStashBack').onclick = () => { ui.click(); popShow(false); if (SM && SM.bench && autoPlace(SM.stash, SM.bench)) { SM.bench = null; saveRaid(SM); } if (SM) craftReturn(); if (stashInv) { stashInv.destroy(); stashInv = null; } if (stashBack === 'hub') { const t = stashTrade; stashTrade = null; if (t) trBye(t); else if (stashSell) trBye('junk'); backToHub(true); return; } if (stashBack === 'route') showRoute(); else { scr(stashBack === 'result' ? 'resultScr' : 'menu'); menuLine(); } };
-$('bResStash').onclick = () => { ui.click(); ensureGlobe(false); openStash('shop', 'result'); };
+$('bResStash').onclick = () => { ui.click(); openStash('shop', 'result'); };
 $('bAgain').onclick = () => { ui.click(); showRoute(); };
 $('bMenu').textContent = 'В Убежище';
 $('bMenu').onclick = () => { ui.click(); enterHub({ revive: !lastWin }); };
@@ -306,7 +298,8 @@ function popPlace() {
   const w = stashPop.offsetWidth, h = stashPop.offsetHeight;
   let x = popX + 18, y = popY + 14;
   if (x + w > innerWidth - 8) x = Math.max(8, popX - w - 18);
-  if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
+  const edge = gunRack.offsetHeight ? gunRack.getBoundingClientRect().top : innerHeight;
+  if (y + h > edge - 8) y = Math.max(8, edge - h - 8);
   stashPop.style.left = Math.round(x) + 'px'; stashPop.style.top = Math.round(y) + 'px';
 }
 function popShow(on) { stashPop.classList.toggle('on', !!on); if (on) popPlace(); }
@@ -337,11 +330,11 @@ function buildStash() {
   const cell = isTmode() ? Math.max(26, Math.min(44, Math.floor((innerWidth * 0.3 - 40) / Math.max(10, SM.stash.w))))
     : Math.max(26, Math.min(44, Math.floor((innerWidth - 120 - Math.min(330, innerWidth * 0.24) - 4 * 26) / (5 + Math.max(5, E.backpack.w) + 10))));
   setCell(Math.max(PIX.S * 13, Math.floor(cell / PIX.S) * PIX.S));
-  const gunAcc = (slot) => (it) => isGun(it) && GUNS[it.gun].slot === slot;
-  const slot = (k, label, slotType) => ({ kind: 'slot', el: $('sl_' + k), get: () => E[k], set: (it) => { E[k] = it; }, accept: gunAcc(slotType), label });
+  // The first three hotkeys are shortcuts too. They cannot store a weapon.
+  const keyCell=k=>({kind:'slot',el:$('sl_'+k),get:()=>null,accept:()=>false});
   const panels = {
     ...gearPanels(E,'sl_'),
-    primary: slot('primary', 'основной', 'primary'), secondary: slot('secondary', 'запасной', 'primary'), electro: slot('electro', 'электро', 'electro'),
+    primary:keyCell('primary'), secondary:keyCell('secondary'), electro:keyCell('electro'),
     pockets: { kind: 'grid', el: $('g_pockets'), G: E.pockets, accept: (it) => !isGun(it) },
     backpack: { kind: 'grid', el: $('g_backpack'), G: E.backpack },
     secure: { kind: 'grid', el: $('g_secure'), G: E.secure, accept: (it) => !isGun(it) },
@@ -352,6 +345,13 @@ function buildStash() {
   // у Латки: сетка крафта 3×3 (c0…c8) и ячейка результата (cres): забрал результат — вещи из сетки ушли в дело (craftDone)
   if (stashTrade === 'fab') {
     SM.craft = Array.from({ length: CRAFT_N }, (_, i) => (SM.craft && SM.craft[i]) || null); CR = { sig: null, m: null, taken: false };
+    for (const id of ['pistol','epistol']) {
+      const gun = {uid:newUid(),id:'gun',gun:id,personal:true,mods:SM.personalMods?.[id] || {affixes:[],defects:[]},r:0};
+      panels['personal_'+id] = {kind:'slot', el:personalSlots[id],
+        get:()=>SM.craft.some(it=>it?.personal && it.gun===id) ? null : gun,
+        set:it=>{ if (it) { gun.mods=it.mods; (SM.personalMods ??= {})[id]=it.mods; } },
+        accept:it=>!!it.personal && it.gun===id, label:''};
+    }
     for (let i = 0; i < CRAFT_N; i++) panels['c' + i] = { kind: 'slot', el: craftEls[i], get: () => SM.craft[i] || null, set: (it) => { SM.craft[i] = it; }, accept: () => true, label: '' };
     panels.cres = { kind: 'slot', el: craftResEl, get: craftPreview, set: (it) => { CR.taken = !it; }, accept: () => false, label: '' };
   }
@@ -369,13 +369,14 @@ function buildStash() {
       if (panels.bench && isGun(it) && key !== 'bench' && !SM.bench) return ['bench'];   // ПКМ по стволу у Фитиля — на верстак
       // у Латки ПКМ кладёт вещь в первую свободную ячейку сетки, из сетки и результата — обратно на склад
       if (stashTrade === 'fab') {
+        if (it.personal && (key === 'cres' || isCraftKey(key))) return ['personal_'+it.gun];
         if (key === 'cres' || isCraftKey(key)) return isGun(it) ? ['stash', 'backpack'] : ['stash', 'backpack', 'pockets', 'secure'];
         const free = []; for (let i = 0; i < CRAFT_N; i++) if (!SM.craft[i]) free.push('c' + i);
         if (free.length) return free;
       }
       if (key === 'stash' && gearSlot(it)) return [gearSlot(it),'backpack'];
-      if (key === 'stash' && isTmode() && !isGun(it)) return ['pockets', 'backpack', 'secure'];   // у торговца слоты имплантов скрыты; стволы — в стойку, как на складе
-      if (key === 'stash') { if (isGun(it)) return GUNS[it.gun].slot === 'electro' ? ['electro'] : (!E.primary ? ['primary'] : ['secondary', 'primary']); if (isImp(it)) { const ik = Object.keys(panels).filter((k) => k.startsWith('imp')); return ik.length ? ik.sort((a, b) => (panels[a].get() ? 1 : 0) - (panels[b].get() ? 1 : 0)) : ['pockets', 'backpack', 'secure']; } return ['pockets', 'backpack', 'secure']; }
+      if (key === 'stash' && isTmode() && !isGun(it)) return ['pockets', 'backpack', 'secure'];
+      if (key === 'stash') { if (isGun(it)) return ['backpack']; if (isImp(it)) { const ik = Object.keys(panels).filter((k) => k.startsWith('imp')); return ik.length ? ik.sort((a, b) => (panels[a].get() ? 1 : 0) - (panels[b].get() ? 1 : 0)) : ['pockets', 'backpack', 'secure']; } return ['pockets', 'backpack', 'secure']; }
       return ['stash'];
     },
     info: (it) => (isGun(it) ? `<div>${gunInfo(it.gun).ds}</div>` : ''),
@@ -399,28 +400,34 @@ function buildStash() {
   // клетки — под экран по ширине и высоте (fitCells): сетки растягиваются, пока экран не встанет целиком
   fitStash();
   const current = stashInv;
-  document.fonts.ready.then(() => { if (current === stashInv) fitStash(); });
+  if (document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (current === stashInv) fitStash(); });
 }
 // Расчёт только для видимой вкладки.
 function fitStash() {
   const sc = $('stashScr'); if (!sc.clientWidth || !stashInv || stashInv.drag) return;
   const was = stashInv.C, tm = isTmode();
   const grids = Object.values(stashInv.m.panels).filter((P) => P.kind === 'grid').map((P) => ({ el: P.el, w: P.G.w, h: P.G.h }));
-  if (tm) sc.style.setProperty('--rackh', rackU() * PIX.S + 'px');   // место под стойку стволов: прилавку и окну модели (ui.css)
+  const bottom = rackU();
+  sc.style.setProperty('--rackh', bottom * PIX.S + 'px');   // место под стойку стволов: прилавку и окну модели (ui.css)
+  const wrap = sc.querySelector('.stashwrap');
+  if (wrap.offsetWidth) {
+    const frame = wrap.parentElement.getBoundingClientRect().bottom - wrap.getBoundingClientRect().bottom;
+    wrap.style.maxHeight = Math.max(50, Math.floor(sc.clientHeight-bottom*PIX.S-wrap.getBoundingClientRect().top-frame-2))+'px';
+  }
   const c = fitCells(sc, grids, {
     cols: tm ? [trSide] : [sc.querySelector('.eqcol'), $('invTitle').parentNode, $('stashTitle').parentNode],
-    scrolls: [sc.querySelector('.stashwrap')],
-    bottom: rackU(),
+
+    bottom, lo: 9,
   });
   if (c && c !== was) stashInv.render();
-  if (tm) fitShow();
+  if (tm) fitShow(); else popPlace();
 }
 // окно поменяло размер, пока экран открыт: клетки под новую ширину и высоту (иначе экран обрезается по краю)
 addEventListener('resize', () => { if ($('stashScr').classList.contains('on')) fitStash(); });
 // сетка Латки — во всю ширину центра: 3 клетки, стрелка и результат в полторы клетки; клетка кратна пикселю арта
 function fitCraft() {
   const S = PIX.S, H = innerHeight - S * (rackU() - 40), w =trShow.clientWidth - S * 20 - S * 34, h = H * 0.4;   // стойка снизу забирает высоту
-  const n = Math.max(20, Math.min(48, Math.floor(Math.min(w / 4.5, h / 3) / S)));
+  const n = Math.max(14, Math.min(48, Math.floor(Math.min(w / 4.5, h / 3) / S)));
   craftBox.style.setProperty('--cc', n * S + 'px'); craftBox.style.setProperty('--f-ccell', `url(${cellURL(n)})`);
   // окно осмотра под сеткой — сколько остаётся по высоте (шапка, рамки, название с описанием, строка подсказок)
   trShow.style.setProperty('--fabv', Math.max(100, Math.floor(H * 0.98 - S * 220 - 3 * n * S)) + 'px');
@@ -429,6 +436,10 @@ function fitCraft() {
 function fitShow() {
   if (!isTmode() || !gunRack.isConnected || !trShow.isConnected) return;
   const S = PIX.S, v = stashTrade === 'fab' ? '--fabv' : '--trv', iv = trShow.querySelector('.insp .iv'); if (!iv) return;
+  if (matchMedia('(max-width: 580px) and (orientation:portrait)').matches) {
+    if (v === '--fabv') fitCraft();
+    return;
+  }
   if (v === '--trv') trShow.style.removeProperty('--trv'); else fitCraft();   // с исходного размера: у короткого названия окно снова крупное
   trShow.classList.remove('tight');
   const lim = gunRack.getBoundingClientRect().top - S * 4;
@@ -458,41 +469,138 @@ function renderShop() {
 }
 
 // ---------- итог рейда: ранг, очки, кредиты, потери
-let lastWin = true;
+let lastWin = true, resultSerial = 0;
+let recoveryFit;
+addEventListener('resize',()=>recoveryFit?.());
+function recoveryReport(res,visible){
+  const m=loadRaid(), log=$('recoveryLog'), reboot=$('rebootSanko');
+  const operator=hasRes(m,'doc') && modLv(m,'repair')>=1 ? 'DOC' : 'SHUSTRILA';
+  const lines=[
+    ['[RX.001] Backup power enabled.','boot'],
+    ['[RX.002] reserve !wake(core) => OK'],
+    ['[RX.003] SANKO ?pulse => WEAK'],
+    [''],['RATTLE >> memory ?read(lastRaid)'],
+    ['РЕЙД ПРОВАЛЕН','failure'],
+    ...res.lines.map(([label,value,points])=>[
+      [label,String(value),(points>0?'+':'')+fmt(points)],'rxStat'
+    ]),
+    [['Очки','',fmt(res.score)],'rxStat total'],
+    ['Потеряно: '+(res.lostNames?.join(', ')||'ничего')],
+    ...(res.kept?[['В подсумке: '+fmt(res.kept)+' КР']]:[]),
+    [''],
+    ['РАНГ '+res.rank.r+' / '+res.rank.nm,'total'],
+    ['Бонус ранга: +'+fmt(res.rank.bonus)+' КР'],
+    ['Начислено: +'+fmt(res.money)+' КР    Баланс: '+fmt(m.money)+' КР'],
+    [''],['DEPOT !link(SANKO) => OK','boot']
+  ];
+  log.replaceChildren();log.scrollTop=0;
+  reboot.disabled=true;
+  reboot.classList.toggle('quiet',!!W.noFlash);
+  reboot.textContent=operator+' >> SANKO !wake(body)';
+  reboot.onclick=()=>{if(!visible())return;reboot.disabled=true;$('bMenu').click();};
+  // Measure the final text before typing, including wrapped names of lost items.
+  const rows=lines.map(([entry,style=''])=>{
+    const row=document.createElement('div');row.className=style;
+    for(const text of Array.isArray(entry)?entry:[entry]){
+      const span=document.createElement('span');
+      span.textContent=text||'\u00a0';row.append(span);
+    }
+    log.append(row);
+    return row;
+  });
+  const fit=()=>{
+    if(!visible())return;
+    const stats=rows.filter(r=>r.classList.contains('rxStat'));
+    const base=parseFloat(getComputedStyle(log).fontSize);
+    const fixed=rows.reduce((sum,r)=>sum+(r.classList.contains('rxStat')?0:r.getBoundingClientRect().height),0);
+    const line=Math.floor((log.clientHeight-fixed)/stats.length);
+    const size=Math.max(base,Math.floor(Math.min(line/1.05,log.clientWidth/20)/2)*2);
+    log.style.setProperty('--rx-size',size+'px');
+    log.style.setProperty('--rx-line',Math.max(size,Math.min(line,size*1.35))+'px');
+    log.scrollTop=log.scrollHeight;
+  };
+  fit();
+  rows.forEach(row=>row.style.visibility='hidden');
+  let index=0,offset=0,row;
+  function print(){
+    if(!visible())return;
+    if(index===lines.length){
+      fit();
+      reboot.disabled=false;
+      reboot.focus({preventScroll:true});
+      return;
+    }
+    const [entry,style='']=lines[index];
+    const fields=Array.isArray(entry)?entry:[entry];
+    const text=fields.join('');
+    if(!offset){
+      row=rows[index];row.style.visibility='';
+      if(text.startsWith('РАНГ '))ui.rank();
+    }
+    offset+=index===0?2:6;
+    let remaining=offset;
+    fields.forEach((value,i)=>{
+      const part=row.children[i];
+      part.textContent=value.slice(0,Math.max(0,remaining))||'\u00a0';
+      part.classList.toggle('typing',remaining>0 && remaining<value.length);
+      remaining-=value.length;
+    });
+    if(offset>=text.length){
+      offset=0;index++;
+    }
+    log.scrollTop=Math.max(0,row.offsetTop+row.offsetHeight-log.clientHeight);
+    setTimeout(print,offset?12:index===1?290:!text?150:30);
+  }
+  recoveryFit=fit;
+  setTimeout(print,260);
+}
 W.hooks.raidResult = (res, win, run) => {
+  recoveryFit=null;
+  const serial = ++resultSerial;
+  const visible = () => serial === resultSerial && $('resultScr').classList.contains('on');
   lastWin = win;
   try { storyRaidEnd(win, run); } catch (e) { console.warn('story', e); }
   music.play(win ? 'win' : 'result');
-  // гибель (решение автора 2026-11-25): чёрный экран, итоги и затем ТОЛЬКО кнопка «Вернуться в Убежище»; эвакуация — как раньше, с планетой
-  const RS = $('resultScr'); RS.classList.toggle('dead', !win);
-  for (const id of ['bAgain', 'bResStash']) $(id).style.display = win ? '' : 'none';
-  $('bMenu').textContent = win ? 'В Убежище' : 'Вернуться в Убежище'; $('bMenu').classList.toggle('late', !win);
-  if (win) { ensureGlobe(true); globe.showRoute(run.route); } else hideMenu();
+  $('resultScr').classList.toggle('dead',!win);
+  hideMenu();
   $('ticker').style.display = 'none';
+  if(!win){
+    scr('resultScr');
+    recoveryReport(res,visible);
+    return;
+  }
   const rk = $('resRank'); rk.textContent = res.rank.r; rk.style.color = res.rank.col;
   rk.style.animation = 'none'; rk.style.visibility = 'hidden';
-  $('resTitle').textContent = win ? 'ЭВАКУАЦИЯ' : 'РЕЙД ПРОВАЛЕН';
+  $('resTitle').textContent = 'ЭВАКУАЦИЯ';
   $('resName').textContent = `${res.rank.nm} · ${fmt(res.score)} очков`;
   $('resLines').innerHTML = res.lines.map((l, i) => `<tr style="animation-delay:${0.25 + i * 0.13}s"><td>${l[0]}</td><td>${l[1]}</td><td class="${l[2] < 0 ? 'neg' : ''}">${l[2] > 0 ? '+' : ''}${fmt(l[2])}</td></tr>`).join('')
     + `<tr style="animation-delay:${0.25 + res.lines.length * 0.13}s"><td>Бонус ранга ${res.rank.r}</td><td></td><td>+${fmt(res.rank.bonus)} ${CUR}</td></tr>`;
   const m = loadRaid();
-  const lostTxt = win ? `Вынесено хабара на ${kr(res.carried || 0)}`
-    : (res.lostNames && res.lostNames.length ? `<span style="color:#ff8a6a">Потеряно: ${res.lostNames.join(', ')}</span>${res.kept ? `<br>В подсумке уцелело на ${kr(res.kept)}` : ''}` : 'Терять было нечего.');
-  $('resGear').innerHTML = lostTxt;
-  $('resMoney').innerHTML = `+0${KR}`;
+  $('resGear').innerHTML = 'Вынесено хабара на '+kr(res.carried || 0);
+  const money = $('resMoney'), counter = document.createTextNode('+0');
+  money.replaceChildren(counter);
+  money.insertAdjacentHTML('beforeend', KR);
+  $('resultScr').querySelector('.raidStats').scrollTop = $('resGear').scrollTop = 0;
   scr('resultScr');
   // по строчке, потом печать ранга и счётчик кредитов
-  res.lines.forEach((_, i) => setTimeout(ui.tick, 250 + i * 130));
+  res.lines.forEach((_, i) => setTimeout(() => { if (visible()) ui.tick(); }, 250 + i * 130));
   const tRank = 300 + (res.lines.length + 1) * 130;
-  setTimeout(() => { rk.style.visibility = 'visible'; rk.style.animation = ''; void rk.offsetWidth; ui.rank(); }, tRank);
+  setTimeout(() => { if (serial !== resultSerial) return; rk.style.visibility = 'visible'; rk.style.animation = ''; if (visible()) ui.rank(); }, tRank);
   const t0 = performance.now() + tRank + 400, dur = 1100;
   const count = (now) => {
+    if (serial !== resultSerial) return;
     const u = Math.min(1, Math.max(0, (now - t0) / dur));
-    $('resMoney').innerHTML = `+${fmt(res.money * (1 - Math.pow(1 - u, 3)))}${KR}` + (u >= 1 ? `  ·  на счету ${fmt(m.money)}${KR}` : '');
-    if (u < 1) requestAnimationFrame(count); else { ui.buy(); $('bMenu').classList.remove('late'); }
+    const value = '+' + fmt(res.money * (1 - Math.pow(1 - u, 3)));
+    if (counter.data !== value) counter.data = value;
+    if (u < 1) requestAnimationFrame(count);
+    else {
+      money.insertAdjacentHTML('beforeend', '<span>На счету ' + fmt(m.money) + KR + '</span>');
+      if (visible()) ui.buy();
+      $('bMenu').classList.remove('late');
+    }
   };
-  requestAnimationFrame(count);
-  setTimeout(() => $('bMenu').classList.remove('late'), tRank + 2000);   // на случай, если кадры не идут (вкладка в фоне)
+  setTimeout(() => requestAnimationFrame(count), tRank + 400);
+  setTimeout(() => { if (serial === resultSerial) $('bMenu').classList.remove('late'); }, tRank + 2000);
 };
 
 // ---------- Убежище: главное меню — депо метро. Подходишь к станции, E — её панель
@@ -542,10 +650,13 @@ function openUpgrades(id) { stCur = id || stCur || 'gen'; setMode('hubui'); inpu
 // ---------- прокачка модуля: на экране каждого модуля снизу справа маленькая кнопка «▲ ур.», по ней — минимальная панель:
 // что даст следующий уровень, цена (или «хлам в депо»), «Улучшить». Модуль без своего экрана (или не построен) — сразу панель
 let upMod = null, upAfter = null;
-function hideModBtn() { const b = document.getElementById('modUpBtn'), p = document.getElementById('modUpPop'); if (b) b.style.display = 'none'; if (p) p.classList.remove('on'); upMod = null; upAfter = null; }
+function hideModBtn() { const b = document.getElementById('modUpBtn'), p = document.getElementById('modUpPop'); if (b) { b.style.display = 'none'; if (b.parentNode !== document.body) document.body.appendChild(b); } if (p) p.classList.remove('on'); upMod = null; upAfter = null; }
 function modBtn(id, after) {
   let b = $('modUpBtn'); if (!b) { b = document.createElement('button'); b.id = 'modUpBtn'; b.className = 'pf'; document.body.appendChild(b); b.onclick = () => { ui.click(); const p = $('modUpPop'); if (p && p.classList.contains('on')) p.classList.remove('on'); else renderUpPop(); }; }
   if (!$('modUpPop')) { const p = document.createElement('div'); p.id = 'modUpPop'; p.className = 'pf'; document.body.appendChild(p); }
+  const header = document.querySelector('#stashScr.on > .eqcol');
+  if (header) header.insertBefore(b, $('bStashBack'));
+  else if (b.parentNode !== document.body) document.body.appendChild(b);
   upMod = id; upAfter = after || null;
   const m = loadRaid(), M = MOD[id]; if (!M) { hideModBtn(); return; }
   b.innerHTML = `▲ <small>ур. ${modLv(m, id)}/${M.lv.length}</small>`; b.style.display = 'inline-block';
@@ -589,7 +700,7 @@ function renderUpPop() {
 function closeUpPop() { const P = $('modUpPop'); if (P) P.classList.remove('on'); if (!document.querySelector('.scr.on')) setHints(null); if (!document.querySelector('.scr.on')) { hideModBtn(); backToHub(false); } }
 function openModPanel(id) { stCur = id; setMode('hubui'); input.unlock(); scr(null); modBtn(id, null); renderUpPop(); }
 addEventListener('keydown', (e) => { if (e.code !== 'Escape' || !(W.run && W.run.hub)) return; const P = $('modUpPop'); if (P && P.classList.contains('on')) { e.stopPropagation(); closeUpPop(); } else if ($('stashScr').classList.contains('on') && stashBack === 'hub') { $('bStashBack').click(); } }, true);
-addEventListener('keydown', (e) => { if (e.code === 'KeyU' && W.mode === 'play' && W.run && W.run.hub && !W.run.departing) { e.preventDefault(); ui.click(); openUpgrades(stCur || 'gen'); } });
+for (const type of ['keydown','mousedown']) addEventListener(type, (e) => { if (!e.repeat && input.matches('upgrades', e.code || 'Mouse'+e.button) && W.mode === 'play' && W.run && W.run.hub && !W.run.departing) { e.preventDefault(); ui.click(); openUpgrades(stCur || 'gen'); } });
 // ---------------- разговор с жильцом у его станции — диалог talk_<жилец> из данных (story.json, редактор story.html)
 W.hooks.npcTalk = (v) => {
   if (performance.now() - (W.cineEndT || 0) < 600) return;   // только что долистали прошлый разговор
@@ -663,6 +774,7 @@ const TR_TITLE = { armory: 'ОРУЖЕЙНАЯ', repair: 'ДОК', fab: 'ФАБ�
 const benchEl = document.createElement('div'); benchEl.className = 'slotgun'; benchEl.id = 'sl_bench';
 // ---------- сетка крафта Латки (автор 2026-12-09): 3×3 ячейки, стрелка, ячейка результата. Вещи лежат в SM.craft (hideout.js matchRecipe).
 // Результат — предпросмотр (CR.m.out); унёс его из ячейки — вещи из сетки уходят в дело (craftDone). Ушёл от Латки — сетка возвращается на склад
+const personalSlots = {pistol:document.createElement('div'),epistol:document.createElement('div')};
 const craftEls = Array.from({ length: CRAFT_N }, () => { const d = document.createElement('div'); d.className = 'ccell'; return d; });
 const craftResEl = document.createElement('div'); craftResEl.className = 'cres';
 const craftBox = document.createElement('div'); craftBox.className = 'craftbox';
@@ -687,7 +799,7 @@ function craftDone() {
 // сетку — на склад; true, если всё влезло
 function craftReturn() {
   if (!SM || !SM.craft) return true; let ch = false;
-  for (let i = 0; i < SM.craft.length; i++) { const it = SM.craft[i]; if (it && autoPlace(SM.stash, it)) { SM.craft[i] = null; ch = true; } }
+  for (let i = 0; i < SM.craft.length; i++) { const it = SM.craft[i]; if (it && (it.personal || autoPlace(SM.stash, it))) { SM.craft[i] = null; ch = true; } }
   if (ch) saveRaid(SM);
   return SM.craft.every((x) => !x);
 }
@@ -696,7 +808,7 @@ function craftFill(r) {
   if (!craftReturn()) { ui.deny(); note('Склад забит', '#ff9a6a'); stashInv.render(); renderTrader(); return; }
   const E = SM.equip, src = findIngredients([SM.stash, E.backpack, E.pockets, E.secure], r);
   if (!src) { ui.deny(); stashInv.render(); renderTrader(); return; }
-  src.forEach((q, i) => { removeItem(q.G, q.it); SM.craft[i] = q.it; });
+  src.forEach((q, i) => { SM.craft[i] = consumeOne(q.G,q.it); });
   ui.tick(); saveStash(); stashInv.render(); renderTrader();
 }
 // ---------- прилавок крупно (автор 2026-12-09, ориентир Resident Evil 4 и Deus Ex): слева товары плитками с ценой, в центре
@@ -803,7 +915,7 @@ function renderTrader() {
     if (lv >= 1) {
       add(head('СНАРЯЖЕНИЕ'));
       const row = tiles();
-      for (const lot of SHOP_ITEMS.filter(s => gearSlot(s))) {
+      for (const lot of SHOP_ITEMS.filter(s => gearSlot(s) || s.id === 'grenade' || s.id === 'multitool')) {
         const name = ITEMS[lot.id].nm;
         put(row, good('gear:'+lot.id,{id:lot.id},lot.price,()=>{
           const r=buyItem(SM,lot.id);
@@ -832,10 +944,12 @@ function renderTrader() {
     add(head('ИМПЛАНТЫ'));
     put(tiles(), randImp());
   } else if (k === 'fab') {
+    add(head('ПИСТОЛЕТЫ САНКО'));
+    add(div('personalGuns','')).append(...Object.values(personalSlots));
     // сетка 3×3 → результат — в центре (layoutTrade); здесь книга рецептов плитками: четыре уровня, выше уровня станции — «???».
     // Клик по рецепту — сетка на склад, нужные вещи в сетку (craftFill); в центре — что выйдет и чего сколько есть
     const E = SM.equip, grids = [SM.stash, E.backpack, E.pockets, E.secure], inGrid = { items: SM.craft.filter(Boolean) };
-    const have = (key) => { const tag = key.startsWith('tag:') ? key.slice(4) : null; return [...grids, inGrid].reduce((s, G) => s + (G ? G.items.filter((x) => !x.hid && (tag ? (ITEMS[x.id]?.tags || []).includes(tag) : x.id === key)).length : 0), 0); };
+    const have = (key) => { const tag = key.startsWith('tag:') ? key.slice(4) : null; return [...grids, inGrid].reduce((s, G) => s + (G ? G.items.filter((x) => !x.hid && (tag ? (ITEMS[x.id]?.tags || []).includes(tag) : x.id === key)).reduce((sum,x)=>sum+stackCount(x),0) : 0), 0); };
     RECIPE_TIERS.forEach((tn, t) => {
       add(div('slotline ctier' + (t > lv ? ' shut' : ''), tn)); const T = tiles();
       for (const r of RECIPES.filter((q) => q.lv === t)) {
@@ -875,16 +989,16 @@ addEventListener('keydown', (e) => { if (e.code === 'Escape' && $('routeScr').cl
 {
   const box = $('pauseScr').querySelector('.box'), q = $('bQuit');
   const mk = (id, t, fn) => { const b = document.createElement('button'); b.className = 'btn'; b.id = id; b.textContent = t; b.onclick = fn; box.insertBefore(b, q); };
-  mk('bPSet', 'Настройки', () => { ui.click(); bindSettings(); setBack = 'pauseScr'; scr('settingsScr'); });
-  mk('bPKeys', 'Управление', () => { ui.click(); setBack = 'pauseScr'; scr('keysScr'); });
+  mk('bPSet', 'Настройки', () => openSettings('pauseScr'));
+  mk('bPKeys', 'Управление', () => openSettings('pauseScr','keys'));
   mk('bPFs', isFS() ? 'В окне' : 'Во весь экран', () => { ui.click(); setFS(!isFS()); });
 }
-var setBack = 'menu';
+
 
 // ---------- пауза
 $('bResume').onclick = () => resume();
-$('bQuit').onclick = () => { if (W.run && W.run.hub) { location.reload(); return; } scr(null); W.player && W.player.die(); setMode('play'); };
-function pause() { if (W.mode !== 'play') return; setMode('pause'); $('sens').value = SET.sens; $('vol').value = SET.vol; $('bQuit').textContent = W.run && W.run.hub ? 'На заставку' : 'Сдаться'; scr('pauseScr'); input.unlock(); }
+$('bQuit').onclick = () => { if (W.run && W.run.hub) { location.reload(); return; } if(W.run?.tutorial){ scr(null); W.hooks.finishLesson(true); return; } scr(null); W.player && W.player.die(); setMode('play'); };
+function pause() { if (W.mode !== 'play') return; setMode('pause'); $('bQuit').textContent = W.run && W.run.hub ? 'На заставку' : W.run?.tutorial ? 'Пропустить пролог' : 'Сдаться'; scr('pauseScr'); input.unlock(); }
 function resume() { scr(null); setMode('play'); input.lock($('gl')); audio.resume(); }
 input.onLock = (locked) => { if (!locked && W.mode === 'play') pause(); };
 $('gl').addEventListener('click', () => { if (W.mode === 'play' && !input.locked) input.lock($('gl')); });
@@ -898,6 +1012,9 @@ function profFrame(upd, rend) {
   for (const [k, v] of Object.entries(f)) if (typeof v === 'number') P.sum[k] = (P.sum[k] || 0) + v;
   if (f.total > 25) { P.spikes.push({ at: +(W.time || 0).toFixed(1), ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(1) : v])) }); P.spikes.sort((a, b) => b.total - a.total); P.spikes.length = Math.min(P.spikes.length, 20); }
 }
+// При открытии статичного экрана оставляем последний кадр в canvas.
+const frozenModes = new Set(['inv', 'pause', 'hubui', 'dead', 'cards']);
+let frozenMode = null, frozenFade;
 let last = performance.now();
 function loop(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
@@ -908,12 +1025,20 @@ function loop(t) {
   music.setNightcore(!!(player?.turboMax && player.spdT > 0 && !player.dead && W.mode !== 'menu' && W.mode !== 'dead'));
   const t1 = W.prof ? performance.now() : 0;
   $('clickhint').style.display = W.mode === 'play' && input.needsClick() ? 'block' : 'none';
-  if ($('routeScr').classList.contains('on')) {
+  const freeze = !W.cut && frozenModes.has(W.mode);
+  const fade = W.post.uniforms.uFade.value;
+  const routeVisible = $('routeScr').classList.contains('on');
+  if (routeVisible) {
     const depot = W.run?.hub && W.room && !W.cut;
     // Буфер теряется при изменении размера. В остальное время повторно депо не рисуем.
     if (depot && W.post.lastScene !== W.scene) render();
     routeMap.draw(t, depot ? W.post.rt.texture : null);
-  } else if (W.room || W.cut) render(); else { W.renderer.setRenderTarget(null); W.renderer.setClearColor(0x050506); W.renderer.clear(); }
+  } else if (W.room || W.cut) {
+    // Карта маршрута занимает тот же canvas. После неё и resize нужен свежий кадр.
+    if (!freeze || frozenMode !== W.mode || W.post.lastScene !== W.scene || fade !== frozenFade) render();
+  } else { W.renderer.setRenderTarget(null); W.renderer.setClearColor(0x050506); W.renderer.clear(); }
+  frozenMode = freeze && !routeVisible ? W.mode : null;
+  frozenFade = fade;
   if (W.prof) profFrame(t1 - t0, performance.now() - t1);
   input.endFrame();
   requestAnimationFrame(loop);

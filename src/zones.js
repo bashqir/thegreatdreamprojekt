@@ -3,7 +3,7 @@
 
 export const ZONES = {
   forest: {
-    nm: 'Лес', sub: 'брошенные посёлки, хаты, речка', outdoor: true,
+    nm: 'Лес', sub: 'лесные тропы, реки, водопады', outdoor: true,
     fog: 0x2a3328, fogNear: 8, fogFar: 46, sky: 0x3a4438, sun: 0x9fb090, sunI: 1.1, amb: 0x56604c, ambI: 1.15,
     floor: 'forest_floor', floorAlt: ['grass', 'dirt', 'mud'], wall: 'pine', edge: 'treeline', ceil: null,
     surf: 'grass', acoustics: { size: 1, decay: 1.4, wet: 0.12, damp: 3000 },
@@ -14,17 +14,17 @@ export const ZONES = {
     exitSign: 'ЛЕСНАЯ ТРОПА',
   },
   town: {
-    nm: 'Город', sub: 'хрущёвки, гаражи, ларьки', outdoor: true,
+    nm: 'Улицы Мегаполиса', sub: 'жилые кварталы, переулки, магазины', outdoor: true,
     fog: 0x3a3632, fogNear: 10, fogFar: 52, sky: 0x4a4640, sun: 0xc0a888, sunI: 1.0, amb: 0x6a625a, ambI: 1.1,
     floor: 'asphalt', floorAlt: ['dirt', 'concrete'], wall: 'brick', edge: 'facade', ceil: null,
     surf: 'concrete', acoustics: { size: 1, decay: 1.8, wet: 0.2, damp: 4000 },
     amb_: { layers: [{ kind: 'noise', f: 400, v: 0.06, lfo: 0.05, lfoAmt: 250 }], events: ['bark', 'crow', 'creak', 'clank', 'wind', 'bark'], gap: [2, 7] },
     music: { bpm: 92, root: 49, scale: [0, 2, 3, 7, 8], bass: [0, null, 0, null, null, 0, null, 7, 0, null, 0, null, null, 3, null, null], lead: [null, null, null, 3, null, 2, null, 0, null, null, null, null, 7, null, null, null], kick: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], prog: [0, 0, -4, -2] },
-    enemies: ['Relay', 'Warden', 'Splice', 'Siren', 'Hush', 'hound', 'drone', 'Bastion', 'Granit'], boss: 'warden',
+    enemies: ['Relay', 'Warden', 'Splice', 'Siren', 'Hush', 'hound', 'drone', 'Bastion', 'Granit'], boss: 'cityWing',
     exitSign: 'ГОРОД',
   },
   construction: {
-    nm: 'Стройка', sub: 'каркасы, леса, бытовки', outdoor: true,
+    nm: 'Стройплощадка', sub: 'каркасы, леса, бытовки', outdoor: true,
     fog: 0x48443a, fogNear: 10, fogFar: 55, sky: 0x5a564a, sun: 0xd8c098, sunI: 1.15, amb: 0x6e665a, ambI: 1.1,
     floor: 'dirt', floorAlt: ['concrete', 'sand'], wall: 'concrete', edge: 'fence', ceil: null,
     surf: 'gravel', acoustics: { size: 1, decay: 1.6, wet: 0.18, damp: 4500 },
@@ -34,7 +34,7 @@ export const ZONES = {
     exitSign: 'СТРОЙКА',
   },
   bunker: {
-    nm: 'Заброшенный бункер', sub: 'гермодвери, казармы, генераторы', outdoor: false,
+    nm: 'Подземный бункер', sub: 'гермодвери, казармы, генераторы', outdoor: false,
     fog: 0x141812, fogNear: 5, fogFar: 30, sky: 0x000000, sun: 0x000000, sunI: 0, amb: 0x3a4236, ambI: 0.75, ceilH: 3.0,
     floor: 'concrete_dark', floorAlt: ['metal', 'concrete'], wall: 'concrete', edge: 'wall', ceil: 'concrete_dark', lampCol: 0xd8e8b0,
     surf: 'concrete', acoustics: { size: 0.5, decay: 2.2, wet: 0.45, damp: 3500 },
@@ -44,7 +44,7 @@ export const ZONES = {
     exitSign: 'ГЕРМОДВЕРЬ',
   },
   office: {
-    nm: 'Заброшенный офис', sub: 'опенспейсы, переговорки, серверные', outdoor: false,
+    nm: 'Офисное здание', sub: 'опенспейсы, переговорки, серверные', outdoor: false,
     fog: 0x22241f, fogNear: 6, fogFar: 34, sky: 0x000000, sun: 0, sunI: 0, amb: 0x5a5c52, ambI: 0.85, ceilH: 3.0,
     floor: 'carpet', floorAlt: ['linoleum', 'tiles_floor'], wall: 'office_wall', edge: 'wall', ceil: 'office_ceiling', lampCol: 0xe8f0e0,
     surf: 'carpet', acoustics: { size: 0.35, decay: 0.8, wet: 0.22, damp: 5000 },
@@ -54,7 +54,7 @@ export const ZONES = {
     exitSign: 'БИЗНЕС-ЦЕНТР',
   },
   skyscraper: {
-    nm: 'Разрушенные небоскрёбы', sub: 'провалы этажей, ветер, арматура', outdoor: true, highrise: true,
+    nm: 'Остовы Старого мира', sub: 'высотки до Трагедии, пролёты между башнями', outdoor: true, highrise: true,
     fog: 0x5a6068, fogNear: 12, fogFar: 70, sky: 0x6a7078, sun: 0xd8d0c0, sunI: 1.25, amb: 0x707680, ambI: 1.15, ceilH: 3.6,
     floor: 'concrete', floorAlt: ['carpet', 'tiles_floor', 'rubble'], wall: 'concrete', edge: 'ruin', ceil: 'concrete_dark',
     surf: 'concrete', acoustics: { size: 1, decay: 1.2, wet: 0.12, damp: 6000 },
@@ -64,7 +64,7 @@ export const ZONES = {
     exitSign: 'ЛИФТОВАЯ ШАХТА',
   },
   metro: {
-    nm: 'Оставленное метро', sub: 'платформы, тоннели, вестибюли', outdoor: false,
+    nm: 'Метрополитен', sub: 'платформы, тоннели, вестибюли', outdoor: false,
     fog: 0x121418, fogNear: 6, fogFar: 36, sky: 0, sun: 0, sunI: 0, amb: 0x3a4048, ambI: 0.7, ceilH: 4.6,
     floor: 'marble', floorAlt: ['tiles_floor', 'concrete_dark'], wall: 'tiles_blue', edge: 'wall', ceil: 'plaster', lampCol: 0xf0e0b8,
     surf: 'tile', acoustics: { size: 1, decay: 3.2, wet: 0.5, damp: 3000 },
@@ -74,7 +74,7 @@ export const ZONES = {
     exitSign: 'МЕТРО',
   },
   highway: {
-    nm: 'Шоссе', sub: 'пробки из мертвых машин, эстакады', outdoor: true, linear: true,   // этаж — линия вперёд-назад, два перекрёстка
+    nm: 'Шоссе', sub: 'развязки, эстакады, автомастерские', outdoor: true, linear: true,   // этаж — линия вперёд-назад, два перекрёстка
     fog: 0x4c4a48, fogNear: 14, fogFar: 70, sky: 0x5c5a56, sun: 0xd0b890, sunI: 1.2, amb: 0x6a6660, ambI: 1.1,
     floor: 'asphalt', floorAlt: ['asphalt'], wall: 'concrete', edge: 'barrier', ceil: null,
     surf: 'concrete', acoustics: { size: 1, decay: 1.2, wet: 0.08, damp: 4000 },
@@ -84,7 +84,7 @@ export const ZONES = {
     exitSign: 'ТРАССА М-11',
   },
   port: {
-    nm: 'Берег моря, порт', sub: 'контейнеры, краны, пирсы', outdoor: true,
+    nm: 'Морской порт', sub: 'контейнеры, краны, пирсы', outdoor: true,
     fog: 0x3e4a52, fogNear: 10, fogFar: 60, sky: 0x4c5a64, sun: 0xb8c0c8, sunI: 1.1, amb: 0x5c6870, ambI: 1.15,
     floor: 'concrete', floorAlt: ['asphalt', 'sand'], wall: 'corrugated', edge: 'containers', ceil: null,
     surf: 'concrete', acoustics: { size: 1, decay: 1.5, wet: 0.15, damp: 4000 },
@@ -120,7 +120,7 @@ export const ZONE_IDS = Object.keys(ZONES).filter((id) => !ZONES[id].hub);
 // (Система навигации — nav.js; правятся и в редакторе уровней, вкладка «Переходы»).
 // Зона, из которой дальше дорог нет, — конец дороги: финальный босс и эвакуация
 export const LINKS = {
-  metro: { town: 'выход в город', highway: 'выход к развязке шоссе' },
+  metro: { town: 'выход на улицы Мегаполиса', highway: 'выход к развязке шоссе' },
   town: { office: 'проспект к бизнес-центру', construction: 'забор недостроя' },
   highway: { mall: 'съезд к ТЦ', forest: 'съезд в лес', port: 'развязка к порту' },
   forest: { bunker: 'люк бункера в овраге' },

@@ -38,8 +38,8 @@ export const charOf = (key) => STORY.chars[key] || { nm: key, col: '#ffd060' };
 
 // ---------------------------------------------------------------- состояние сюжета в мете
 const st = (m) => (m.story ||= { intro: 'new', q: {}, debt: 0, fails: 0, pending: [] });
-// кого Санко берёт в рейд (m.squad; не задано — Канна, как companions.js squadOf; '' — никого)
-const squadId = (m) => (m.squad !== undefined ? m.squad : 'kanna');
+// кого Санко берёт в рейд (m.squad; по умолчанию идёт одна, пока не позовёт спутницу)
+const squadId = (m) => (m.squad || '');
 // ally_hp — здоровье спутницы в рейде, в процентах (нет спутницы — 100)
 const allyHp = () => { const a = (W.allies || []).find((x) => x.ch && !x.lost); return a ? Math.round(a.dead ? 0 : (a.hp / a.maxHp) * 100) : 100; };
 const heroHp = () => { const S = W.player && W.player.stats; return S && S.maxHp ? Math.round((S.hp / S.maxHp) * 100) : 100; };

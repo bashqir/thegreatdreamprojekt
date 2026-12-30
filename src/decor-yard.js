@@ -294,7 +294,7 @@ export function registerYard({ def, B, C, part, M }) {
     box(9.74, .16, 2.43, 0, 1.35, 0, gold);
     panel('yard_route', 2.18, .38, 4.86, 2.58, 0, half);
     for (const s of sides) {
-      for (let i = -3; i <= 3; i++) panel('yard_window', 1.37, 1.31, i * 1.37, 2.1, s * 1.19, s > 0 ? 0 : Math.PI);
+      for (let i = -3; i <= 3; i++) panel('yard_window', 1.37, 1.31, i * 1.37, 2.1, s * 1.198, s > 0 ? 0 : Math.PI);
       box(.16, 1.34, 2.38, s * 4.72, 2.11, 0, ice);
       panel('yard_transit', 2.36, .47, .87, .99, s * 1.216, s > 0 ? 0 : Math.PI);
     }
@@ -323,7 +323,7 @@ export function registerYard({ def, B, C, part, M }) {
     box(11.64, 2.89, 2.42, -1.32, 2.515, 0, ice);
     box(11.68, .17, 2.44, -1.32, 1.07, 0, plum);
     for (const s of sides) {
-      panel('yard_freight', 11.59, 2.81, -1.32, 2.53, 1.22 * s, s > 0 ? 0 : Math.PI);
+      panel('yard_freight', 11.59, 2.76, -1.32, 2.55, 1.225 * s, s > 0 ? 0 : Math.PI);
       box(4.34, .46, .16, -.12, .65, 1.03 * s, steel);
     }
   });

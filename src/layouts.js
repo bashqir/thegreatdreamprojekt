@@ -166,6 +166,10 @@ function gridCover(B,ids,n) {
 }
 // ================================================================== СТРОЙКА
 add('construction', ['normal', 'boss', 'arena', 'start', 'champion'], function site(B) {
+  if(B.type==='boss'){
+    B.bossSpot={x:0,z:0};
+    B.rect(0,0,14,14,k=>{B.occ[k]=2;});
+  }
   crane(B);
   B.floorTex = B.pick(['dirt', 'sand']);
   B.floorPatches = [{ x: B.R(-3, 3), z: B.R(-3, 3), w: B.R(6, 10), d: B.R(6, 10), tex: 'concrete' }];
@@ -1168,6 +1172,12 @@ function special(B) {
   if (t === 'point' && (!B.cell.tpl || B.cell.tplOver)) pointSign(B);
   if (t === 'quiet') { if (B.indoor) { C('sofa', 0, 1.2, PI); C('lamp_floor', 1.4, 1.4); } else C('campfire', 0, 0); B.quietHeal = true; }
   if ((t === 'nest' || t === 'hives') && !has((p) => p.nest)) { const n = t === 'nest' ? 1 : B.Ri(3, 4); for (let i = 0; i < n; i++) { const a = i / n * PI * 2; const p = C('nest', n === 1 ? 0 : Math.cos(a) * B.hw * .55, n === 1 ? 0 : Math.sin(a) * B.hd * .55); if (p) p.nest = true; } }
+  if (t === 'nest' || t === 'hives') {
+    const units = B.props.filter(p => p.nest);
+    units.forEach((p,i) => {
+      if (!p.o.fabType) p.o.fabType = ['normal','heavy','shield','normal'][units.length === 1 ? B.Ri(0,3) : i % 4];
+    });
+  }
 }
 // точка высадки без своей комнаты из редактора (game.js placePoint): вывеска места (pointSign, «INSOMNIA») у глухой стены и
 // неон под ней — видно, куда пришла, без подсказок. На улице вывеска на двух стойках. Своя комната вывеску ставит сама
@@ -1255,6 +1265,8 @@ export function recordRoom(cell, zoneId, opt = {}) {
   };
   if (opt.replaces) doc.replaces = opt.replaces;
   if (B.floorCol != null) doc.floorCol = hx(B.floorCol); if (B.wallCol != null) doc.wallCol = hx(B.wallCol);
+  if (B.horizon!=null) doc.horizon=B.horizon;
+  if (B.fogFar>0) doc.fog=B.fogFar;
   if (B.quietHeal) doc.quietHeal = true;
   if (B.floorClip) doc.floorClip = { side: B.floorClip.side, d: Math.abs(B.floorClip.at) };
   if (B.doorCfg && B.doorCfg.some(Boolean)) doc.doorCfg = B.doorCfg.map((c) => (c ? { ...c } : null));

@@ -36,10 +36,12 @@ export function buildEscalator(B, side, c, o = {}) {
   const yTop = up ? drop + 2 * RISE + 0.03 : -drop;   // дальняя площадка: у подъёма чуть выше последних ступеней
   const yOf = (u) => (u <= u0 ? 0 : u >= u1 ? yTop : sg * (u - u0) * TAN);   // линия носиков ступеней
   const mid = (u0 + u1) / 2, slopeLen = run / Math.cos(SLOPE), pitch = sg * SLOPE;
+  // The rails and landing strips must stay aligned with the moving treads.
+  const stable=(tex,col,opts)=>mat(tex,col,{...opts,stable:true});
   const M = {
-    metal: mat('metal', 0xb8bcc0), dark: mat('metal_dark', 0x8a8a8a), rubber: mat(null, 0x141414), ceil: mat('metal_dark', 0x9a9a9a),
-    lamp: mat(null, running ? 0xf2f6ff : 0x3a3e44, { basic: true }), lampDead: mat(null, 0x2a2c30, { basic: true }),
-    skirt: mat(null, running ? 0xbfe6ff : 0x2c3034, { basic: true }), yellow: mat(null, 0xe8c020, { basic: true }),
+    metal: stable('metal', 0xb8bcc0), dark: stable('metal_dark', 0x8a8a8a), rubber: stable(null, 0x141414), ceil: stable('metal_dark', 0x9a9a9a),
+    lamp: stable(null, running ? 0xf2f6ff : 0x3a3e44, { basic: true }), lampDead: stable(null, 0x2a2c30, { basic: true }),
+    skirt: stable(null, running ? 0xbfe6ff : 0x2c3034, { basic: true }), yellow: stable(null, 0xe8c020, { basic: true }),
   };
 
   // ---------------------------------------------------------------- площадка у входа (гребёнка) и нижняя / верхняя площадка
@@ -67,7 +69,7 @@ export function buildEscalator(B, side, c, o = {}) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
     place(g);
-    const mesh = new THREE.Mesh(g, mat('esc_steps', running ? 0xffffff : 0xa8a49a, { side: 'double' })); B.group.add(mesh);
+    const mesh = new THREE.Mesh(g, stable('esc_steps', running ? 0xffffff : 0xa8a49a, { side: 'double' })); B.group.add(mesh);
     if (running) (B.escalators ||= []).push({ mesh, dx: dx * TREAD, dy: sg * RISE, dz: dz * TREAD, speed: 0.6 / TREAD });
     // под ступенями — ферма: между лентами не видно пустоты
     part(mid, yOf(mid) - 0.45, 0, slopeLen + 0.6, 0.3, Wt, M.dark, pitch);
@@ -103,8 +105,8 @@ export function buildEscalator(B, side, c, o = {}) {
 
   // ---------------------------------------------------------------- вывеска над проёмом (со стороны комнаты)
   {
-    const [x, z] = at(-0.07, 0), ry = [0, -HP, Math.PI, HP][side];
-    B.label(up ? 'ВЫХОД В ГОРОД ↑ · 出口' : '↓ К ПОЕЗДАМ · ホーム', x, H0 + 0.34, z, ry, { w: 256, h: 32, size: 15, pw: Math.min(3.6, Wt + 0.6), ph: 0.44, bg: up ? '#123a24' : '#14203a', fg: '#ffffff', border: '#e8e0c0' });
+    const [x, z] = at(-0.15, 0), ry = [0, -HP, Math.PI, HP][side];
+    B.label(up ? 'ВЫХОД В ГОРОД ↑ · 出口' : '↓ К ПОЕЗДАМ · ホーム', x, H0 + 0.34, z, ry, { decal:true, w: 256, h: 32, size: 15, pw: Math.min(3.6, Wt + 0.6), ph: 0.44, bg: up ? '#123a24' : '#14203a', fg: '#ffffff', border: '#e8e0c0' });
   }
 
   // ---------------------------------------------------------------- не проход: дальше площадки не пускают
@@ -114,8 +116,8 @@ export function buildEscalator(B, side, c, o = {}) {
     const bar = running ? M.yellow : M.dark;
     for (const s of [-1, 1]) part(0.95, 0.5, s * (Wt / 2 - 0.15), 0.08, 1.0, 0.08, M.dark);
     part(0.95, 0.9, 0, 0.06, running ? 0.12 : 0.04, Wt - 0.3, bar);
-    const [lx2, lz2] = at(0.92, 0);
-    B.label(running ? '点検中 · РЕМОНТ' : 'НЕ РАБОТАЕТ', lx2, 1.25, lz2, [0, -HP, Math.PI, HP][side], { w: 128, h: 24, size: 11, pw: 1.2, ph: 0.24, bg: running ? '#e8c020' : '#2a2a2a', fg: running ? '#1a1a1a' : '#e8e0c0', border: '#1a1a1a' });
+    const [lx2, lz2] = at(0.85, 0);
+    B.label(running ? '点検中 · РЕМОНТ' : 'НЕ РАБОТАЕТ', lx2, 1.25, lz2, [0, -HP, Math.PI, HP][side], { decal:true, w: 128, h: 24, size: 11, pw: 1.2, ph: 0.24, bg: running ? '#e8c020' : '#2a2a2a', fg: running ? '#1a1a1a' : '#e8e0c0', border: '#1a1a1a' });
   }
   return { width: Wt, h: H0 };
 }

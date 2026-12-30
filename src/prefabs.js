@@ -1,7 +1,7 @@
 // Префабы: локальная система координат (поворот кратен 90°), дома с полом и интерьером,
 // поиск места на сетке 0,5 м, резерв проходов. Правила — в .claude/skills/room-design/SKILL.md.
 import * as THREE from 'three';
-import { mat } from './ps1.js';
+import { mat, patchMaterial } from './ps1.js';
 import { PROPS } from './props.js';
 import { picOf } from './atlas.js';
 
@@ -23,7 +23,18 @@ function quad(w, d, y, uv = 2, down = false) {
 }
 
 // ---------------------------------------------------------------- локальная система координат
-export function frame(B, x, z, rot = 0, yOff = 0, abs = false) {
+// Adjacent facade layers must use the same projection. Keep shared PS1 materials intact.
+const fixedMaterials = new WeakMap();
+function fixedMaterial(m) {
+  if (m.userData.nosnap) return m;
+  if (!fixedMaterials.has(m)) {
+    const copy = m.clone();
+    copy.userData.nosnap = true;
+    fixedMaterials.set(m, patchMaterial(copy));
+  }
+  return fixedMaterials.get(m);
+}
+export function frame(B, x, z, rot = 0, yOff = 0, abs = false, stable = false) {
   if (!abs) yOff += B.yOff || 0;   // префаб на нижнем уровне (под настилом эстакады) сдвигается по высоте целиком
   const t = ((Math.round(rot / 90) * 90) % 360 + 360) % 360, th = t * PI / 180;
   const c = Math.round(Math.cos(th)), s = Math.round(Math.sin(th));
@@ -34,16 +45,16 @@ export function frame(B, x, z, rot = 0, yOff = 0, abs = false) {
     side: (ls) => (ls - t / 90 + 8) % 4,
     // своя высота не задана — настенный предмет висит на своей высоте крепления (hang), остальное — на полу
     put(id, lx, lz, lr = 0, o = {}) { const [px, pz] = F.pt(lx, lz); return B.put(id, px, pz, th + lr * PI / 180, { force: true, ...o, y: (o.y ?? (PROPS[id] && PROPS[id].hang) ?? 0) + yOff, pf: true }); },
-    box(lx, y, lz, w, h, d, tex, col = 0xffffff, o = {}) { const [px, pz] = F.pt(lx, lz); const [ww, dd] = F.dims(w, d); B.solidBox(px, y + yOff, pz, ww, h, dd, tex, col, o); },
+    box(lx, y, lz, w, h, d, tex, col = 0xffffff, o = {}) { const [px, pz] = F.pt(lx, lz); const [ww, dd] = F.dims(w, d); B.solidBox(px, y + yOff, pz, ww, h, dd, tex, col, stable ? {...o,stable:true} : o); },
     tr(g) { g.rotateY(th); g.translate(x, yOff, z); return g; },
-    geo(g, m) { B.addStatic(F.tr(g), m); },
+    geo(g, m) { B.addStatic(F.tr(g), stable ? fixedMaterial(m) : m); },
     light(lx, lz, o = {}) { const [px, pz] = F.pt(lx, lz); B.light(px, pz, { fixture: false, flicker: 0, ...o, y: (o.y ?? 2.4) + yOff }); },
-    label(text, lx, y, lz, lr, o) { const [px, pz] = F.pt(lx, lz); B.label(text, px, y + yOff, pz, th + lr * PI / 180, o); },
+    label(text, lx, y, lz, lr, o) { const [px, pz] = F.pt(lx, lz); B.label(text, px, y + yOff, pz, th + lr * PI / 180, stable ? {...o,decal:true} : o); },
     mark(lx, lz, w, d, nav = true) { const [px, pz] = F.pt(lx, lz); const [ww, dd] = F.dims(w, d); B.mark(px, pz, ww, dd, nav); },
     reserve(lx, lz, w, d) { const [px, pz] = F.pt(lx, lz); const [ww, dd] = F.dims(w, d); B.rect(px, pz, ww, dd, (k) => { if (!B.occ[k]) B.occ[k] = 2; }); },
     patch(lx, lz, w, d, tex, y = LAYER.path) { const [px, pz] = F.pt(lx, lz); const [ww, dd] = F.dims(w, d); (B.floorPatches ||= []).push({ x: px, z: pz, w: ww, d: dd, tex, y: y + yOff, q: (t / 90) % 2 }); },
     npc(lx, lz, lr = 0, pose = 'Idle') { const [px, pz] = F.pt(lx, lz); B.npc(px, pz, th + lr * PI / 180, pose); },
-    sub(lx, lz, lr = 0, y = 0) { const [px, pz] = F.pt(lx, lz); return frame(B, px, pz, t + lr, yOff + y, true); },
+    sub(lx, lz, lr = 0, y = 0) { const [px, pz] = F.pt(lx, lz); return frame(B, px, pz, t + lr, yOff + y, true, stable); },
   };
   return F;
 }

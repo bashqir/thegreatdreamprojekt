@@ -118,10 +118,10 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape') { e.preventDefault(); closeEvac(); return; }
   if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); evacSel(evac.sel + 1); audio.cue('tick', 'btn0', { vol: 0.25, rev: 0, rate: 1.1 }); return; }
   if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); evacSel(evac.sel - 1); audio.cue('tick', 'btn0', { vol: 0.25, rev: 0, rate: 1.1 }); return; }
-  if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') { e.preventDefault(); evacGo(); }
+  if (e.code === 'Enter' || e.code === 'Space' || input.matches('use', e.code)) { e.preventDefault(); evacGo(); }
 });
 addEventListener('keydown', (e) => {
   if (W.mode !== 'term' || e.repeat) return;
-  if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'Space') { e.preventDefault(); closeTerminal(); }
+  if (e.code === 'Escape' || input.matches('use', e.code) || e.code === 'Space') { e.preventDefault(); closeTerminal(); }
   if (e.code === 'ArrowDown' || e.code === 'ArrowUp' || e.code === 'KeyS' || e.code === 'KeyW') { const b = el.querySelector('.t-body'); b.scrollTop += (e.code === 'ArrowDown' || e.code === 'KeyS' ? 1 : -1) * 80; }
 });

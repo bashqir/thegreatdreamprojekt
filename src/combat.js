@@ -29,14 +29,18 @@ function foes(team) {
 
 // ---------------------------------------------------------------- попадание лучом
 // цели-персонажи: сфера головы + капсула тела (у каждого .hit(): {head, body:[a,b,r]})
-function rayCharacters(o, d, maxT, team) {
+function rayCharacters(o, d, maxT, team, skip=false) {
   let best = null;
   for (const e of foes(team)) {
-    if (e.dead || e.untargetable) continue;
+    if (e.dead || e.untargetable || (skip&&e.takano&&!e.takano.exposed)) continue;
     const hb = e.hitbox(); if (!hb) continue;
     // голова
     if (hb.head) { const t = raySphere(o, d, hb.head, hb.headR); if (t !== null && t < maxT && (!best || t < best.t)) best = { t, e, head: true }; }
     for (const cap of hb.caps) { const t = rayCapsule(o, d, cap[0], cap[1], cap[2]); if (t !== null && t < maxT && (!best || t < best.t)) best = { t, e, head: false }; }
+  }
+  if(best?.e.takano&&!best.e.takano.exposed){
+    best.e.takano.dodge(d);
+    return rayCharacters(o,d,maxT,team,true);
   }
   return best;
 }
@@ -55,6 +59,7 @@ function rayCapsule(o, d, a, b, r) {
 // ---------------------------------------------------------------- урон реквизиту
 export function damageProp(pr, dmg, dir, point, o = {}) {
   if (!pr || !pr.alive) return;
+  if (pr.fabricator) return pr.fabricator.damage(dmg, { dir, point });
   const d = pr.def;
   if(W.run?.hub){
     if(!pr.rangeTarget || dmg<=0)return;
@@ -81,7 +86,7 @@ export function damageProp(pr, dmg, dir, point, o = {}) {
   if (pr.hp <= 0) destroyProp(pr, dir, point, o);
 }
 export function destroyProp(pr, dir, point, o = {}) {
-  if (W.run?.hub || !pr.alive || pr.nobreak) return;
+  if (W.run?.hub || !pr.alive || pr.nobreak || (pr.fabricator && !pr.fabricator.dead)) return;
   pr.alive = false;
   const d = pr.def, M = MATS[d.mat] || MATS.wood;
   const pos = pr.obj.getWorldPosition(new THREE.Vector3());
@@ -173,7 +178,7 @@ export function hitscan(origin, dir, o) {
   let left = (o.pierce || 0) + 1, bounces = o.bounce || 0, dist = o.range || 60;
   let from = origin.clone(), d = dir.clone().normalize();
   let hitAny = false;
-  for (let seg = 0; seg < 6 && dist > 0 && left > 0; seg++) {
+  for (let seg = 0, limit = 6 + bounces; seg < limit && dist > 0 && left > 0; seg++) {
     if (!W.run?.hub && o.team === 'player') emit('shotRay', from, d);
     const wh = W.phys.rayFine(from, d, dist, GROUPS.rayWorld);
     const wt = wh ? wh.toi : dist;
@@ -188,7 +193,7 @@ export function hitscan(origin, dir, o) {
       if (left <= 0) { tracerTo(from, p, o); return true; }
       // следующий за ним
       let nb = null;
-      for (const e of foes(o.team)) { if (!e || e.dead || skip.has(e)) continue; const hb = e.hitbox(); if (!hb) continue; for (const cap of hb.caps) { const t = rayCapsule(from, d, cap[0], cap[1], cap[2]); if (t !== null && t > ch.t && t < wt && (!nb || t < nb.t)) nb = { t, e, head: false }; } }
+      for (const e of foes(o.team)) { if (!e || e.dead || skip.has(e)||e.takano&&!e.takano.exposed) continue; const hb = e.hitbox(); if (!hb) continue; for (const cap of hb.caps) { const t = rayCapsule(from, d, cap[0], cap[1], cap[2]); if (t !== null && t > ch.t && t < wt && (!nb || t < nb.t)) nb = { t, e, head: false }; } }
       ch = nb;
     }
     const end = from.clone().addScaledVector(d, wt);
@@ -205,13 +210,14 @@ export function hitscan(origin, dir, o) {
       if (pr && pr.def && MATS[pr.def.mat]?.sparks) W.fx.sparks(wh.point, 6, wh.normal);
       if (!pr || !pr.rec) W.fx.decal(wh.point, wh.normal, o.beam ? 'scorch' : 'hole', o.beam ? 0.3 : 0.1);
     }
+    if (pr?.fabricator && skip.has(pr.fabricator)) break;
     if (pr && pr.def) damageProp(pr, o.dmg * (o.propMul ?? 1), d, wh.point, { push: o.push || 1 });
     else {
       audio.impactBass(wh.point, o.dmg, false, matKey);
       if (!W.run?.hub && pr && pr.fragile) emit('fragileHit', pr, o.dmg);
     }
     if(!W.run?.hub) W.phys.pushAt(wh.point, d, (o.push || 1) * 0.4, 0.3);
-    if (o.beam) { left--; from = wh.point.clone().addScaledVector(d, 0.05); dist -= wt; continue; }
+    if (o.beam && !o.ricochetRail) { left--; from = wh.point.clone().addScaledVector(d, 0.05); dist -= wt; continue; }
     if (bounces > 0) {
       bounces--; d.reflect(wh.normal).normalize(); from = wh.point.clone().addScaledVector(wh.normal, 0.02); dist -= wt;
       audio.syn('rico', { pos: wh.point, vol: 0.5 }); continue;
@@ -274,7 +280,7 @@ export function updateProjectiles(dt) {
     if (p.mesh.userData.led) { const L = p.mesh.userData.led, f = p.fuse ?? 2, hz = f < 0.7 ? 10 : f < 1.4 ? 6 : 3.5; p.blink = (p.blink || 0) + dt * hz; const on = W.noFlash || p.blink % 1 < 0.45; L.core.visible = on; L.halo.visible = on && !W.noFlash; }
     if (ch && !p.hit.has(ch.e)) {
       const hp = p.pos.clone().addScaledVector(d, ch.t);
-      if (p.P.area > 0 && p.type !== 'fire') { explode(hp, p.P.area * (p.areaMul || 1), p.dmg, p.team, { source: p.source, chicken: p.type === 'chicken' }); dead = true; }
+      if (p.P.area > 0 && p.type !== 'fire') { explode(hp, p.P.area * (p.areaMul || 1), p.dmg, p.team, { source: p.source, grenade:p.type==='grenade', chicken: p.type === 'chicken' }); dead = true; }
       else {
         applyHit(ch.e, { ...p, team: p.team, kind: p.type === 'fire' ? 'fire' : p.type === 'shock' ? 'shock' : 'bullet' }, hp, d, ch.head);
         if (p.type === 'fire') ch.e.burn && ch.e.burn(3, p.dmg * 0.3);
@@ -284,7 +290,7 @@ export function updateProjectiles(dt) {
     } else if (wh) {
       if(wh.owner?.glass)breakPane(wh.owner,wh.point);
       if (p.P.area > 0 && !(p.type === 'grenade' && p.bounces > 0) && !(p.type === 'chicken' && p.bounces > 0)) {
-        explode(wh.point.clone().addScaledVector(wh.normal, 0.1), p.P.area * (p.areaMul || 1), p.dmg, p.team, { source: p.source, chicken: p.type === 'chicken', burn: p.type === 'fire' });
+        explode(wh.point.clone().addScaledVector(wh.normal, 0.1), p.P.area * (p.areaMul || 1), p.dmg, p.team, { source: p.source, grenade:p.type==='grenade', chicken: p.type === 'chicken', burn: p.type === 'fire' });
         dead = true;
       } else if (p.bounces > 0) {
         p.bounces--; p.vel.reflect(wh.normal).multiplyScalar(0.55); p.pos.copy(wh.point).addScaledVector(wh.normal, 0.05);
@@ -301,8 +307,8 @@ export function updateProjectiles(dt) {
         dead = true;
       }
     } else p.pos.addScaledVector(p.vel, dt);
-    if (p.fuse !== undefined && p.type === 'grenade') { p.fuse -= dt; if (p.fuse <= 0) { explode(p.pos.clone(), p.P.area * (p.areaMul || 1), p.dmg, p.team, { source: p.source }); dead = true; } }
-    if (!dead && p.life <= 0 && p.P.area > 0 && p.type !== 'fire') { explode(p.pos.clone(), p.P.area, p.dmg, p.team, { source: p.source, chicken: p.type === 'chicken' }); dead = true; }
+    if (p.fuse !== undefined && p.type === 'grenade') { p.fuse -= dt; if (p.fuse <= 0) { explode(p.pos.clone(), p.P.area * (p.areaMul || 1), p.dmg, p.team, { source: p.source, grenade:p.type==='grenade' }); dead = true; } }
+    if (!dead && p.life <= 0 && p.P.area > 0 && p.type !== 'fire') { explode(p.pos.clone(), p.P.area * (p.areaMul || 1), p.dmg, p.team, { source: p.source, grenade:p.type==='grenade', chicken: p.type === 'chicken' }); dead = true; }
     p.mesh.position.copy(p.pos);
     if ((p.type === 'bolt' || p.type === 'rocket') && p.vel.lengthSq() > 0.01) p.mesh.lookAt(p.pos.clone().add(p.vel));
     if (dead) { W.scene.remove(p.mesh); list.splice(i, 1); }
@@ -341,6 +347,7 @@ export function explode(c, r, dmg, team, o = {}) {
   for (const a of W.allies || []) if (a.ch) hitList.push(a);
   for (const e of W.run?.hub ? [] : hitList) {
     if (!e || e.dead) continue;
+    if (e.isNest) continue; // Взрыв учитывается один раз по корпусу.
     const mine = e === H || e.isAlly;
     if (team === 'enemy' && !mine && !o.friendly) continue;
     if ((team === 'player' || team === 'ally') && e.isAlly) continue;
@@ -358,11 +365,12 @@ export function explode(c, r, dmg, team, o = {}) {
   }
   // реквизит
   for (const pr of [...(W.room?.props || [])]) {
-    if (!pr.alive || !pr.def.hp) continue;
+    if (!pr.alive || (!pr.def.hp && !pr.fabricator)) continue;
     const pp = pr.obj.getWorldPosition(V); const dd = Math.hypot(pp.x - c.x, pp.y + pr.def.h / 2 - c.y, pp.z - c.z);
     if (dd < r + Math.max(pr.def.w, pr.def.d) * 0.5) damageProp(pr, dmg * (1 - Math.min(1, dd / (r + 1)) * 0.6) * 1.5, pp.clone().sub(c).normalize(), null, { blast: true });
   }
   if(!W.run?.hub) emit('explosion', c, r, team);
+  if(o.grenade&&team==='player')W.room?.breach?.(c,r);
   W.shake = Math.max(W.shake, clamp(0.6 - (H ? H.pos.distanceTo(c) / (r * 6) : 0), 0.15, 0.6));
   if (H && H.pos.distanceTo(c) < r * 2) audio.deafen && audio.deafen(0.6);
 }

@@ -35,7 +35,7 @@ export const COMPANIONS = {
     perchMax: 3.4,   // на что запрыгивает
   },
 };
-export const squadOf = (m) => { const id = m && m.squad !== undefined ? m.squad : 'kanna'; return id && COMPANIONS[id] ? id : null; };
+export const squadOf = (m) => { const id = m?.squad; return id && COMPANIONS[id] ? id : null; };
 export function squadFor(m) {
   const id = squadOf(m); if (!id || !ASSETS.companions || !ASSETS.companions[COMPANIONS[id].model]) return [];
   try { return [new Companion(id)]; } catch (e) { console.warn('спутница', e); return []; }
@@ -279,6 +279,7 @@ export class Companion {
   }
   // встаёт: сама после боя (40%), от лечилки Санко (сколько вылечила, не меньше 25%), при уходе из комнаты — молча (25%)
   revive(hp = this.maxHp * 0.4, quiet = false) {
+    if(!quiet&&W.boss?.brawl&&!W.boss.dead)return;
     this.dead = false; this.hp = Math.min(this.maxHp, hp); this.invuln = 1.5; this.healT = 0; this.upT = 0; this.calmT = 0;
     const R = this.rig; R.dead = false;
     // клип падения гаснет за 0,8 с: встаёт, а не выпрыгивает в стойку
@@ -557,9 +558,10 @@ export class Companion {
     this.kick = Math.max(0, this.kick - dt * 5);
     if (this.burnT > 0 && !this.dead) { this.burnT -= dt; this.hp -= this.burnDps * dt * 0.7; if (W.fx && Math.random() < 0.4) W.fx.fire(this.chestPos(), 1); if (this.hp <= 0) this.down({}); }
     if (this.dead) {
-      this.upT = this.roomQuiet() ? this.upT + dt : 0;
+      this.upT = !(W.boss?.brawl&&!W.boss.dead) && this.roomQuiet() ? this.upT + dt : 0;
       if (this.upT > 1.2) this.revive(); else { this.downTick(dt); return; }
     }
+    if(W.boss?.brawl?.ally===this&&!W.boss.dead){this.animate(dt);return;}
     if (this.focus && (this.focus.dead || W.time > this.focusT)) this.focus = null;
     if (this.perch && !this.jump && this.pos.y < this.perch.L.y + 0.4 && W.time - (this.perch.t || 0) > 1) this.perch = null;   // сбили вниз
     const wasD = this.dancing; this.dancing = false;

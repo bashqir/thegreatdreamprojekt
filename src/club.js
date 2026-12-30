@@ -121,13 +121,76 @@ function sceneKanji(g, t, nf) {
   const y = Math.floor((t * (nf ? 10 : 40)) % (H + 10)) - 5; g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, y, Wd, 4);
   g.font = 'bold 8px Arial, sans-serif'; g.fillStyle = '#ff5ad0'; g.fillText('INSOMNIA · 24H · NO SLEEP', Wd / 2, 66);
 }
-const SCENES = [sceneSynth, sceneRain, sceneSpectrum, sceneTunnel, sceneKanji];
-let ledOff = null;
-function drawLed(g, t, nf, s = 0, prev = -1, f = 1, k = 0) {
-  SCENES[s % SCENES.length](g, t, nf, k);
-  // без мерцания сцена сменяется плавно: старая гаснет за секунду
-  if (prev >= 0 && f < 1) { if (!ledOff) ledOff = canvas(...LED); const [c, o] = ledOff; SCENES[prev % SCENES.length](o, t, nf, k); g.globalAlpha = 1 - f; g.drawImage(c, 0, 0); g.globalAlpha = 1; }
-  g.drawImage(gridMask(LED[0], LED[1], 0.3), 0, 0);
+// The source sheets stay in CPU memory. Only the existing small LED and TV
+// canvases are uploaded to WebGL. Don't preload these in the depot or editor.
+const sheets=new Map();
+// Three passes per original four-second loop. Scene changes still follow the beat.
+const VJ_FPS=12*3;
+const vjFrame=t=>Math.floor(t*VJ_FPS);
+function vj(name){
+  const scene=(g,t,nf,k)=>{
+    const image=sheets.get(name);
+    if(!image?.naturalWidth){sceneRain(g,t,nf,k);return;}
+    // A still with a long dissolve keeps baked tracking errors out of noFlash.
+    const frame=nf?9:vjFrame(t)%48;
+    g.drawImage(image,(frame%8)*128,(frame>>3)*72,128,72,0,0,128,72);
+  };
+  scene.sheet=name;
+  return scene;
+}
+const SCENES=[vj('skull'),sceneRain,vj('acid'),sceneSpectrum,vj('iris'),sceneTunnel,
+  vj('chrome'),sceneKanji,vj('moth'),sceneSynth,vj('gates')];
+// Primary and counter-light for each LED cue, in playlist order.
+const cues = [
+  [0x953aff,0x24eeff], [0x16e9d1,0xff288f], [0xbaff08,0xff3896],
+  [0x20ecff,0xa747ff], [0xff2978,0x475aff], [0x663cff,0x18ffdc],
+  [0x3455ff,0xb96aff], [0xff309e,0x34edff], [0xff951e,0xff218c],
+  [0xf51eab,0x713bff], [0xff194d,0x8041ff]
+].map(pair=>pair.map(hex=>new THREE.Color(hex)));
+const keyLight=new THREE.Color(), rimLight=new THREE.Color();
+function cueLights(nf) {
+  const next=cues[ST.scene], prev=cues[ST.prevScene] || next;
+  const f=THREE.MathUtils.smoothstep(ST.t-ST.sceneT,0,nf?2:0.55);
+  keyLight.copy(prev[0]).lerp(next[0],f);
+  rimLight.copy(prev[1]).lerp(next[1],f);
+}
+function prepareVJ(index,prev){
+  const keep=new Set();
+  for(const i of [index,prev,(index+1)%SCENES.length]){
+    const name=SCENES[i]?.sheet;
+    if(!name)continue;
+    keep.add(name);
+    if(sheets.has(name))continue;
+    const image=new Image();
+    image.decoding='async';
+    image.src=new URL('../assets/vj/'+name+'.webp',import.meta.url).href;
+    sheets.set(name,image);
+    image.decode().catch(()=>{}); // The rain scene also covers a missing sheet.
+  }
+  for(const name of sheets.keys())if(!keep.has(name))sheets.delete(name);
+}
+let ledOff=null;
+function drawLed(g,t,nf,s=0,prev=-1,f=1,k=0){
+  SCENES[s](g,t,nf,k);
+  if(prev>=0&&f<1){
+    ledOff ||= canvas(...LED);
+    const [c,o]=ledOff;
+    SCENES[prev](o,t,nf,k);
+    if(nf){
+      g.globalAlpha=1-f;g.drawImage(c,0,0);g.globalAlpha=1;
+    }else{
+      // A torn, two-colour scan front wipes the last image away on a downbeat.
+      for(let y=0;y<72;y+=3){
+        const x=Math.floor(THREE.MathUtils.clamp(162*f-17+28*hash(y,s,0,9),0,128));
+        if(x<128)g.drawImage(c,x,y,128-x,3,x,y,128-x,3);
+        if(x>0&&x<128){
+          g.fillStyle=y%2?'#e7ff28':'#f523b9';
+          g.fillRect(x-1,y,2+(y%5),3);
+        }
+      }
+    }
+  }
+  g.drawImage(gridMask(LED[0],LED[1],.3),0,0);
 }
 // боковые панели: иероглифы «не спать» столбиком и эквалайзер
 const SIDE = [40, 72];
@@ -211,9 +274,28 @@ function tile(g, i, j, col, lit) {
 }
 // шаг k узора (обычный режим)
 function drawFloor(F, k) {
+  // Plane UVs run from the stage into the room. Editor floors use world X/Z.
+  const cols=F.cols ||= Array(6);
+  for(let n=0;n<6;n++) cols[n]=_c1.copy(keyLight).lerp(rimLight,n/5).multiplyScalar(.46).getStyle();
+  const crest=keyLight.getStyle(), tail=rimLight.getStyle();
+  const span=F.across?F.nx:F.nz;
   const g = F.g, pat = PATS[Math.floor(k / 8) % PATS.length];
   g.fillStyle = '#050407'; g.fillRect(0, 0, F.nx * P, F.nz * P);
-  for (let i = 0; i < F.nx; i++) for (let j = 0; j < F.nz; j++) { const c = pat(i, j, k, F); tile(g, i, j, DANCE_COLS[Math.max(0, c)], c >= 0); }
+  for (let i = 0; i < F.nx; i++) for (let j = 0; j < F.nz; j++) { 
+    const row=F.across?i:j, side=F.across?j:i;
+    const d=(F.reverse?span-1-row:row)+Math.abs(side-(F.across?F.nz:F.nx)*.5)*.24;
+    let lag=Infinity;
+    for(const start of ST.waves){
+      const offset=(ST.t-start)*(span+6)/.94-d;
+      if(offset>=0) lag=Math.min(lag,offset);
+    }
+    const c=pat(i,j,k,F);
+    if(lag<4){
+      g.globalAlpha=lag<1.6?1:.8-(lag-1.6)*.23;
+      tile(g,i,j,lag<1.6?crest:tail,true);
+      g.globalAlpha=1;
+    } else tile(g,i,j,cols[c],c>=0);
+   }
   F.t.needsUpdate = true;
 }
 // режим без мерцания: горящие плитки те же (исходная россыпь), цвет плавно переходит к соседнему в палитре (f 0..1)
@@ -264,6 +346,11 @@ function unifyTiles(R) {
     if (g.length < 2) continue;
     const nx = Math.min(96, Math.max(1, Math.round((x1 - x0) / 0.5))), nz = Math.min(96, Math.max(1, Math.round((z1 - z0) / 0.5)));
     const key = danceTex(nx, nz, ((R.cell && R.cell.seed) >>> 0) % 7 + 1 + n++), m = mat(key, 0xffffff, { basic: true, ground: true });
+    const floor=CLUB.floors.find(f=>f.key===key);
+    const stage=R.props.find(p=>p?.id==='club_stage');
+    const dx=(stage?.x??0)-(x0+x1)/2, dz=(stage?.z??0)-(z0+z1)/2;
+    floor.across=!!stage && Math.abs(dx)>Math.abs(dz);
+    floor.reverse=!!stage && (floor.across?dx:dz)>0;
     for (const t of g) for (const ms of t.ms) {
       const geo = ms.geometry.clone(), pa = geo.attributes.position, uv = new Float32Array(pa.count * 2);
       // холст перевёрнут (flipY): верхняя строка — меньший z
@@ -306,7 +393,7 @@ export function clubTex() { initScreens(); }
 
 // ---------------------------------------------------------------- светомузыка
 const ST = CLUB.st = {
-  t: 0, acc: 0, crtAcc: 0, k: 0, lastStep: -9, quietT: 9, fa: 0, prev: [0, 0, 0], eq: new Float32Array(9), eqT: new Float32Array(9),
+  waves: [], lastBass:-9, bassAvg:0, floorFrame:-1, t: 0, acc: 0, crtAcc: 0, k: 0, lastStep: -9, quietT: 9, fa: 0, prev: [0, 0, 0], eq: new Float32Array(9), eqT: new Float32Array(9),
   room: null, on: false, floors: [], nf: null, soft0: -9, rot: 0, steps: [], dirty: true, pulse: 0, scene: 0, prevScene: -1, sceneT: 0, blinkT: -9, disco: null,
 };
 let an = null, fd = null;
@@ -320,8 +407,9 @@ function analyser() {
 // шаг: узор танцпола, вспышка подсветки, экранов и бликов. Смена сцены LED-стены и моргание глаза — на том же шаге,
 // чтобы вспышек не становилось больше
 function step() {
+  if(ST.quietT>1 && ST.t-ST.lastBass>=STEP_MIN){ ST.waves.push(ST.t); ST.lastBass=ST.t; }
   ST.k++; ST.lastStep = ST.t; ST.dirty = true; ST.pulse = 1;
-  if (ST.t - ST.sceneT >= 8) { ST.prevScene = ST.scene; ST.scene = (ST.scene + 1) % SCENES.length; ST.sceneT = ST.t; }
+  if (ST.t - ST.sceneT >= 8) { ST.prevScene = ST.scene; ST.scene = (ST.scene + 1) % SCENES.length; ST.sceneT = ST.t; prepareVJ(ST.scene,ST.prevScene); }
   if (ST.t - ST.blinkT >= 4) ST.blinkT = ST.t;
   ST.steps.push(ST.t); if (ST.steps.length > 96) ST.steps.shift();
 }
@@ -333,6 +421,12 @@ function listen(dt, nf) {
     const hz = A.context.sampleRate / A.fftSize;
     const band = (f0, f1) => { let s = 0, n = 0; for (let i = Math.max(1, Math.floor(f0 / hz)); i <= Math.ceil(f1 / hz) && i < fd.length; i++) { s += fd[i]; n++; } return n ? s / n / 255 : 0; };
     const b = [band(45, 140), band(140, 400), band(2000, 8000)];
+    const rise=Math.max(0,b[0]-ST.prev[0]);
+    ST.bassAvg+=(rise-ST.bassAvg)*Math.min(1,dt/.65);
+    if(!nf && b[0]>.32 && rise>Math.max(.035,ST.bassAvg*1.65) && ST.t-ST.lastBass>=STEP_MIN){
+      ST.lastBass=ST.t;
+      ST.waves.push(ST.t);
+    }
     flux = Math.max(0, b[0] - ST.prev[0]) + 0.5 * Math.max(0, b[1] - ST.prev[1]) + 0.5 * Math.max(0, b[2] - ST.prev[2]); ST.prev = b;
     for (let i = 0; i < 9; i++) { const v = band(50 * Math.pow(200, i / 9), 50 * Math.pow(200, (i + 1) / 9)); ST.eqT[i] = v; tot += v; }
     for (let i = 0; i < 32; i++) {
@@ -363,10 +457,9 @@ function discoSetup(R) {
   const pr = (R.props || []).find((p) => p && p.id === 'club_discoball');
   if (!pr || !pr.obj || !R.group) return null;
   const r = rnd(5), dirs = new Float32Array(SPOTS * 3), pos = new Float32Array(SPOTS * 3), col = new Float32Array(SPOTS * 3);
-  const tints = [[1, 1, 1], [1, 0.7, 0.9], [0.7, 0.95, 1], [1, 1, 1], [0.85, 0.75, 1]];
   for (let i = 0; i < SPOTS; i++) {
     const y = -1 + r() * 1.75, a = r() * Math.PI * 2, s = Math.sqrt(Math.max(0, 1 - y * y));   // кроме макушки: там штанга
-    dirs.set([Math.cos(a) * s, y, Math.sin(a) * s], i * 3); col.set(tints[i % tints.length], i * 3);
+    dirs.set([Math.cos(a) * s, y, Math.sin(a) * s], i * 3);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -384,19 +477,21 @@ function discoTick(D, dt, nf) {
     if (x > 1e-4) t = Math.min(t, (D.hw - cx) / x); else if (x < -1e-4) t = Math.min(t, (-D.hw - cx) / x);
     if (z > 1e-4) t = Math.min(t, (D.hd - cz) / z); else if (z < -1e-4) t = Math.min(t, (-D.hd - cz) / z);
     if (y > 1e-4) t = Math.min(t, (D.H - cy) / y); else if (y < -1e-4) t = Math.min(t, (0.05 - cy) / y);
+    const sparkle=nf?.85:.58+.55*Math.pow(Math.cos(D.ang*2+i*7.3),6);
+    D.geo.attributes.color.setXYZ(i,sparkle,sparkle,sparkle);
     D.pos[i * 3] = cx + x * t; D.pos[i * 3 + 1] = cy + y * t; D.pos[i * 3 + 2] = cz + z * t;
   }
+  D.geo.attributes.color.needsUpdate=true;
   D.geo.attributes.position.needsUpdate = true;
-  D.m.color.setScalar(nf ? 0.45 : 0.5 + 0.5 * ST.pulse);
+  const kick=nf?0:Math.max(0,1-(ST.t-ST.lastBass)/.32);
+  D.m.size=.21+.08*kick;
+  D.m.color.copy(rimLight).lerp(keyLight,.5+.45*Math.sin(D.ang*2)).lerp(_c1.setHex(0xffffff),.38)
+    .multiplyScalar(nf?.48:.68+.45*kick);
 }
 
 // ---------------------------------------------------------------- лампы сцены и шара: только цвет, плавно по кругу палитры
-const LAMP_PAL = { disco: [0xff3aa8, 0x8a4aff, 0x3af0ff, 0x3a6aff], stage: [0x3ad8f0, 0x3a6aff, 0x8a4aff, 0xff3aa8] };
-const _c1 = new THREE.Color(), _c2 = new THREE.Color(), _hsl = {};
-const CLUB_COLS = [0xff3aa8, 0x8a4aff, 0x3af0ff, 0x3a6aff];
-// ручная комната автора: большие цветные лампы (дальность от 12 м или яркость от 2) над танцполом и сценой (±4 м) уходят
-// к двум самым далёким по тону цветам клуба и возвращаются к своему цвету; волна по залу (сдвиг фазы по месту).
-// Белые и тёплые лампы (бар, проходы) и маленький свет неоновых трубок не трогаем
+const _c1 = new THREE.Color(), _hsl = {};
+// Keep bar and corridor lights independent.
 function tagLamps(R, rects) {
   if ((R.lights || []).some((l) => l.club)) return;   // своя планировка клуба: лампы помечены в lay_club.js
   for (const p of R.props || []) if (p && p.id === 'club_stage') rects.push([p.x - 3, p.z - 3, p.x + 3, p.z + 3]);
@@ -404,16 +499,15 @@ function tagLamps(R, rects) {
   for (const l of R.lights || []) {
     if (l.club || l.col == null || !(l.d >= 12 || l.i >= 2) || !near(l)) continue;
     _c1.set(l.col).getHSL(_hsl, THREE.SRGBColorSpace); if (_hsl.s < 0.45 || _hsl.l < 0.2 || _hsl.l > 0.85) continue;
-    const h0 = _hsl.h, far = CLUB_COLS.map((c) => { _c2.setHex(c).getHSL(_hsl, THREE.SRGBColorSpace); const d = Math.abs(_hsl.h - h0); return [Math.min(d, 1 - d), c]; }).sort((a, b) => b[0] - a[0]);
-    const base = _c1.getHex();
-    l.club = 'auto'; l.pal = [base, far[0][1], base, far[1][1]]; l.ph = ((l.x * 0.05 + l.z * 0.035) % 1 + 1) % 1;
+    l.club = 'auto'; l.ph = ((l.x * 0.05 + l.z * 0.035) % 1 + 1) % 1;
   }
 }
 function lampsTick(R, nf) {
   for (const l of R.lights || []) {
-    const pal = l.club && (l.pal || LAMP_PAL[l.club]); if (!pal) continue;
-    const u = (ST.t / (nf ? 16 : 6) + (l.ph ?? (l.club === 'stage' ? 0.5 : 0))) * pal.length, i = Math.floor(u) % pal.length, f = u - Math.floor(u), s = f * f * (3 - 2 * f);
-    _c1.setHex(pal[i]).lerp(_c2.setHex(pal[(i + 1) % pal.length]), s);
+    if(!l.club) continue;
+    const phase=l.ph??(l.club==='stage'?0:.5);
+    const mix=.5-.46*Math.cos(phase*Math.PI*2+.76*Math.sin(ST.t*(nf?.35:1.5)));
+    _c1.copy(keyLight).lerp(rimLight,mix);
     l.col = _c1.getHex(); if (l.light) l.light.color.copy(_c1);
   }
 }
@@ -430,33 +524,57 @@ export function updateClub(dt) {
   if (R !== ST.room) {
     if (ST.disco) { ST.disco.m.dispose(); ST.disco = null; }
     if (ST.on) glowTick(false, true);
+    ST.waves.length=0; ST.lastBass=-9; ST.bassAvg=0;
     ST.room = R; ST.on = !!(R && ((R.cell && R.cell.lay === 'club') || (R.props || []).some((p) => p && typeof p.id === 'string' && p.id.startsWith('club_'))));
     ST.dirty = true; ST.nf = null;
-    if (ST.on) { tagLamps(R, unifyTiles(R)); ST.floors = roomFloors(R); ST.disco = discoSetup(R); }
+    if (!ST.on) sheets.clear();
+    if (ST.on) { prepareVJ(ST.scene,ST.prevScene); tagLamps(R, unifyTiles(R)); ST.floors = roomFloors(R); ST.disco = discoSetup(R); }
   }
   if (!ST.on || !ready || !(dt > 0)) return;
   ST.t += dt;
   const nf = !!W.noFlash;
-  if (nf !== ST.nf) { ST.nf = nf; ST.dirty = true; ST.soft0 = ST.t; ST.pulse = 0; }
+  if (nf !== ST.nf) { ST.nf = nf; ST.waves.length=0; ST.dirty = true; ST.soft0 = ST.t; ST.pulse = 0; }
   listen(dt, nf);
   ST.pulse = Math.max(0, ST.pulse - dt / 0.15);
   // танцпол: шаг узора сразу, в такт
-  if (!nf && ST.dirty) { for (const F of ST.floors) drawFloor(F, ST.k); ST.dirty = false; }
+  cueLights(nf);
+  const floorFrame=Math.floor(ST.t*24);
+  while(ST.waves.length && ST.t-ST.waves[0]>1){ ST.waves.shift(); ST.dirty=true; }
+  if(!nf && (ST.dirty || (floorFrame!==ST.floorFrame && (ST.waves.length || ST.t-ST.sceneT<.6)))){
+    for(const F of ST.floors) drawFloor(F,ST.k);
+    ST.floorFrame=floorFrame; ST.dirty=false;
+  }
   if (ST.disco) discoTick(ST.disco, dt, nf);
   lampsTick(R, nf); glowTick(nf);
   // без мерцания: новый сдвиг палитры танцпола раз в секунду, переход 0,8 с; сцены стены — раз в 12 с, переход 1 с
-  if (nf && ST.t - ST.sceneT >= 12) { ST.prevScene = ST.scene; ST.scene = (ST.scene + 1) % SCENES.length; ST.sceneT = ST.t; }
-  ST.acc += dt; if (ST.acc < 1 / 20) return;
-  ST.acc = 0;
+  if (nf && ST.t - ST.sceneT >= 12) { ST.prevScene = ST.scene; ST.scene = (ST.scene + 1) % SCENES.length; ST.sceneT = ST.t; prepareVJ(ST.scene,ST.prevScene); }
+  const C=CLUB.canvases, sf=Math.min(1,(ST.t-ST.sceneT)/(nf?1:.38));
+  const mirror=SCENES[ST.scene].sheet || (sf<1 && SCENES[ST.prevScene]?.sheet);
+  const fast=mirror && !nf;
+  const frame=vjFrame(ST.t);
+  ST.acc+=dt;
+  const refresh=ST.acc>=1/20;
+  if(fast ? frame!==ST.lastVjFrame : refresh){
+    drawLed(C.club_led.g,ST.t,nf,ST.scene,ST.prevScene,sf,ST.k);
+    C.club_led.t.needsUpdate=true;
+    if(mirror){
+      C.club_tv.g.drawImage(C.club_led.c,0,0,...TV);
+      C.club_tv.t.needsUpdate=true;
+    }
+  }
+  ST.lastVjFrame=fast?frame:-1;
+  if(!refresh)return;
+  ST.acc=0;
   if (nf) {
     if (ST.t - ST.soft0 >= 1) { ST.soft0 = ST.t; ST.rot = (ST.rot + 1) % 6; }
     const f = Math.min(1, (ST.t - ST.soft0) / 0.8);
     if (f < 1 || ST.dirty) { const s = f * f * (3 - 2 * f); for (const F of ST.floors) drawFloorSoft(F, ST.rot, s); ST.dirty = false; }
   }
-  // экраны — 20 кадров в секунду, снег кинескопов — 15 (без мерцания стоит)
-  const C = CLUB.canvases, sf = nf ? Math.min(1, (ST.t - ST.sceneT) / 1) : 1;
-  drawLed(C.club_led.g, ST.t, nf, ST.scene, nf ? ST.prevScene : -1, sf, ST.k); C.club_led.t.needsUpdate = true;
+  // Keep the side panels and CRT noise on their original slower clock.
   drawLedSide(C.club_ledside.g, ST.t, nf, ST.eq, ST.k); C.club_ledside.t.needsUpdate = true;
-  drawTv(C.club_tv.g, ST.t, nf, ST.blinkT); C.club_tv.t.needsUpdate = true;
+  if(!mirror){
+    drawTv(C.club_tv.g,ST.t,nf,ST.blinkT);
+    C.club_tv.t.needsUpdate=true;
+  }
   ST.crtAcc += 1 / 20; if (!nf && ST.crtAcc >= 1 / 15) { ST.crtAcc = 0; drawCrt(C.club_crt.g, ST.t, nf); C.club_crt.t.needsUpdate = true; }
 }

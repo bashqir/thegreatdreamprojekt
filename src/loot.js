@@ -33,7 +33,7 @@ function tapeFace() {
 // ---------------------------------------------------------------- база предметов
 // cat: junk хлам · tech электроника · val ценности · andr детали андроидов · med медицина · food провизия · ammo · intel
 // f — частота, tags — где встречается, ic — из чего рисовать иконку
-const P = (o) => o;
+const P = (o) => o.use ? {stack:10, ...o} : o;
 export const ITEMS = {
   bolts: P({ nm: 'Болты и гайки', w: 1, h: 1, price: 35, cat: 'junk', f: 10, tags: ['junk', 'tool', 'car'], ic: { b: [['c', .022, .1, 0, 0, 0, 0x9a9a9a, 'x'], ['c', .04, .025, -.02, .045, 0, 0x8a8a8a, 'y', 6], ['c', .04, .025, .03, -.04, .01, 0x7a7a7a, 'y', 6], ['c', .018, .08, .01, .0, .05, 0xa0a0a0, 'z']] }, ds: 'Болты и гайки вперемешку, ржавые и не очень. Ходовой крепёж в мастерских.' }),
   // изолента и лечит, и идёт в крафт (решение автора 2026-12-12): синяя, сплющенная, с бликами
@@ -123,8 +123,9 @@ export const ITEMS = {
   // патроны — стак до 100 в клетке (ammo.js), it.n — сколько штук; price — за штуку
   cyberkatana: P({ nm: 'Киберкатана', w: 3, h: 1, price: 600, cat: 'melee', f: 0, tags: [], ds: 'Киберкатану создал преступный синдикат андроидов. Первый клинок полиция изъяла после бойни в ночном клубе.' }),
   ammo: P({ nm: 'Патроны', w: 1, h: 1, price: 4, stack: 100, cat: 'ammo', f: 8, tags: ['ammo', 'mil'], ic: { b: [['b', .1, .06, .06, 0, 0, 0, 0x5a6a3a], ['b', .1, .02, .061, 0, .01, 0, 0xc8b878]] }, ds: 'Патроны россыпью.' }),
-  grenade: P({ nm: 'Граната Ф-1', w: 1, h: 1, price: 220, cat: 'ammo', f: 4, tags: ['ammo', 'mil'], use: { bomb: 1, nm: 'В разгрузку' }, ic: { b: [['s', .045, 0, 0, 0, 0x4a5a2a, { sy: 1.25, det: 1 }], ['c', .014, .03, 0, .06, 0, 0x8a8a7a, 'y'], ['b', .012, .06, .012, .02, .05, 0, 0x8a8a7a]] }, ds: 'Граната Ф-1 с целым запалом.' }),
+  grenade: P({ nm: 'Граната Ф-1', w: 1, h: 1, price: 220, cat: 'ammo', f: 4, tags: ['ammo', 'mil'], stack: 10, ic: { b: [['s', .045, 0, 0, 0, 0x4a5a2a, { sy: 1.25, det: 1 }], ['c', .014, .03, 0, .06, 0, 0x8a8a7a, 'y'], ['b', .012, .06, .012, .02, .05, 0, 0x8a8a7a]] }, ds: 'Граната Ф-1 с целым запалом.' }),
   // электроника
+  multitool: P({ stack:10, nm: 'Мультитул M-07', w: 1, h: 2, price: 180, cat: 'tech', f: 3, power: 2, tags: ['tech','tool'], ds: 'Одноразовый дешифратор. Гарантированно открывает замки до второго уровня. Каждый ранг взлома повышает предел на один уровень.' }),
   phone: P({ nm: 'Смартфон', w: 1, h: 1, price: 320, cat: 'tech', f: 5, tags: ['tech', 'home', 'val'], ic: { b: [['b', .07, .14, .01, 0, 0, 0, 0x1a1a1a], ['b', .06, .12, .002, 0, 0, .006, 0x3a7ac8, 1]] }, ds: 'Смартфон с треснувшим экраном. Включается.' }),
   radio: P({ nm: 'Рация «Кенвуд»', w: 1, h: 2, price: 420, cat: 'tech', f: 4, tags: ['tech', 'mil'], ic: { b: [['b', .06, .14, .035, 0, 0, 0, 0x2a2a2a], ['c', .006, .1, .015, .12, 0, 0x1a1a1a, 'y'], ['b', .04, .03, .002, 0, .03, .018, 0x6ac83a, 1]] }, ds: 'Рация «Кенвуд» с антенной. Работает на одной частоте с другими такими же.' }),
   hdd: P({ nm: 'Жёсткий диск', w: 1, h: 1, price: 360, cat: 'tech', f: 5, tags: ['tech', 'intel'], ic: { b: [['b', .1, .14, .02, 0, 0, 0, 0xb8bcc0], ['b', .06, .04, .021, 0, .03, 0, 0xe8e0d0], ['c', .035, .022, 0, -.02, 0, 0x8a8e92, 'z']] }, ds: 'Жёсткий диск на пару терабайт. Что на нём, без компьютера не узнать.' }),
@@ -154,7 +155,7 @@ export const ITEMS = {
   pocket_watch: P({ nm: 'Часы карманные', w: 1, h: 1, price: 1200, cat: 'val', f: 1.4, tags: ['val', 'home'], ic: { p: 'loot_pocketwatch' }, ds: 'Карманные часы на цепочке. Отстают на минуту в день, по ним сверяют смены в Убежище.' }),
   casket: P({ nm: 'Шкатулка с инкрустацией', w: 2, h: 2, price: 1500, cat: 'val', f: 1, tags: ['val', 'home'], ic: { p: 'loot_casket' }, ds: 'Деревянная шкатулка с латунной инкрустацией. Внутри пахнет нафталином.' }),
   coffee_can: P({ nm: 'Банка кофе', w: 1, h: 1, price: 480, cat: 'val', f: 1.2, tags: ['val', 'home', 'food'], ic: { p: 'loot_coffeejar' }, ds: 'Жестяная банка молотого кофе. Настоящий кофе пропал с полок девять лет назад, такие банки остались на старых складах.' }),
-  keycard: P({ nm: 'Ключ-карта доступа', w: 1, h: 1, price: 850, cat: 'intel', f: 1.2, tags: ['intel', 'mil', 'tech'], ic: { b: [['b', .085, .055, .003, 0, 0, 0, 0xe8e8e0], ['b', .085, .012, .004, 0, .012, 0, 0xc83020], ['b', .02, .02, .004, -.025, -.01, 0, 0xd8b040]] }, ds: 'Ключ-карта с красной полосой доступа.' }),
+  keycard: P({ nm: 'Ключ-карта доступа', w: 1, h: 1, price: 850, cat: 'intel', f: 0, tags: ['intel', 'mil', 'tech'], ic: { b: [['b', .085, .055, .003, 0, 0, 0, 0xe8e8e0], ['b', .085, .012, .004, 0, .012, 0, 0xc83020], ['b', .02, .02, .004, -.025, -.01, 0, 0xd8b040]] }, ds: 'Ключ-карта с красной полосой доступа.' }),
   docs: P({ nm: 'Секретные документы', w: 1, h: 2, price: 1000, cat: 'intel', f: 1.2, tags: ['intel', 'mil'], ic: { b: [['b', .14, .2, .015, 0, 0, 0, 0xc8a870], ['b', .06, .03, .016, .02, .05, 0, 0xc82a2a]] }, ds: 'Секретные документы в папке с печатью.' }),
   // бумаги и носители: дискета, диск, письмо, блокнот
   floppy: P({ nm: 'Дискета 3,5″', w: 1, h: 1, price: 350, cat: 'intel', f: 2.5, tags: ['intel', 'tech', 'home'], ic: { p: 'loot_floppy' }, ds: 'Дискета на 1,44 мегабайта. На наклейке чьим-то почерком: «НЕ СТИРАТЬ».' }),
@@ -193,6 +194,8 @@ export const isImp = (it) => it.id === 'imp';
 export function baseDims(it) { if (isGun(it)) return GUN_SIZE[it.gun] || [3, 1]; if (isImp(it)) return [1, 1]; const d = ITEMS[it.id]; return d ? [d.w, d.h] : [1, 1]; }
 export function dims(it, r = it.r) { const [w, h] = baseDims(it); return r ? [h, w] : [w, h]; }
 export function itemName(it) {
+  if(it.accessNote)return 'Записка · '+it.accessNote.split(' / ')[0];
+  if(it.id==='keycard'&&it.tag)return 'Разовый ключ '+it.tag;
   if (isGun(it)) return GUNS[it.gun]?.nm || it.gun;
   if (isImp(it)) return IMPLANTS_NM[it.im.stat] || 'Имплант';
   if (isMod(it)) return `Мод «${AFFIXES[it.af]?.nm || '?'}»`;
@@ -200,17 +203,19 @@ export function itemName(it) {
 }
 export function itemCat(it) { return isGun(it) ? 'gun' : isImp(it) ? 'imp' : (ITEMS[it.id]?.cat || 'junk'); }
 export function itemPrice(it) {
+  if(it.accessNote||it.cardId)return 0;
+  if (isGun(it) && it.issued) return 50;
   if (isGun(it)) return Math.round((GUN_SELL[it.gun] || 200) * (1 + 0.25 * ((it.mods?.affixes || []).length) - 0.2 * ((it.mods?.defects || []).length)));
   if (isImp(it)) return Math.round(160 * (IMPL_TIER[it.im.tier]?.k || 1));
   if (it.id === 'ammo') return Math.round(ITEMS.ammo.price * (it.n == null ? 40 : it.n));
   if (isMod(it)) return Math.round((MOD_PRICE[MOD_RR[it.af]] || 300) / 2);
-  return ITEMS[it.id]?.price || 10;
+  return (ITEMS[it.id]?.price || 10) * stackCount(it);
 }
 export function itemColor(it) {
   if (isGun(it)) return RARITY[GUN_RARITY[it.gun] || 'common'].col;
   if (isImp(it)) return IMPL_TIER[it.im.tier]?.col || '#c8c0a8';
   if (isMod(it)) return RARITY[MOD_RR[it.af] || 'common'].col;
-  const p = itemPrice(it); return p >= 1200 ? '#ffcf5a' : p >= 600 ? '#c8a2ff' : p >= 300 ? '#4a9fff' : '#c8c0a8';
+  const p = itemPrice(it) / (it.id==='ammo' ? 1 : stackCount(it)); return p >= 1200 ? '#ffcf5a' : p >= 600 ? '#c8a2ff' : p >= 300 ? '#4a9fff' : '#c8c0a8';
 }
 // подписи имплантов — тут, чтобы не тянуть raid.js
 export const IMPLANTS_NM = { dmg: 'Боевой процессор', hp: 'Усиленный каркас', spd: 'Сервоприводы ног', rof: 'Разогнанный спуск', crit: 'Оптический модуль', reload: 'Ловкие пальцы', armor: 'Бронепластины', dash: 'Гироскоп', ammo: 'Подсумок', regen: 'Наноремонт' };
@@ -229,7 +234,37 @@ export function fits(G, it, x, y, r, ignore = it) {
   }
   return true;
 }
+export const stackCount = it => ITEMS[it.id]?.stack ? it.n ?? (it.id === 'ammo' ? 40 : 1) : 1;
+export const sameStack = (a,b) => a.id === b.id && !!a.fresh === !!b.fresh && (a.power ?? ITEMS[a.id]?.power) === (b.power ?? ITEMS[b.id]?.power);
+export function consumeOne(G,it) {
+  if (stackCount(it) > 1) {
+    it.n = stackCount(it)-1;
+    return {...it,uid:newUid(),n:1};
+  }
+  removeItem(G,it);
+  return it;
+}
 export function autoPlace(G, it, prefer = [0, 1]) {
+  const cap = ITEMS[it.id]?.stack;
+  if (cap && it.id !== 'ammo' && !it.hid) {
+    // Commit only if the entire remainder fits. Callers retry another grid on failure.
+    let left = stackCount(it);
+    const plan = [];
+    for (const q of G.items) if (q !== it && !q.hid && sameStack(q,it) && stackCount(q)<cap) {
+      const n = Math.min(left,cap-stackCount(q));
+      plan.push([q,stackCount(q)+n]);
+      if (!(left -= n)) break;
+    }
+    if (plan.length) {
+      if (left && !placeEmpty(G,it,prefer)) return false;
+      if (left) it.n = left;
+      for (const [q,n] of plan) q.n=n;
+      return true;
+    }
+  }
+  return placeEmpty(G,it,prefer);
+}
+function placeEmpty(G,it,prefer) {
   for (const r of prefer) for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) if (fits(G, it, x, y, r, null)) { it.x = x; it.y = y; it.r = r; G.items.push(it); return true; }
   return false;
 }
@@ -317,7 +352,7 @@ export function rollLoot(kind, zoneId, zoneIdx, rng = Math.random, rich = false)
   const n = Math.max(rich ? 2 : 0, C.n[0] + Math.floor(rng() * (C.n[1] - C.n[0] + 1)) + (rng() < 0.08 * zoneIdx ? 1 : 0) + (rich ? 1 : 0));
   if (kind === 'boss') autoPlace(G, { uid: newUid(), id: 'boss_core', x: 0, y: 0, r: 0 });
   for (let i = 0; i < n && pool.length; i++) autoPlace(G, rollOne(pool, rng, rich));
-  for (const it of G.items) it.hid = true;     // содержимое видно только после обыска
+
   return G;
 }
 
@@ -368,6 +403,7 @@ function modBox() {
   const g = new THREE.Group(); g.add(m); return g;
 }
 function iconObject(it) {
+  if (it.id === 'multitool' && ASSETS.multitool) return { obj: ASSETS.multitool.model.clone(true), view: 'front' };
   if (it.id === 'cyberkatana' && ASSETS.cyberkatana) {
     const obj = ASSETS.cyberkatana.clone(true); obj.rotation.z = -Math.PI/2;
     return { obj, view:'side' };

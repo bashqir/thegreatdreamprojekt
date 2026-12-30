@@ -1,3 +1,4 @@
+import { dressHangaku, barSpot } from './hangaku-face.js';
 // Продавцы-андроиды за прилавком: Рябь, Искра, Эхо. Диалог с наездом камеры на лицо,
 // 3+ лота (больше — с «Барыгой»/«Коллекционером»), пополнение патронов и аптечек, лот со случайной модификацией.
 import { addAmmo } from './ammo.js';
@@ -19,7 +20,7 @@ import { Life } from './life.js';
 import { dlgOf, resolve, textOf, optsOf, act, bark, charOf, speaker, STORY_VARS, STORY_COND } from './storydata.js';
 import { loadRaid, saveRaid } from './raid.js';
 import { jackiePrice } from './jackie.js';
-import { updateCrowd } from './crowd.js';
+import { updateCrowd, supportHeight, surfNear } from './crowd.js';
 import { freshLine, FRESH_OF, FRESH_BONUS } from './fresh.js';
 
 const $ = (id) => document.getElementById(id);
@@ -67,6 +68,35 @@ export function spawnVendor(room) {
 }
 // жилец Убежища (sp: { x, z, rot, model, id, st }): стоит у своей станции
 // (катсцены ставят и продавцов рейда — их модели среди врагов, лица для реплик у них нет)
+export function hangakuAtBar(room,b){
+  if(room.hangaku)return;
+  const spot=barSpot(room);
+  if(!spot)return;
+  const v=spawnResident(room,{...spot,id:'hangaku',model:'Echo',walk:'stay'});
+  if(!v)return;
+  if(b){
+    b.retired=true;b.group.visible=false;
+    if(b.ch){W.phys.removeCharacter(b.ch);b.ch=null;}
+  }
+  v.name='Хангаку';v.rig.root.scale.setScalar(1.1);dressHangaku(v);
+  room.hangaku=v;
+  (room.guests ||= []).push(v.id);
+  if(spot.seat&&v.rig.actions.Sit){
+    v.pose='Sit';v.act='sit';v.seatY=spot.y+spot.seat.def.h*(spot.seat.s||1);
+    v.life=new Life(v.rig,{role:'stool'});
+    v.life.surf=surfNear(room,spot.x,spot.y,spot.z);v.life.workW=1;
+    v.rig.w.Sit=1;v.rig.w.Idle=0;
+    v.rig.locomotion(0,0,0,0,{pose:'Sit'});v.rig.update(0);v.life.snap();
+    v.group.position.y=v.seatY-supportHeight(v);
+    if(v.rig.bones.handR){
+      v.juice=new THREE.Mesh(new THREE.CylinderGeometry(.046,.037,.13,8),
+        new THREE.MeshBasicMaterial({color:0xff9b18}));
+      const rim=new THREE.Mesh(new THREE.TorusGeometry(.046,.004,4,8),new THREE.MeshBasicMaterial({color:0xffedb2}));
+      rim.rotation.x=Math.PI/2;rim.position.y=.065;v.juice.add(rim);
+      v.group.add(v.juice);
+    }
+  }
+}
 export function spawnResident(room, sp) {
   const asset = ASSETS.residents[sp.model] || ASSETS.enemies[sp.model]; if (!asset) return null;
   const rig = new Rig(asset, { ownMaterials: true });
@@ -141,6 +171,7 @@ function wander(v, dt) {
 function updateResidents(dt) {
   const p = W.player;
   for (const v of W.room?.residents || []) {
+    v.ensureSkin?.();
     v.talk -= dt;
     // в катсцене (v.cut): идёт (walk — доля скорости бега), держит позу (pose), у станции не работает и сама на Санко не оглядывается
     const roam = v.cut ? 0 : wander(v, dt);
@@ -148,9 +179,14 @@ function updateResidents(dt) {
     const wk = v.walk || roam;
     v.rig.locomotion(dt, wk, 0, wk * 4, { pose: wk ? undefined : v.pose && v.rig.actions[v.pose] ? v.pose : v.talk > 0 && v.rig.actions.Talk ? 'Talk' : undefined });
     v.rig.update(dt);
+    if(v.seatY)v.group.position.y=v.seatY-supportHeight(v);
     const near = p ? p.pos.distanceTo(v.pos) : 99;
     // жизнь: работа у станции, привычки, жесты, пока говорит, кивки, пока слушает
-    if (v.life) v.life.update(dt, { talking: v.talk > 0, listening: !!v.lookTarget, near, work: !!v.st && !v.cut && v.atHome !== false, still: !wk });
+    if (v.life) v.life.update(dt, { talking: v.talk > 0, listening: !!v.lookTarget, near, work: (!!v.st || !!v.seatY) && !v.cut && v.atHome !== false, still: !wk });
+    if(v.juice){
+      v.group.worldToLocal(v.rig.bones.handR.getWorldPosition(v.juice.position));
+      v.juice.position.y+=.045;
+    }
     if (v.face) {
       v.face.update(dt);
       if (v.talk > 0) { v.mt -= dt; if (v.mt <= 0) { v.mt = 0.09 + Math.random() * 0.08; v.face.setMouth(MOUTHS[Math.floor(Math.random() * MOUTHS.length)]); } }
@@ -511,4 +547,4 @@ function recruit(v) {
   if (W.run.meta) (W.run.meta.res ||= {})[v.def.res] = true;
   hud.toast(`${v.def.nm} переедет в Убежище`, 5000); audio.play('jewel', { vol: .8 });
 }
-addEventListener('keydown', (e) => { if (!shop || shop.closing) return; if (e.code === 'Escape' || e.code === 'KeyE' && shop.t > 0.4) { e.preventDefault(); closeShop(); } });
+addEventListener('keydown', (e) => { if (!shop || shop.closing) return; if (e.code === 'Escape' || input.matches('use',e.code) && shop.t > 0.4) { e.preventDefault(); closeShop(); } });

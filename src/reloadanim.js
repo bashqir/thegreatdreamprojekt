@@ -6,8 +6,11 @@ import * as THREE from 'three';
 import { W } from './state.js';
 import { audio } from './audio.js';
 import { mat } from './ps1.js';
+import { resetLMG, reloadLMG } from './lmg.js';
 import { reloadMotion, syncPlan } from './viewmotion.js';
 import { pistolHand } from './sidearms.js';
+import {shellPlan,shellPose,shellHand} from './pump.js';
+import { carbinePlan, carbinePose, carbineHand } from './carbine.js';
 import { CIVAR } from './civar-motion.js';
 import { clamp } from './util.js';
 
@@ -40,7 +43,7 @@ function item(kind) {
     case 'box': add(geo('lbox', () => new THREE.BoxGeometry(0.07, 0.075, 0.1)), olive); add(geo('lbelt', () => new THREE.BoxGeometry(0.012, 0.012, 0.09)), brass, 0.035, 0.035, 0); break;
     case 'clip': add(geo('bclip', () => new THREE.BoxGeometry(0.04, 0.03, 0.16)), mat(null, 0x5a3a22)); add(geo('btip', () => new THREE.BoxGeometry(0.03, 0.01, 0.02)), metal, 0, 0.018, 0.08); break;
     case 'cell': add(geo('cell', () => new THREE.BoxGeometry(0.03, 0.06, 0.045)), metal); add(geo('cellg', () => new THREE.BoxGeometry(0.032, 0.014, 0.047)), mat(null, 0x7ff6ff, { basic: true }), 0, 0.01, 0); break;
-    case 'shell': add(geo('shell', () => new THREE.CylinderGeometry(0.011, 0.011, 0.05, 6)), red); add(geo('shellb', () => new THREE.CylinderGeometry(0.012, 0.012, 0.012, 6)), brass, 0, -0.025, 0); break;
+    case 'shell': g.userData.hull=true; add(geo('shell', () => new THREE.CylinderGeometry(0.011, 0.011, 0.05, 6)), red); add(geo('shellb', () => new THREE.CylinderGeometry(0.012, 0.012, 0.012, 6)), brass, 0, -0.025, 0); break;
     case 'shell2': for (const x of [-0.012, 0.012]) { add(geo('shell', () => new THREE.CylinderGeometry(0.011, 0.011, 0.05, 6)), red, x); add(geo('shellb', () => new THREE.CylinderGeometry(0.012, 0.012, 0.012, 6)), brass, x, -0.025, 0); } break;
     case 'casing': add(geo('cas', () => new THREE.CylinderGeometry(0.005, 0.005, 0.02, 5)), brass); break;
     case 'hull': add(geo('hull', () => new THREE.CylinderGeometry(0.011, 0.011, 0.045, 6)), mat(null, 0x7a2a22)); break;
@@ -67,7 +70,10 @@ export function updateDropped(dt) {
       d.o.rotation.x += d.w.x * dt; d.o.rotation.y += d.w.y * dt; d.o.rotation.z += d.w.z * dt;
       if (d.o.position.y <= d.floor) {
         d.o.position.y = d.floor;
-        if (Math.abs(d.v.y) > 1.2) { d.v.y *= -0.3; d.v.x *= 0.5; d.v.z *= 0.5; d.w.multiplyScalar(0.5); if (audio.ready && d.t < 2) audio.syn('metal', { pos: d.o.position.clone(), vol: 0.12, pitch: 2.2 }); }
+        if (Math.abs(d.v.y) > 1.2) { d.v.y *= -0.3; d.v.x *= 0.5; d.v.z *= 0.5; d.w.multiplyScalar(0.5); if (audio.ready && d.t < 2) {
+          if (!d.o.userData.hull) audio.syn('metal', { pos: d.o.position.clone(), vol: 0.12, pitch: 2.2 });
+          else if(!d.sounded){audio.shotgun('floor',.12,d.o.position.clone());d.sounded=true;}
+        } }
         else { d.rest = true; d.o.rotation.x = Math.round(d.o.rotation.x / (Math.PI / 2)) * (Math.PI / 2); d.o.rotation.z = Math.round(d.o.rotation.z / (Math.PI / 2)) * (Math.PI / 2); }
       }
     }
@@ -88,7 +94,7 @@ const PLAN = {
   clip: { roll: -0.25, up: 0.1, keys: [[0, 'sup'], [0.14, 'well'], [0.24, 'well', 0.08], [0.44, 'belt'], [0.54, 'belt'], [0.7, 'well', 0.07], [0.78, 'well'], [1, 'sup']], ev: [[0.24, 'drop'], [0.5, 'grab'], [0.78, 'insert']] },
   cell: { roll: 0.4, up: 0.12, keys: [[0, 'sup'], [0.14, 'well'], [0.26, 'well', -0.08], [0.46, 'belt'], [0.56, 'belt'], [0.74, 'well', -0.06], [0.82, 'well'], [1, 'sup']], ev: [[0.26, 'drop'], [0.52, 'grab'], [0.82, 'insert']] },
   shell: { roll: 0.95, up: 0.1, keys: [[0, 'sup'], [0.1, 'belt'], [0.2, 'port'], [0.3, 'belt'], [0.4, 'port'], [0.5, 'belt'], [0.6, 'port'], [0.7, 'pump'], [0.78, 'pump', 0, -0.08], [0.86, 'pump'], [1, 'sup']], ev: [[0.1, 'grab'], [0.2, 'insert'], [0.3, 'grab'], [0.4, 'insert'], [0.5, 'grab'], [0.6, 'insert'], [0.78, 'rack']] },
-  break: { pitch: 0.7, open: [0.06, 0.74], keys: [[0, 'sup'], [0.12, 'sup'], [0.3, 'belt'], [0.4, 'belt'], [0.56, 'breech'], [0.64, 'breech'], [0.74, 'sup'], [1, 'sup']], ev: [[0.14, 'eject2'], [0.36, 'grab'], [0.62, 'insert'], [0.75, 'snap']] },
+  break: { pitch: 0.7, open: [0.06, 0.74], keys: [[0, 'sup'], [0.12, 'sup'], [0.3, 'belt'], [0.4, 'belt'], [0.56, 'breech'], [0.64, 'breech'], [0.74, 'sup'], [1, 'sup']], ev: [[.15,'open'],[.285,'eject2'],[.60,'seat'],[.79,'snap']] },
   cyl: { roll: 0.8, up: 0.15, keys: [[0, 'sup'], [0.12, 'cyl'], [0.22, 'cyl'], [0.4, 'belt'], [0.48, 'belt'], [0.64, 'cyl'], [0.72, 'cyl'], [0.82, 'sup'], [1, 'sup']], ev: [[0.18, 'eject6'], [0.44, 'grab'], [0.7, 'insert'], [0.8, 'snap']] },
   rocket: { keys: [[0, 'sup'], [0.2, 'back'], [0.36, 'back'], [0.6, 'muzF'], [0.76, 'muz'], [0.86, 'sup'], [1, 'sup']], ev: [[0.3, 'grab'], [0.76, 'insert']] },
   chicken: { keys: [[0, 'sup'], [0.2, 'back'], [0.36, 'back'], [0.6, 'muzF'], [0.76, 'muz'], [0.86, 'sup'], [1, 'sup']], ev: [[0.3, 'grab'], [0.76, 'insert']] },
@@ -134,12 +140,31 @@ function civarPose(st,u,fp,aim) {
   };
 }
 
+// Начало вытягивания из подсумка. Для отдельных моделей клип заменяет обычное событие grab.
+const pouchFrame={lmg:98/251,pistol:9/60, civar:8/98, carbine:21/81, smg:.45, railgun:.435};
 export class Reloader {
+  ejectShell(obj){
+    const hull=item('shell');
+    const vel=new THREE.Vector3(-1.85,1.25,-.28).applyQuaternion(obj.quaternion);
+    hull.quaternion.copy(obj.quaternion);
+    hull.rotateX(Math.PI/2);
+    drop(hull,obj.getObjectByName('m3_port').getWorldPosition(new THREE.Vector3()),vel,19);
+  }
+  pouchSound(g,dt) {
+    const plan=this.st?.plan;
+    const at=pouchFrame[g.id] ?? (['sniper','lmg','xbow'].includes(g.id)
+      ? plan?.ev.find(([,cue])=>cue==='grab')?.[0] : null);
+    if(at==null)return;
+    const mark=(1-at)*g.reloadDuration;
+    if(g.reloadT<=mark || g.reloadT-dt>mark)return;
+    const rate=g.id==='pistol'?1.16:g.id==='lmg'||g.id==='railgun'?.87:1;
+    audio.play('mag_pull',{vol:.49,rev:.045,rate:rate*Math.max(1,Math.min(1.45,1.3/g.reloadDuration)),jit:.045});
+  }
   constructor(player) { this.p = player; this.st = null; this.held = null; }
   start(g) {
     const style = reloadStyle(g.id); this.cancel();
     const [mass, arc] = MOTION[g.id] || [0.5, 1];
-    this.st = { style, mass, arc, plan: g.id === 'civar' ? PLAN.civar : PLAN[style], id: g.id, done: new Set(), tot: g.reloadDuration || g.reloadT || 1 };
+    this.st = { style, mass, arc, plan: g.id==='shotgun' ? shellPlan(g.shellCount||1) : g.id==='carbine' ? carbinePlan : g.id === 'civar' ? PLAN.civar : PLAN[style], id: g.id, done: new Set(), tot: g.reloadDuration || g.reloadT || 1 };
     if (this.p.fp) {
       this.st.plan=syncPlan(g.id,this.st.plan);
       if(g.id==='xbow'){
@@ -161,8 +186,17 @@ export class Reloader {
       this.st.lastFrame=u*60;
       return;
     }
-    if(g.id==='smg')return;
-    if (g.id==='railgun') { this.st.released=u>=.37; return; }
+    if(g.id==='lmg'){
+      this.st.lastLMG=u*251;
+      this.twist=0;
+      return;
+    }
+    if(g.id==='dbl'){
+      Object.assign(this.st,{spent:g.spent||0,load:g.dbLoad||0,rounds:[]});
+      return;
+    }
+    if(g.id==='smg'){ this.st.leftShoulder=this.p.shBlend<0; return; }
+    if (g.id==='railgun') { this.st.install=!!g.installing; this.st.released=this.st.install || u>=.37; return; }
     if (carrying && g.id !== 'civar') { this.held = item(HELD[style]); W.scene.add(this.held); }
   }
   cancel() {
@@ -176,6 +210,10 @@ export class Reloader {
       const cell=this.st.cell;
       cell.position.copy(this.st.seat); cell.rotation.z=0; cell.visible=true;
     }
+    resetLMG(this.st);
+    if(this.st?.barrels)this.st.barrels.rotation.x=0;
+    if(this.st?.rounds)for(const round of this.st.rounds)round.removeFromParent();
+    this.st?.shell?.removeFromParent();
     this.st?.old?.removeFromParent();
     if (this.st?.mag) { this.st.mag.position.copy(this.st.seat); this.st.mag.rotation.set(0,0,0); this.st.mag.visible=true; }
     if (this.st?.bolt) this.st.bolt.position.z = this.st.restZ;
@@ -184,6 +222,22 @@ export class Reloader {
   active() { return !!this.st; }
   // u 0..1 — доля перезарядки. Возвращает добавки к позе ствола
   gunPose(u) {
+    if(this.st.id==='dbl'){
+      const hold=sm((u-.08)/.18)*sm((1-u)/.19);
+      const kick=this.st.spent ? pulse(u,.047,.047)-.4*pulse(u,.108,.054) : 0;
+      const crack=pulse(u,.265,.072)-.44*pulse(u,.333,.063);
+      const seat=this.st.load ? pulse(u,.601,.039)-.4*pulse(u,.645,.043) : 0;
+      const snap=pulse(u,.791,.058)-.46*pulse(u,.853,.054)+.16*pulse(u,.912,.056);
+      const w=this.p.fp ? 1 : .5;
+      return {down:-.065*hold+w*(.068*crack+.015*seat-.064*snap),
+        inward:.088*hold+w*(.021*crack-.022*snap),
+        pull:-.045*hold+w*(.039*kick-.03*crack-.017*seat+.052*snap),
+        pitch:.08*hold+w*(.192*crack+.05*seat),up:w*(.164*kick+.302*snap),
+        roll:-.34*hold+w*(.112*kick-.15*crack+.067*seat+.21*snap),
+        yaw:.127*hold+w*(.065*crack-.038*kick-.096*snap)};
+    }
+    if(this.st.id==='shotgun')return shellPose(this.st,u,this.p.aimBlend);
+    if (this.st.id === 'carbine') return carbinePose(this.st,u,this.p.aimBlend);
     if (this.st.id === 'civar') return civarPose(this.st,u,this.p.fp,this.p.aimBlend);
     const P = this.st.plan, e = sm(Math.min(u / 0.12, (1 - u) / 0.14, 1));
     const o = { roll: (P.roll || 0) * e, pitch: 0, up: (P.up || 0) * e, down: 0.07 * e, inward: 0.05 * e };
@@ -206,6 +260,13 @@ export class Reloader {
     o.pull = (0.023 + 0.018 * mass) * lift + 0.009 * bump;
     o.roll = (P.roll ?? 0.21) * (lift - 0.064 * settle) + arc * (0.067 * sway - 0.035 * lead + 0.027 * bump);
     o.up = (P.up || 0) * lift + 0.038 * sway + 0.032 * bump - 0.026 * lead - 0.016 * settle;
+    if (this.st.id==='railgun') {
+      // Развернуть нижнее гнездо к камере и отвести кисти от объектива.
+      o.roll+=.65*lift;
+      o.pull-=.14*lift;
+      o.down-=.079*lift;
+      o.yaw=.57*lift;
+    }
     reloadMotion(this.st,u,o,this.p.aimBlend);
     return o;
   }
@@ -240,7 +301,7 @@ export class Reloader {
   // цель второй руки и события (выпал магазин, взят новый, вставлен…)
   // У ПП цевьё остаётся в опорной руке. Ведущая кисть и боковой
   // магазин используют одну траекторию в системе координат модели.
-  pipeHand(u,g,grip) {
+  pipeHands(u,g,left,right) {
     const st=this.st;
     if(!st.pipe) {
       st.pipe=g.getObjectByName('pipe_mag');
@@ -253,24 +314,25 @@ export class Reloader {
     const low=phase(u,.295,.46)-phase(u,.48,.635);
     const seat=pulse(u,.769,.026)-.4*pulse(u,.797,.025);
     mag.position.copy(st.seat);
-    mag.position.x+=-.125*out-.035*low+.005*seat;
+    mag.position.x+=.125*out+.035*low-.005*seat;
     mag.position.y-=.50*low;
     mag.position.z-=.105*low;
-    mag.rotation.z=.58*low;
-    mag.rotation.y=-.28*low;
+    mag.rotation.z=-.58*low;
+    mag.rotation.y=.28*low;
     mag.visible=u<.45||u>=.485;
     const rack=phase(u,.84,.886)*(1-phase(u,.89,.928));
     if(u>.75)st.slide.position.z=st.home-.05*rack;
-    const hand=new THREE.Vector3(-.028,-.022,-.061).applyQuaternion(mag.quaternion).add(mag.position);
-    const catchSlide=phase(u,.777,.84);
-    hand.lerp(st.slide.position.clone().add(new THREE.Vector3(-.053,-.022,-.04)),catchSlide);
-    hand.y-=.047*travel(catchSlide);
-    const weight=reach*(1-phase(u,.902,.995));
-    st.handWeight=weight;
-    st.handRoll=weight*(.4+.55*low-.2*catchSlide);
-    const target=mag.parent.localToWorld(hand).lerp(grip,1-weight);
-    const arc=travel(weight);
-    return target.add(new THREE.Vector3((this.p.shBlend<0?1:-1)*.067,-.062,0).applyQuaternion(g.quaternion).multiplyScalar(arc));
+    const exchange=reach*(1-phase(u,.758,.838));
+    const bolt=phase(u,.79,.84)*(1-phase(u,.902,.995));
+    const hand=new THREE.Vector3(.028,-.022,-.061).applyQuaternion(mag.quaternion).add(mag.position);
+    hand.y-=.088*travel(exchange);
+    hand.x+=.052*travel(exchange);
+    left.lerp(mag.parent.localToWorld(hand),exchange);
+    const handle=st.slide.position.clone().add(new THREE.Vector3(-.053,-.022,-.04));
+    handle.x-=.04*travel(bolt);
+    right.lerp(st.slide.parent.localToWorld(handle),bolt);
+    st.handWeight=this.p.shBlend<0 ? exchange : bolt;
+    st.handRoll=st.handWeight*(this.p.shBlend<0 ? .4+.55*low : .2);
   }
   railHand(u,g,off,support) {
     const st=this.st, sign=off==='L'?1:-1;
@@ -282,14 +344,16 @@ export class Reloader {
     const take=phase(u,.13,.31), away=phase(u,.31,.43);
     const bring=phase(u,.46,.66), seat=phase(u,.66,.804);
     const out=take-seat, low=away-bring;
-    cell.visible=u<.37 || u>=.46;
+    cell.visible=(!st.install && u<.37) || u>=.46;
     cell.position.copy(st.seat);
     cell.position.y-=.14*out+.16*low;
     // Новая батарея появляется ниже рамки, затем входит в кадр вместе с кистью.
     if (this.p.fp) cell.position.y-=.21*phase(u,.36,.46)*(1-phase(u,.46,.63));
-    cell.position.x+=sign*(.045*out+.145*low);
-    cell.position.z+=.038*out;
-    cell.rotation.z=-sign*(.14*out+.35*low);
+    // Внутри выемки батарея идёт строго вдоль оси гнезда.
+    const clear=phase(out,.22,1);
+    cell.position.x+=sign*(.045*clear+.145*low);
+    cell.position.z+=.038*clear;
+    cell.rotation.z=-sign*(.14*clear+.35*low);
     if(u>=.37 && !st.released) {
       st.released=true;
       const old=cell.clone();
@@ -298,8 +362,8 @@ export class Reloader {
       const velocity=new THREE.Vector3(sign*.45,-1.05,.14).applyQuaternion(g.quaternion);
       drop(old,cell.getWorldPosition(new THREE.Vector3()),velocity,6);
     }
-    const hand=new THREE.Vector3(sign*.04,-.023,-.026).applyQuaternion(cell.quaternion).add(cell.position);
-    const blend=phase(u,0,.13)*(1-phase(u,.804,1));
+    const hand=new THREE.Vector3(sign*.012,-.076-.056*(cell.scale.y-1),-.096).applyQuaternion(cell.quaternion).add(cell.position);
+    const blend=phase(u,st.install ? .16 : 0,st.install ? .41 : .13)*(1-phase(u,.804,1));
     this.twist=.25*out;
     return g.localToWorld(hand).lerp(support,1-blend);
   }
@@ -336,7 +400,59 @@ export class Reloader {
     }
     return g.localToWorld(hand).lerp(support,1-reach);
   }
+  // Координаты патронников относительно оси шарнира авторской модели.
+  breakHand(u,g,off,support){
+    const st=this.st, part=st.barrels ||= g.getObjectByName('db_barrels');
+    const sign=off==='L'?1:-1;
+    const rise=(a,b)=>sm((u-a)/(b-a));
+    const open=rise(.165,.275)-rise(.725,.79);
+    part.rotation.x=.88*open+.095*pulse(u,.276,.046);
+    const hand=part.localToWorld(new THREE.Vector3(0,.026,.13));
+    const socket=i=>new THREE.Vector3((i?1:-1)*.036,.079,-.06);
+    for(const [t,cue] of st.plan.ev){
+      if(u<t || st.done.has(t))continue;
+      st.done.add(t);
+      if(cue==='open')audio.shotgun('open',.59);
+      if(cue==='eject2'){
+        for(let i=0;i<st.spent;i++){
+          const hull=item('shell');
+          hull.scale.setScalar(1.35);
+          hull.quaternion.copy(part.getWorldQuaternion(new THREE.Quaternion()));
+          hull.rotateX(Math.PI/2);
+          const vel=new THREE.Vector3(i?.73:-.65,1.55+i*.24,-1.2).applyQuaternion(g.quaternion);
+          drop(hull,part.localToWorld(socket(i)),vel,15);
+        }
+      }
+      if(cue==='seat' && st.load)audio.shotgun('pair',.42);
+      if(cue==='snap')audio.shotgun('close',.72);
+    }
+    if(!st.load)return hand.lerp(support,1-open);
+    const reach=rise(.25,.39)-rise(.63,.74);
+    const low=1-rise(.39,.55), push=rise(.54,.62);
+    const at=socket(0);
+    at.x=sign*.095*low;
+    at.y+=.05*(1-push)-.37*low;
+    at.z+=.044*push-.09*(1-push);
+    for(let i=0;i<st.load;i++){
+      if(!st.rounds[i]){
+        const round=st.rounds[i]=item('shell');
+        round.scale.setScalar(1.5);
+        round.name='db_round'+i;
+        part.add(round);
+      }
+      const round=st.rounds[i];
+      round.visible=u>=.385 && u<.79;
+      round.rotation.x=Math.PI/2-.28*low;
+      round.position.copy(at);
+      round.position.x+=st.load===1 ? socket(i).x*push : socket(i).x*(.52+.48*push);
+    }
+    st.wrist=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),part.rotation.x*reach);
+    const palm=at.clone().add(new THREE.Vector3(sign*.032,-.046,-.081));
+    return hand.lerp(part.localToWorld(palm),reach);
+  }
   offHand(u, g, info, off, gunDir, support) {
+    if(this.st.id==='lmg')return reloadLMG(this.st,u,g,off,support);
+    if(this.st.id==='dbl')return this.breakHand(u,g,off,support);
     const st = this.st, P = st.plan, K = P.keys;
     if (st.id==='pistol') {
       const target=pistolHand(st,u,g,off,support,this.p.fp);
@@ -347,7 +463,27 @@ export class Reloader {
       st.lastFrame=u*60;
       return target;
     }
+    if(st.id==='shotgun'){
+      if(!st.shell){st.shell=item('shell');st.shell.name='m3_round';g.add(st.shell);}
+      return shellHand(st,u,g,off,support,st.shell);
+    }
     if (st.id==='railgun') return this.railHand(u,g,off,support);
+    if (st.id==='carbine') {
+      if(!st.mag){
+        st.mag=g.getObjectByName('carbine_mag');
+        st.bolt=g.getObjectByName('carbine_bolt');
+        st.restZ=st.bolt.userData.restZ ?? st.bolt.position.z;
+        st.seat=st.mag.position.clone();
+        st.old=st.mag.clone();
+        st.old.name='carbine_old';
+        st.mag.parent.add(st.old);
+      }
+      for(const [t,cue] of P.ev) if(u>=t && !st.done.has(t)){
+        st.done.add(t);
+        this.event(cue,g,info,off);
+      }
+      return carbineHand(st,u,g,off,support);
+    }
     if (st.id === 'civar' && !st.mag) {
       this.cancelHeld();
       st.mag = g.getObjectByName('civar_mag'); st.bolt = g.getObjectByName('civar_bolt');
@@ -378,14 +514,6 @@ export class Reloader {
       this.twist = sign * arc * 0.4;
     } else this.twist = 0;
     for (const [eu, what] of P.ev) if (u >= eu && !st.done.has(eu)) { st.done.add(eu); this.event(what, g, info, off); }
-    // В weapons.glb у этой модели есть отдельный видимый узел. Сохраняем видимость экземпляра.
-    if (st.id === 'lmg' && st.owner !== g) {
-      if (st.part) st.part.visible = st.visible;
-      st.owner = g;
-      st.part = g.getObjectByName('rifle_mag');
-      st.visible = st.part?.visible;
-    }
-    if (st.part) st.part.visible = st.visible && !(this.p.fp && P.ev.some(([t,c]) => c === 'drop' && u >= t) && !P.ev.some(([t,c]) => c === 'insert' && u >= t));
     return tgt;
   }
   // предмет в руке — у ладони; звать после IK руки (до него кисть ещё в позе клипа)

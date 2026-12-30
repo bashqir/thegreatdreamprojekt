@@ -6,7 +6,7 @@ import { mat, tessellate, patchMaterial } from './ps1.js';
 import { furniture, ASSETS } from './assets.js';
 import { RNG, rand, randi, pick, chance } from './util.js';
 import { GUNS, gunModel } from './weapons.js';
-import { atlasUV, subUV, mapUV, LABELS, POSTERS, atlasN, labelTint, picOf, picRect } from './atlas.js';
+import { adFaces, atlasUV, subUV, mapUV, LABELS, POSTERS, atlasN, labelTint, picOf, picRect } from './atlas.js';
 import {registerTech,techDetails} from './office-tech.js';
 import { registerYard } from './decor-yard.js';
 import { tent } from './tent.js';
@@ -70,7 +70,13 @@ function lblBox(w, h, d, x, y, z, R, face = 'z', o = {}) {
 }
 function S(r, x, y, z, tex, col = 0xffffff, o = {}) { const g = new THREE.IcosahedronGeometry(r, o.det ?? 0); if (o.sy) g.scale(1, o.sy, 1); if (o.sx) g.scale(o.sx, 1, o.sx); part(g, x, y, z, M(tex, col), o); }
 function Cone(r, h, x, y, z, tex, col, o = {}) { part(new THREE.ConeGeometry(r, h, o.seg || 7), x, y, z, M(tex, col), o); }
-function bake() {
+// Snap can swap the depth order of a panel and its backing at oblique angles.
+// Use a cached stable material for both layers without changing shared world materials.
+const layered = new Set(['ticket_machine','vending','bus','truck','car','car_burnt','ad_screen',
+  'metro_screen','metro_icon','station_sign','poster','poster_big','whiteboard','terminal_wall',
+  'terminal_kiosk','evac_terminal','door_panel','keypad','card_reader','info_terminal','gas_pump']);
+function bake(id) {
+  const stable = layered.has(id) || id.startsWith('fleet_') || P.some(p=>p.geo.isPlaneGeometry || p.geo.type==='PlaneGeometry');
   // группируем по материалу
   const byMat = new Map();
   for (const p of P) { if (!byMat.has(p.m)) byMat.set(p.m, []); byMat.get(p.m).push(p.geo.index ? p.geo.toNonIndexed() : p.geo); }
@@ -78,7 +84,8 @@ function bake() {
   for (const [m, gs] of byMat) {
     for (const g of gs) { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); }
     // длинные трубы и балки режем: иначе текстура на них «плывёт»
-    geos.push(mergeGeometries(m.map ? gs.map((g) => tessellate(g, 3)) : gs, false)); mats.push(m);
+    geos.push(mergeGeometries(m.map ? gs.map((g) => tessellate(g, 3)) : gs, false)); const mk = m.userData.mk;
+    mats.push(stable && mk && !m.userData.nosnap ? mat(mk.tex,mk.col,{...mk.opts,stable:true}) : m);
   }
   P.length = 0;
   const g = mergeGeometries(geos, true);
@@ -89,7 +96,10 @@ function bake() {
 // ---------------------------------------------------------------- каталог
 // поля: w,d,h — габарит; mat; hp (0 = неразрушимо); dyn (физика сразу); solid (коллайдер);
 // k — модель Kenney; loot; boom — взрыв {r,dmg}; light; emit; tags
+import { devices, deviceModel } from './hackmodels.js';
 export const PROPS = {};
+for(const [id,[,w,d,h]] of Object.entries(devices))
+  def(id,{w,d,h,hp:0,mat:'metal',device:true,solid:!id.startsWith('hack_'),hang:id.startsWith('hack_')?1.2:0},null);
 function def(id, o, build) { PROPS[id] = Object.assign({ id, w: 1, d: 1, h: 1, mat: 'wood', hp: 40, dyn: false, solid: true, build }, o); }
 const K = (id, k, o = {}) => def(id, Object.assign({ k }, o), null);
 
@@ -209,12 +219,7 @@ K('club_barrier', 'club_barrier', { mat: 'metal', hp: 0, w: 1.0, d: 1.45, h: 1.2
 K('club_bar', 'club_bar', { mat: 'wood', hp: 0, w: 2.04, d: .76, h: 1.11, top: 1.11, tags: ['club'] });
 K('club_blast_door', 'club_blast_door', { mat: 'metal', hp: 0, w: 1.86, d: .32, h: 2.41, tags: ['club'] });
 // стойка диджея — модель автора assets/club/dj_booth.glb (лицом в +Z, в метрах; габарит берётся из модели, fit).
-// Пока файла нет — контур места под неё
-def('club_dj_booth', { k: 'club_dj_booth', fit: true, mat: 'metal', hp: 0, w: 2.4, d: 1.0, h: 1.15, tags: ['club'] }, (r, o) => {
-  const w = 2.4, d = 1.0, h = 1.15, t = 0.03, m = { basic: true }, c = 0xff3aa8;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(t, h, t, sx * (w / 2 - t / 2), h / 2, sz * (d / 2 - t / 2), null, c, m);
-  for (const y of [t / 2, h - t / 2]) { for (const sz of [-1, 1]) B(w, t, t, 0, y, sz * (d / 2 - t / 2), null, c, m); for (const sx of [-1, 1]) B(t, t, d, sx * (w / 2 - t / 2), y, 0, null, c, m); }
-});
+K('club_dj_booth', 'club_dj_booth', { fit: true, mat: 'metal', hp: 0, w: 2.88, d: .94, h: 1.119, tags: ['club'] });
 // плитка танцпола 2×2 м (4×4 плитки по 0,5 м), по ней ходят; рисунок — по зерну предмета
 def('club_dancefloor', { w: 2, d: 2, h: .03, flat: true, solid: false, hp: 0, mat: 'glass', tags: ['club'] }, (r, o = {}) => {
   const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2);
@@ -591,7 +596,7 @@ K('car_suv', 'car_suv', { mat: 'metal', hp: 160, w: 2.11, d: 4.21, h: 1.53, cove
 K('car_sport', 'car_sport', { mat: 'metal', hp: 160, w: 1.80, d: 3.97, h: 1.16, cover: true, boom: { r: 4.5, dmg: 90, burn: 1 } });
 K('car_sport2', 'car_sport2', { mat: 'metal', hp: 160, w: 1.87, d: 3.93, h: 1.20, cover: true, boom: { r: 4.5, dmg: 90, burn: 1 } });
 def('car_burnt', { w: 1.8, d: 4.2, h: 1.4, mat: 'metal', hp: 0, cover: true }, () => { B(1.8, .7, 4.2, 0, .45, 0, 'rust'); B(1.6, .5, 2, 0, 1.05, -.2, 'rust'); B(1.62, .35, 1.9, 0, 1.05, -.2, null, 0x0a0a0a); });
-def('truck', { w: 2.5, d: 8, h: 3.2, mat: 'metal', hp: 0, cover: true }, () => { B(2.5, 2.6, 5.6, 0, 1.9, -1.1, 'corrugated', 0xc8c8c0, { tile: 1.5 }); B(2.4, 1.8, 2, 0, 1.5, 2.9, null, 0x8a3a24); B(2.42, .8, .1, 0, 2.0, 3.92, 'glass', 0x2a3a42); B(2.4, .4, 8, 0, .45, 0, 'metal_dark'); for (const z of [-3, -1.8, 2.9]) for (const x of [-1.15, 1.15]) C(.48, .48, .35, x, .48, z, null, 0x141414, { rz: Math.PI / 2, seg: 8 }); });
+def('truck', { w: 2.5, d: 8, h: 3.2, mat: 'metal', hp: 0, cover: true }, () => { B(2.5, 2.6, 5.6, 0, 1.9, -1.1, 'corrugated', 0xc8c8c0, { tile: 1.5 }); B(2.4, 1.8, 2, 0, 1.5, 2.9, null, 0x8a3a24); B(2.32, .76, .1, 0, 1.98, 3.92, 'glass', 0x2a3a42); B(2.32, .4, 8, 0, .45, 0, 'metal_dark'); for (const z of [-3, -1.8, 2.9]) for (const x of [-1.15, 1.15]) C(.48, .48, .35, x, .48, z, null, 0x141414, { rz: Math.PI / 2, seg: 8 }); });
 def('bus', { w: 2.6, d: 11, h: 3, mat: 'metal', hp: 0, cover: true }, () => { B(2.6, 2.6, 11, 0, 1.6, 0, 'metal', 0xd8a830, { tile: 2 }); B(2.62, .8, 10, 0, 2.1, 0, 'glass', 0x2a3a42); for (const z of [-3.8, 3.8]) for (const x of [-1.25, 1.25]) C(.5, .5, .35, x, .5, z, null, 0x141414, { rz: Math.PI / 2, seg: 8 }); });
 def('guardrail', { w: 4, d: .3, h: .8, mat: 'metal', hp: 0 }, () => { B(4, .3, .06, 0, .6, 0, 'metal', 0xc0c4c8); for (const x of [-1.8, 0, 1.8]) B(.1, .75, .1, x, .375, -.05, 'metal_dark'); });
 def('sign', { w: .5, d: .5, h: 2.6, mat: 'metal', hp: 30 }, () => { C(.04, .04, 2.4, 0, 1.2, 0, 'metal'); B(.6, .6, .04, 0, 2.3, 0, null, pick([0xc82a2a, 0x2a5ac8, 0xd8b020]), { ry: Math.PI / 4 * 0 }); });
@@ -729,8 +734,26 @@ def('poster', { pic: 'poster', w: .6, d: .02, h: .8, mat: 'paper', hp: 0, hang: 
   const P = pickPoster(o);
   if (!P || !P.r) { B(.6, .8, .01, 0, .4, 0, null, pick([0xc8a878, 0xa83a2a, 0x3a5a8a, 0x8a8a30])); return; }
   const h = o.big ? 1.1 : .62, w = Math.min(h * 1.5, h * P.r.aspect), g = new THREE.PlaneGeometry(w, h); mapUV(g, P.r);
-  part(g, 0, .4, .004, M('atlas_' + P.a, 0xffffff));
+  part(g, 0, .4, .009, M('atlas_' + P.a, 0xffffff, {stable:true,decal:true}));
 });
+// Makoto. Короб выступает от стены по +Z, у наклеек только лицевая плоскость.
+for (const [id, index, w, h] of [['makoto_sign', 21, 1.2, 1.2], ['makoto_banner', 0, 4.4, .66]]) {
+  def(id, { w, h, d: .18, mat: 'metal', hp: 0, hang: 2.2, solid: false }, () => {
+    B(w, h, .17, 0, h / 2, .085, 'metal_dark', 0x48435b);
+    const uv = atlasUV('makoto', index);
+    if (!uv) return;
+    const face = new THREE.PlaneGeometry(w - .06, h - .06);
+    part(mapUV(face, uv), 0, h / 2, .18, M('atlas_makoto', 0xffffff, { basic: true }));
+  });
+}
+for (const [id, w, h] of [['makoto_shelf', 1.46, 1.01], ['makoto_poster', .56, .87]]) {
+  def(id, { pic: id, w, h, d: .01, mat: 'paper', hp: 0, hang: 1.2, solid: false }, (r, o = {}) => {
+    const uv = atlasUV('makoto', picOf(o, id, r));
+    if (!uv) return;
+    const face = new THREE.PlaneGeometry(w, w / uv.aspect);
+    part(mapUV(face, uv), 0, h / 2, .009, M('atlas_makoto', 0xffffff, {stable:true,decal:true}));
+  });
+}
 // метро: табличка станции (metro_signs), экран или табло (metro_screens), значок-указатель; o.n — номер картинки
 def('station_sign', { pic: 'sign', w: 2.3, d: .08, h: .55, mat: 'electro', hp: 0, hang: 2.2, solid: false }, (r, o = {}) => {
   const R = atlasUV('metro_signs', o.n ?? picOf(o, 'sign', RNG));
@@ -761,10 +784,14 @@ def('range_target',{w:.82,h:.82,d:.06,mat:'wood',hp:1},()=>{
     }
     const map=new THREE.DataTexture(data,32,32);
     map.colorSpace=THREE.SRGBColorSpace;map.needsUpdate=true;
-    rangeFace=patchMaterial(new THREE.MeshLambertMaterial({map,side:THREE.DoubleSide}));
+    rangeFace=patchMaterial(new THREE.MeshLambertMaterial({map}));
+    rangeFace.userData.nosnap=true;
   }
-  B(.82,.82,.06,0,.41,0,'wood');
-  for(const z of [-.031,.031])part(new THREE.PlaneGeometry(.79,.79),0,.41,z,rangeFace);
+  // The printed faces replace the two broad wooden faces. Keep the four edges.
+  const sides=boxGeo(.82,.82,.06);
+  sides.setIndex([...sides.index.array.slice(0,24)]);
+  part(sides,0,.41,0,M('wood',0xffffff,{stable:true}));
+  for(const s of [-1,1])part(new THREE.PlaneGeometry(.82,.82),0,.41,s*.03,rangeFace,{ry:s<0?Math.PI:0});
 });
 def('range_button',{w:.38,h:1.12,d:.36,mat:'metal',hp:0},()=>{
   B(.38,.08,.36,0,.04,0,'metal_dark');
@@ -785,9 +812,9 @@ def('parking_meter', { w:.9,d:.6,h:1.9,mat:'metal',hp:0,interact:'parking',light
   B(.68,.045,.02,0,1.85,.31,null,0x84ffdb,{basic:true});
 });
 def('ticket_machine', { pic: 'ticket', w: .8, d: .55, h: 1.75, mat: 'electro', hp: 60 }, (r, o = {}) => {
-  B(.8, 1.75, .55, 0, .875, 0, 'metal', 0x2a3a44); B(.82, .1, .57, 0, 1.7, 0, null, 0x3ad8c0, { basic: true });
+  B(.8, 1.65, .55, 0, .825, 0, 'metal', 0x2a3a44); B(.82, .1, .57, 0, 1.7, 0, null, 0x3ad8c0, { basic: true });
   const R = atlasUV('metro_screens', o.n ?? picOf(o, 'ticket', RNG));
-  if (R) { const w = .62, h = w / R.aspect, g = new THREE.PlaneGeometry(w, h); g.rotateX(-.12); mapUV(g, R); part(g, 0, 1.25, .28, M('atlas_metro_screens', 0xffffff, { basic: true })); }
+  if (R) { const w = .62, h = w / R.aspect, g = new THREE.PlaneGeometry(w, h); mapUV(g, R); part(g, 0, 1.25, .286, M('atlas_metro_screens', 0xffffff, { basic: true })); }
   B(.3, .04, .08, 0, .75, .3, 'metal_dark', 0x6a6e74); B(.12, .06, .02, .2, .95, .28, null, 0x1a1a1a);
 });
 
@@ -883,7 +910,12 @@ def('sec_camera', { w: .3, d: .45, h: .25, mat: 'electro', hp: 8, hang: 2.5, sol
   B(.12, .12, .04, 0, 0, .02, 'metal_dark'); B(.04, .04, .2, 0, -.02, .12, 'metal_dark'); B(.16, .13, .3, 0, -.08, .28, 'metal', 0xd8d8d0, { rx: .35 });
   C(.04, .04, .04, 0, -.14, .43, null, 0xffffff, { rx: Math.PI / 2 - .35, m: M(null, 0x050508) }); B(.02, .02, .01, .05, -.05, .42, null, RED, { basic: true });
 });
-def('ad_screen', { w: 1.3, d: .12, h: 2.4, mat: 'electro', hp: 0, hang: .6, solid: false, light: { y: 1.2, col: GOLD, i: 1.2, d: 6, z: .6 } }, () => { B(1.3, 2.4, .1, 0, 1.2, .05, 'carbon'); Q(1.16, 2.26, 0, 1.2, .101, 'ad_cyber'); for (const k of [-1, 1]) B(.02, 2.36, .02, k * .62, 1.2, .1, null, GOLD, { basic: true }); });
+def('ad_screen', { pic:'ads', w: 1.3, d: .12, h: 2.4, mat: 'electro', hp: 0, hang: .6, solid: false, light: { y: 1.2, col: GOLD, i: 1.2, d: 6, z: .6 } }, (r,o) => {
+  B(1.3, 2.4, .1, 0, 1.2, .05, 'carbon');
+  const ads=adFaces(o,true);
+  for (const g of ads) part(g,0,1.2,.11,M('atlas_ads',0xffffff,{basic:true,stable:true}));
+  if (!ads.length) Q(1.16,2.26,0,1.2,.11,'ad_cyber');
+  for (const k of [-1, 1]) B(.02, 2.36, .02, k * .62, 1.2, .1, null, GOLD, { basic: true }); });
 def('cyber_pillar', { w: .7, d: .7, h: 3.2, mat: 'concrete', hp: 0, light: { y: 2.6, col: GOLD, i: .8, d: 4, z: .5 } }, () => {
   B(.7, 3.2, .7, 0, 1.6, 0, 'carbon'); B(.74, .9, .74, 0, 1.6, 0, 'hex_gold', 0x9a9a9a, { tile: .74, basic: true });
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B(.03, 3.1, .03, x * .35, 1.6, z * .35, null, GOLD, { basic: true });
@@ -921,7 +953,34 @@ def('neon_kanji', { w: .5, d: .06, h: 1.6, mat: 'glass', hp: 6, hang: 1.6, solid
   for (let i = 0; i < 4; i++) { const y = .25 + i * .38; B(.3, .04, .03, 0, y + .12, .04, null, c, { basic: true }); B(.04, .26, .03, -.08 + (i % 2) * .16, y, .04, null, c, { basic: true }); B(.22, .04, .03, 0, y - .1, .04, null, c, { basic: true }); }
   for (const k of [-1, 1]) B(.03, 1.56, .03, k * .235, .8, .04, null, c, { basic: true });
 });
-def('nest', { w: 1.6, d: 1.6, h: 1.8, mat: 'electro', hp: 0, interact: 'nest' }, () => { S(.8, 0, .7, 0, 'rust', 0x8a3a3a, { det: 1, sy: 1.1 }); for (let i = 0; i < 6; i++) B(.08, 1.2, .08, Math.cos(i) * .5, 1.2, Math.sin(i) * .5, 'metal_dark', 0xffffff, { rz: Math.cos(i) * .5, rx: Math.sin(i) * .5 }); S(.25, 0, 1.4, 0, null, 0xff3030, { basic: true }); });
+def('nest', { w: 1.8, d: 1.8, h: 2, mat: 'electro', hp: 0, interact: 'nest' }, (_,o) => {
+  const heavy = o.fabType === 'heavy', shield = o.fabType === 'shield';
+  const paint = heavy ? 0xff9930 : shield ? 0x28bcd4 : 0xe74937;
+  const light = shield ? 0x80ffff : heavy ? 0xffd24f : 0xff4930;
+  B(1.55,.29,1.56,0,.37,0,'metal_dark');
+  C(.72,.76,.14,0,.56,0,'metal',0x777a81);
+  C(.54,.55,.04,0,.64,0,null,light,{basic:true});
+  for (const s of [-1,1]) {
+    B(.38,.46,1.79,s*.7,.24,0,'metal_dark',0x4c505a);
+    for(const z of [-.58,0,.58]) C(.18,.18,.04,s*.89,.24,z,'metal',0x838991,{rz:Math.PI/2});
+    B(.35,1.38,.67,s*.68,1.16,0,'metal',paint);
+    B(.37,.48,.72,s*.68,1.35,0,'metal_dark');
+    for (const z of [-1,1]) {
+      C(.073,.073,1.2,s*.69,1.13,z*.49,'metal',0xb7bdc7);
+      B(.32,.33,.31,s*.69,.69,z*.49,'metal_dark');
+      B(.22,.08,.04,s*.68,1.41,z*.36,null,light,{basic:true});
+      if (heavy) B(.4,.54,.34,s*.68,1.69,z*.5,'metal',paint,{rx:z*.24});
+    }
+    B(.21,.32,.45,s*.366,1.14,0,'metal',0x858b96);
+    B(.32,.056,.39,0,1.43,s*.012,null,light,{basic:true});
+  }
+  B(.51,.47,.41,0,1.05,0,'metal_dark');
+  B(.36,.3,.36,0,1.41,0,'metal',0xa2aabb);
+  C(.125,.125,.32,0,1.71,0,'metal_dark');
+  B(1.79,.24,1.33,0,1.84,0,'metal_dark');
+  B(1.12,.16,1.39,0,1.87,0,'metal',paint);
+  B(.66,.07,1.42,0,1.88,0,null,light,{basic:true});
+});
 
 // ---------------------------------------------------------------- оружие как предмет: те же модели, что в руках у Санко
 // gun_<id> — лежит на боку (стол, пол, ящик); gunw_<id> — висит на стене боком к комнате, на двух крючках. Декор: не мешает ходить, не ломается
@@ -950,6 +1009,8 @@ export const CAR_MODELS = [['car_sedan', 'Седан'], ['car_hatch', 'Хэтч�
 // at — место предмета: от него (или от o.seed) зависит, какая модель выпадет — при пересборке та же
 export function buildProp(id, o = {}, at = null) {
   const d = PROPS[id]; if (!d) { console.warn('prop?', id); return null; }
+  if (d.device) return deviceModel(id);
+  if (id === 'ad_screen' && o.ps==null && o.seed==null && at) o={...o,x:at.x,z:at.z};
   if (id === 'station_sign') o = { ...o, n: o.n ?? picOf(o, 'sign', RNG) };
   if (id === 'tent') return tent(o,at);
   if (d.woodland) return woodland(id);
@@ -966,18 +1027,18 @@ export function buildProp(id, o = {}, at = null) {
     // kid — какая модель выпала (у машин разные габариты): по нему считается коллизия (room.js spawnProp)
     if (m) { const g = new THREE.Group(); g.add(m); g.userData.prop = id; g.userData.kid = kid; return g; }
   }
-  // у предмета с моделью может быть своя сборка на случай, когда модели нет (стойка диджея до модели автора)
+  // у предмета с моделью может быть своя сборка на случай, когда модели нет
   if (d.k && (ASSETS.furniture[d.k] || !d.build)) {
     obj = furniture(d.k);
     if (!obj) return null;
     if (d.fit && ASSETS.furnSize[d.k]) { const s = ASSETS.furnSize[d.k]; d.w = s.x; d.h = s.y; d.d = s.z; d.fit = false; }
     const holder = new THREE.Group(); holder.add(obj); obj.rotation.y = (d.kr || 0);
     // лут-вариант заводской модели: своя метка (кольцо-бирка), чтобы вещь не путалась с обстановкой
-    if (d.build) { P.length = 0; d.build(RNG, o); holder.add(bake()); }
+    if (d.build) { P.length = 0; d.build(RNG, o); holder.add(bake(id)); }
     obj = holder;
   } else {
     d.build(RNG, o);
-    obj = bake();
+    obj = bake(id);
   }
   const g = obj.isGroup ? obj : (() => { const gg = new THREE.Group(); gg.add(obj); return gg; })();
   if(d.tech)techDetails(id,g);

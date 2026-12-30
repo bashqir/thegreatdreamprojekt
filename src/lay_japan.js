@@ -9,6 +9,7 @@
 // Невидимые коллайдеры (hide) закрывают проход сквозь декор: под лестницы, на балконы первого этажа.
 import * as THREE from 'three';
 import { mat } from './ps1.js';
+import { officeFacadeMap } from './districts.js';
 import { frame } from './prefabs.js';
 
 const PI = Math.PI;
@@ -346,7 +347,7 @@ const OFFICE_SKIN = { tile: ['tiles_white', 0xc8b8a0], granite: ['concrete', 0x9
 const OFFICE_NAMES = ['ヒノデ電機', '北星商事', '三葉化成', 'アサギリ保険', 'ナギサ通信', '曙興業', '白鷺建設', 'カスミ精工'];
 const SIGN_COL = [['#1a3a8a', '#ffffff'], ['#c82020', '#ffffff'], ['#f0f0e8', '#1a3a8a'], ['#1a1a1a', '#f0c040']];
 export function officeBlock(B, x, z, rot, o = {}) {
-  const F = frame(B, x, z, rot);
+  const F = frame(B, x, z, rot, 0, false, true);
   const floors = clampI(o.floors || 7, 3, 16), len = Math.max(12, o.len || 24), D = Math.max(10, o.depth || 16), FH = 3.6, G0 = 4.5;
   const hw = len / 2, hd = D / 2, top = G0 + (floors - 1) * FH;
   const style = o.style || B.pick(['ribbon', 'ribbon', 'grid', 'punched']);
@@ -382,8 +383,8 @@ export function officeBlock(B, x, z, rot, o = {}) {
   F.box(0, G0 - 0.35, 0, len + 0.2, 0.7, D + 0.2, stex, scol, { ...NC, tile: 1 });
   lobby(fr, 0, 0.4, len - 1.4, 3.4, 0.17, B.chance(0.4));
   const nc = Math.max(2, Math.round(len / 6));
-  for (let k = 0; k <= nc; k++) { const u = -hw + 0.3 + k * (len - 0.6) / nc; if (Math.abs(u) > 3.4) fr.box(u, G0 / 2, 0.3, 0.6, G0, 0.6, stex, scol, { tile: 1 }); }
-  for (const k of [-1, 1]) fr.box(k * 1.2, 1.4, 0.18, 0.06, 2.6, 0.06, 'metal', 0xc0c0c0, NC);
+  for (let k = 0; k <= nc; k++) { const u = -hw + 0.3 + k * (len - 0.6) / nc; if (Math.abs(u) > 3.4) fr.box(u, G0 / 2, 0.3, 0.6, G0, 0.64, stex, scol, { tile: 1 }); }
+  for (const k of [-1, 1]) fr.box(k * 1.2, 1.4, 0.205, 0.06, 2.6, 0.06, 'metal', 0xc0c0c0, NC);
   fr.box(0, 3.5, 1.6, 6, 0.25, 3.2, 'metal', 0x8a9098, NC);
   fr.label(name, 0, 3.5, 3.25, 0, { w: 256, h: 24, size: 18, pw: 5.6, ph: 0.22, fg: '#e8e8e0', paint: true, font: FONT });
   fr.box(-4.2, 0.55, 2.6, 2.4, 1.1, 0.35, 'concrete', 0x7a7a78, {});
@@ -392,8 +393,8 @@ export function officeBlock(B, x, z, rot, o = {}) {
   if (B.chance(0.5)) fr.light(0, 2.2, { y: 3.2, col: 0xe8f0ff, i: 1.2, d: 7 });
   // сзади: ворота разгрузки и служебная дверь
   const bk = faceOf(F, 'b', hw, hd);
-  bk.box(hw - 4, 1.6, 0.04, 3.0, 3.2, 0.06, 'corrugated', 0x9aa0a4, NC);
-  bk.box(-hw + 2.5, 1.05, 0.04, 0.9, 2.1, 0.06, 'metal_dark', 0x6a6a68, NC);
+  bk.box(hw - 4, 1.6, 0.19, 3.0, 3.2, 0.06, 'corrugated', 0x9aa0a4, NC);
+  bk.box(-hw + 2.5, 1.05, 0.19, 0.9, 2.1, 0.06, 'metal_dark', 0x6a6a68, NC);
   // крыша: парапет, машинное отделение, конденсаторы, градирня, щит
   parapet(F, len + (punched ? 0 : 2 * S.sp), D + (punched ? 0 : 2 * S.sp), top, 1.0, stex, scol);
   F.box(-hw + 3, top + 1.5, -hd + 3, 4, 3, 4.5, 'concrete', 0xb0aca4, NC);
@@ -406,19 +407,44 @@ export function officeBlock(B, x, z, rot, o = {}) {
 
 // ---------------------------------------------------------------- стеклянная башня
 const TOWER_NAMES = ['アサギリタワー', 'ナギサスカイ', '北星センター', 'シラサギタワー', 'カスミ国際ビル'];
+const TOWER_GLASS = {
+  blue:[0,1,2,3,5,24,26], smoke:[4,12,13,14,15,16,17], aqua:[25,27,28,29]
+};
+const ALL_GLASS = Object.values(TOWER_GLASS).flat();
+let towerMat;
+function towerWall(G,width,base,top,floorHeight,tile,side) {
+  towerMat ||= new THREE.MeshBasicMaterial({name:'towerGlass',map:officeFacadeMap(),
+    vertexColors:true,userData:{nosnap:true,skipTessellation:true}});
+  const col=tile%6,row=5-Math.floor(tile/6);
+  const nx=Math.max(1,Math.round(width/24)), ny=Math.max(1,Math.round((top-base)/(9*floorHeight)));
+  const w=width/nx,h=(top-base)/ny,margin=3/209;
+  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+    const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;
+    const tint=side ? .76 : 1,colors=[];
+    for(let i=0;i<4;i++){
+      const u=(x+y+Number(side))%2 ? 1-uv.getX(i) : uv.getX(i);
+      uv.setXY(i,(col+margin+u*(1-2*margin))/6,(row+margin+uv.getY(i)*(1-2*margin))/6);
+      colors.push(tint,tint,tint);
+    }
+    g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    g.translate((x+.5)*w-width/2,base+(y+.5)*h,0);
+    G.geo(g,towerMat);
+  }
+}
 export function glassTower(B, x, z, rot, o = {}) {
-  const F = frame(B, x, z, rot);
+  const F = frame(B, x, z, rot, 0, false, true);
   const floors = clampI(o.floors || 22, 8, 45), w = Math.max(16, o.len || 24), D = Math.max(16, o.depth || 24), FH = 3.8, G0 = 7.0;
   const hw = w / 2, hd = D / 2, top = G0 + (floors - 2) * FH, ins = 3.0;   // вестибюль в два этажа
   const GL = B.pick([0x1e3440, 0x26323e, 0x1a2a30, 0x2e3a36]), name = o.name || B.pick(TOWER_NAMES);
-  // тело нависает над колоннадой — под ним можно пройти
-  F.box(0, (G0 + top) / 2, 0, w, top - G0, D, null, GL, NC);
-  for (let f = 0; f <= floors - 2; f++) F.box(0, G0 + f * FH + 0.15, 0, w + 0.06, 0.3, D + 0.06, 'metal_dark', 0x3a444c, NC);
-  const LIT = [0xd8e4e0, 0xe8e0c0];
+  // One continuous curtain wall instead of a solid box behind thin window overlays.
+  const tile = B.pick(TOWER_GLASS[o.glazing] || ALL_GLASS);
+  F.box(0,(G0+top)/2,0,w,top-G0,D,null,GL,{...NC,hide:true,airOnly:true});
+  const soffit = new THREE.PlaneGeometry(w,D);
+  soffit.rotateX(PI/2); soffit.translate(0,G0,0);
+  F.geo(soffit,mat('metal_dark',0x454c54));
   for (const sd of ['f', 'r', 'b', 'l']) {
-    const L = sd === 'f' || sd === 'b' ? w : D, G = faceOf(F, sd, hw, hd), nb = Math.round(L / 1.5), bw = L / nb;
-    for (let k = 1; k < nb; k++) G.box(-L / 2 + k * bw, (G0 + top) / 2, 0.05, 0.08, top - G0, 0.1, 'metal', 0x8a949c, NC);
-    for (let f = 0; f < floors - 2; f++) for (let k = 0; k < nb; k++) if (B.chance(0.035)) pane(G, -L / 2 + (k + 0.5) * bw, G0 + f * FH + 0.3 + (FH - 0.3) / 2, bw - 0.1, FH - 0.4, mat(null, B.pick(LIT), { basic: true }), 0.015);
+    const L = sd === 'f' || sd === 'b' ? w : D, G = faceOf(F, sd, hw, hd);
+    towerWall(G,L,G0,top,FH,tile,sd==='r'||sd==='l');
     // вестибюль
     const Gl = faceOf(F, sd, hw - ins, hd - ins), Ll = L - 2 * ins, lit = B.chance(0.5);
     lobby(Gl, 0, 0.15, Ll - 0.2, G0 - 0.3, 0.06, lit);
@@ -458,7 +484,7 @@ const TEN = [
 const SHOP = [['ラーメン', '#c83020', '#ffe060'], ['居酒屋', '#b81c1c', '#fff0d0'], ['薬局', '#2a6ac8', '#ffffff'], ['弁当', '#e88020', '#ffffff'], ['質屋', '#202020', '#e8d080'], ['パチンコ', '#c81c8a', '#ffff60'], ['電器', '#1a3a8a', '#ffffff']];
 const ADS = [['ローン相談', '#f0f0e8', '#c82020'], ['カラオケ', '#2a40c8', '#ffffff'], ['不動産', '#1a3a8a', '#ffffff'], ['質', '#202020', '#e8d080'], ['居酒屋', '#b81c1c', '#fff0d0']];
 export function zakkyo(B, x, z, rot, o = {}) {
-  const F = frame(B, x, z, rot);
+  const F = frame(B, x, z, rot, 0, false, true);
   const floors = clampI(o.floors || 7, 3, 12), w = Math.max(5, Math.min(12, o.len || 7)), D = Math.max(8, o.depth || 14), FH = 3.2, G0 = 3.8;
   const hw = w / 2, hd = D / 2, top = G0 + (floors - 1) * FH, lv = (f) => (f === 0 ? 0 : G0 + (f - 1) * FH);
   const [btex, bcol] = B.pick([['tiles_white', 0xb0aca4], ['tiles_white', 0xc8b8a0], ['concrete', 0xa8a49c], ['tiles_white', 0x8a9aa0], ['plaster', 0xd0c8b8]]);

@@ -29,7 +29,7 @@ import { prepCell } from './floorgen.js';
 import { LAYER } from './prefabs.js';
 import { PROP_NM, PROP_GROUPS, FREE_ROT, TEX_NM, EDGES, POSES, SIDE_NM, PATRON_MODELS, PATRON_NM, PATRON_ACTS } from './edcat.js';
 import { MIST } from './fogfx.js';
-import { ATLAS, picsOf, picOf, posterRef, picSeed } from './atlas.js';
+import { adPair, ATLAS, picsOf, picOf, posterRef, picSeed } from './atlas.js';
 import { ROAD_PROFILES, buildRoads } from './roads.js';
 import { PLAYLIST } from './music.js';
 // радио — источник музыки: какие подборки можно поставить (ключ → как назвать)
@@ -96,7 +96,7 @@ const hemi = new THREE.HemisphereLight(0xffffff, 0x1a1814, 1.4); scene.add(hemi)
 const sun = new THREE.DirectionalLight(0xffffff, 2); sun.position.set(8, 14, 5); scene.add(sun); scene.add(sun.target);
 const POOL = 12, pool = [];
 for (let i = 0; i < POOL; i++) { const l = new THREE.PointLight(0xffffff, 0, 10, 1.3); scene.add(l); pool.push(l); }
-const camP = new THREE.PerspectiveCamera(60, 1, 0.05, 600);
+const camP = new THREE.PerspectiveCamera(60, 1, 0.05, 2400);
 const camO = new THREE.OrthographicCamera(-10, 10, 10, -10, -200, 400);
 const V = { tx: 0, tz: 0, yaw: 0.7, pitch: 0.85, dist: 30, half: 13 };
 // прогулка: камера на высоте глаз, как в игре; yaw 0 — смотрим на север (−Z)
@@ -326,7 +326,7 @@ function buildItem(it) {
   if (it.k === 'light') { const b = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: hex(it.col, 0xfff0d0) })); b.position.y = it.y ?? (B.indoor ? B.H - 0.15 : 3.2); g.add(b); const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.05, 0), new THREE.Vector3(0, b.position.y, 0)]), new THREE.LineBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0.4 })); g.add(ln); }
   if (it.k === 'prefab' && it.id === 'escalator') { const s = tagSprite('ЭСКАЛАТОР ' + ((it.o || {}).dir === 'up' ? '↑' : '↓') + ' — в ближайшей стене', '#a0e0ff'); s.position.y = 1.4; g.add(s); const m = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.9, 4), new THREE.MeshBasicMaterial({ color: 0x5ad6ff })); m.position.y = 0.5; g.add(m); }
   if (it.k === 'prop' && it.chest) { const s = tagSprite('ТАЙНИК ' + Math.round(it.chest * 100) + '%', '#ffd060', 0.8); s.position.y = (PROPS[it.id]?.h || 1) + 0.6; g.add(s); }
-  if (it.k === 'prop' && it.tag) { const s = tagSprite({ treasure: 'СОКРОВИЩЕ', nest: 'ГНЕЗДО (враг)' }[it.tag] || it.tag, '#ffd060', 0.8); s.position.y = (PROPS[it.id]?.h || 1) + 0.6; g.add(s); }
+  if (it.k === 'prop' && it.tag) { const s = tagSprite({ treasure: 'СОКРОВИЩЕ', nest: 'ФАБРИКАТОР' }[it.tag] || it.tag, '#ffd060', 0.8); s.position.y = (PROPS[it.id]?.h || 1) + 0.6; g.add(s); }
   return { g, lights, routes:room.traffic };
 }
 
@@ -1108,7 +1108,7 @@ cv.addEventListener('pointerup', (e) => {
     }
   }
 });
-cv.addEventListener('wheel', (e) => { e.preventDefault(); if (ED.walk) { const st = -e.deltaY * 0.008, c = Math.cos(WK.pitch); WK.x -= Math.sin(WK.yaw) * c * st; WK.z -= Math.cos(WK.yaw) * c * st; WK.y = Math.min(40, Math.max((previewHeight?.(WK.x,WK.z)??0)+.3, WK.y + Math.sin(WK.pitch) * st)); walkMoved(); return; } const k = Math.exp(e.deltaY * 0.0012); if (ED.plan) V.half = Math.min(300, Math.max(2, V.half * k)); else V.dist = Math.min(520, Math.max(2, V.dist * k)); }, { passive: false });
+cv.addEventListener('wheel', (e) => { e.preventDefault(); if (ED.walk) { const st = -e.deltaY * 0.008, c = Math.cos(WK.pitch); WK.x -= Math.sin(WK.yaw) * c * st; WK.z -= Math.cos(WK.yaw) * c * st; WK.y = Math.min(40, Math.max((previewHeight?.(WK.x,WK.z)??0)+.3, WK.y + Math.sin(WK.pitch) * st)); walkMoved(); return; } const k = Math.exp(e.deltaY * 0.0012); if (ED.plan) V.half = Math.min(Math.max(300,(doc.horizon||0)+Math.max(doc.w,doc.d)/2+10), Math.max(2, V.half * k)); else V.dist = Math.min(520+(doc.horizon||0)*2, Math.max(2, V.dist * k)); }, { passive: false });
 cv.addEventListener('dblclick', () => { if (roadPts) { roadFinish(); return; } focusSel(); });
 function fitView() { V.tx = 0; V.tz = 0; V.half = Math.max(doc.w, doc.d) * 0.62 + 1; V.dist = Math.max(doc.w, doc.d) * 1.25 + 4; lightsDirty = true; }
 function focusSel() {
@@ -1396,22 +1396,22 @@ function renderDoor(el, s) {
 }
 // картинка предмета из атласов автора (плакат, этикетка, табличка и экран метро): сетка миниатюр, щелчок — выбрать (поле pic).
 // Подсвечена та, что сейчас на предмете; без выбора у предмета своя постоянная картинка по его номеру в комнате
-function picPicker(it, set, items = [it]) {
+function picPicker(it, set, items = [it], field='pic', title='Картинка') {
   const S = picsOf(set); if (!S || !S.list.length) return [];
-  const choice = i => i.pic != null ? +i.pic : picOf({ ps: picSeed(i.u) }, set);
-  const mixed = items.some(i => choice(i) !== choice(it) || (i.pic == null) !== (it.pic == null));
+  const choice = i => set==='ads' ? adPair(i)[field==='pic'?0:1] : i[field] != null ? +i[field] : picOf({ ps: picSeed(i.u) }, set);
+  const mixed = items.some(i => choice(i) !== choice(it) || (i[field] == null) !== (it[field] == null));
   const cur = mixed ? null : choice(it);
   const box = h('div', {}); box.style.cssText = 'display:flex;flex-wrap:wrap;gap:3px;max-height:300px;overflow:auto;padding:2px;background:#0c0d10';
   for (const g of S.list) {
     const [a, i] = S.a === 'posters' ? posterRef(g) : [S.a, g], A = ATLAS[a]; if (!A || !A.rects[i]) continue;
     const [x, y, w, hh] = A.rects[i], k = Math.min(64 / w, 44 / hh, 1), c = h('canvas', { title: '№ ' + g });
     c.width = Math.max(8, Math.round(w * k)); c.height = Math.max(8, Math.round(hh * k)); c.getContext('2d').drawImage(A.img, x, y, w, hh, 0, 0, c.width, c.height);
-    c.style.cssText = `cursor:pointer;image-rendering:pixelated;border:2px solid ${g === cur ? (it.pic != null ? '#5affd0' : '#c8a040') : 'transparent'}`;
-    c.onclick = () => edit(() => { for (const i of items) i.pic = g; });
+    c.style.cssText = `cursor:pointer;image-rendering:pixelated;border:2px solid ${g === cur ? (it[field] != null ? '#5affd0' : '#c8a040') : 'transparent'}`;
+    c.onclick = () => edit(() => { for (const i of items) i[field] = g; });
     box.append(c);
   }
-  const tools = h('div', { cls: 'row' }, h('label', {}, 'Картинка'), h('span', { cls: 'note' }, mixed ? 'Разные' : it.pic != null ? '№ ' + it.pic : 'не выбрана (№ ' + cur + ' по номеру предмета)'));
-  if (items.some(i => i.pic != null)) tools.append(h('button', { onclick: () => edit(() => { for (const i of items) delete i.pic; }) }, 'Сбросить'));
+  const tools = h('div', { cls: 'row' }, h('label', {}, title), h('span', { cls: 'note' }, mixed ? 'Разные' : it[field] != null ? '№ ' + it[field] : 'не выбрана (№ ' + cur + ' по номеру предмета)'));
+  if (items.some(i => i[field] != null)) tools.append(h('button', { onclick: () => edit(() => { for (const i of items) delete i[field]; }) }, 'Сбросить'));
   return [tools, box];
 }
 // Одиночная панель и групповой инспектор используют одни определения полей.
@@ -1524,8 +1524,17 @@ function renderCommon(el, items) {
     }
     el.append(row('Только для', chips));
   }
+  if (items.every(i=>i.k===items[0].k && i.id===items[0].id) && ['ad_screen','billboard'].includes(items[0].id)) {
+    adPickers(el,items[0],items);
+    return;
+  }
   const pic = items[0].k === 'prop' && PROPS[items[0].id]?.pic;
   if (pic && items.every(it => it.k === 'prop' && PROPS[it.id]?.pic === pic)) el.append(...picPicker(items[0], pic, items));
+}
+function adPickers(el,it,items=[it]) {
+  const wide=it.id==='billboard';
+  el.append(...picPicker(it,'ads',items,'pic',wide?'Слева':'Сверху'),
+    ...picPicker(it,'ads',items,'pic2',wide?'Справа':'Снизу'));
 }
 function renderItem(el, it, ui = itemUI) {
   const { h, row, inp } = ui, single = ui === itemUI;
@@ -1567,16 +1576,24 @@ function renderItem(el, it, ui = itemUI) {
     el.append(row('Масштаб', inp(it, 's', 'num', { step: 0.05, min: 0.3, max: 3, def: 1 })));
     el.append(h('div', { cls: 'note' }, `Габарит ${d.w}×${d.d}×${d.h} м${d.hp ? ', ломается' : ', не ломается'}${d.dyn ? ', двигается от попаданий' : ''}.`));
     if (d.hp) el.append(row('Неразрушаемый', inp(it, 'nobreak', 'bool', { apply: (v) => { if (v) it.nobreak = true; else delete it.nobreak; } }), h('small', { cls: 'note' }, 'пули и взрывы его не ломают: машина не взорвётся')));
+    if (PROPS[it.id]?.device || ['safe','server','console'].includes(it.id))
+      el.append(row('Уровень замка',inp(it,'lockLevel','num',{step:1,min:0,max:5,def:0}),h('small',{cls:'note'},'0 — авто, 1–5 — число испытаний. Панель управляет ближайшей дверью, сейфом, контейнером или стенным тайником.')));
+    if(['hack_keypad','hack_reader','security_door','airlock','card_safe','cargo_case','safe'].includes(it.id)){
+      el.append(row('Запретить взлом',inp(it,'sealed','bool')));
+      if(!['hack_reader','airlock','card_safe'].includes(it.id))el.append(row('ПИН',inp(it,'pin','text',{def:'',apply:v=>{if(/^\d{4}$/.test(v))it.pin=v;else delete it.pin;}}),h('small',{cls:'note'},'4 цифры или пусто для генерации')));
+    }
     if (CONTAINERS[it.id]) el.append(row('Тайник %', inp(it, 'chest', 'num', { step: 0.05, min: 0, max: 1, def: 0, apply: (v) => { if (v > 0) it.chest = v; else delete it.chest; } }), h('small', { cls: 'note' }, '0 — обычный, 1 — всегда с хабаром')));
-    if (single && d.pic) el.append(...picPicker(it, d.pic));
+    if (single && d.pic==='ads') adPickers(el,it);
+    else if (single && d.pic) el.append(...picPicker(it, d.pic));
     if (it.id === 'bar_shelf') el.append(row('Неон полок', inp(it, 'neon', 'sel', { list: [['', 'по номеру предмета'], ['pink', 'розовый'], ['cyan', 'голубой'], ['violet', 'фиолетовый']] })));
     if (PROPS[it.id]?.emit) el.append(row('Без звука', inp(it, 'mute', 'bool')));   // гудящие и шумящие предметы (сервер, генератор, холодильник…)
     if (it.id==='tent') el.append(row('Цвет', inp(it,'model','sel',{list:[['','Авто'],...tentColors]})));
     if (PROPS[it.id]?.ks) el.append(row('Модель', inp(it, 'model', 'sel', { list: [['', 'Случайная (по зерну)'], ...CAR_MODELS] })), h('div', { cls: 'note' }, 'Машина Quaternius. «Случайная» — по зерну элемента; «Вариант» в префабах её тоже перемешивает.'));
     if (it.id === 'pedestal') el.append(row('Сокровище', inp(it, 'tag', 'bool', { apply: (v) => { if (v) it.tag = 'treasure'; else delete it.tag; } })));
-    if (it.id === 'nest') el.append(row('Живое гнездо', inp(it, 'tag', 'bool', { apply: (v) => { if (v) it.tag = 'nest'; else delete it.tag; } }), h('small', { cls: 'note' }, 'рожает врагов')));
+    if (it.id === 'nest') el.append(row('Активный', inp(it, 'tag', 'bool', { apply: (v) => { if (v) it.tag = 'nest'; else delete it.tag; } })), row('Модель', inp(it, 'fabType', 'sel', { list: [['', 'Авто'], ['normal', 'Обычный'], ['heavy', 'Большой'], ['shield', 'Защищённый']] })));
   }
   if (K === 'prefab') {
+    if(single && it.id==='billboard') adPickers(el,it);
     const P = PREFABS[it.id], options = it.o || {};
     for (const o of P.opts) el.append(row(o.nm, inp(options, o.key, o.type, { ...o, scope: 'o', apply: v => { (it.o ||= {})[o.key] = v; } })));
     el.append(row('Вариант', h('button', { onclick: () => edit(() => { it.seed = newSeed(); }) }, 'Перемешать')), h('div', { cls: 'note' }, 'Вариант меняет случайные детали префаба (цвета, мусор, какой гараж открыт).'));
@@ -1712,6 +1729,13 @@ function renderRoom(el) {
       h('div', { cls: 'note' }, `Это депо, в котором начинается игра. Сохраните с именем файла depot — игра возьмёт вашу версию вместо встроенной. Станции модулей и поезда — палитра «Логика».${cur.name && cur.name !== 'depot' ? ' Сейчас имя файла «' + cur.name + '» — игра его не возьмёт.' : ''}`));
   }
   el.append(row('Размер, м', inp(doc, 'w', 'num', { step: 1, min: 6, max: 256 }), '×', inp(doc, 'd', 'num', { step: 1, min: 6, max: 256 })));
+  if (!doc.indoor) {
+    const deck=doc.items.some(it=>it.k==='deck'||(it.k==='prefab'&&PREFABS[it.id]?.deck));
+    const margin=doc.horizon ?? (deck ? 60 : doc.noMargin ? 0 : 15);
+    el.append(row('Горизонт, м', inp(doc,'horizon','num',{step:1,min:0,max:400,def:margin,
+      apply:v=>{doc.horizon=v;doc.noMargin=v===0;}}),
+      h('small',{style:'color:var(--dim)'},`От каждого края · всего ${r2(doc.w+2*margin)} × ${r2(doc.d+2*margin)} м`)));
+  }
   el.append(h('h4', {}, 'Вид'));
   el.append(row('Здание', inp(doc, 'indoor', 'bool'), h('small', { cls: 'note' }, doc.indoor ? 'стены, потолок; с улицы — вход' : 'улица: кромка вместо стен')));
   if (doc.indoor) el.append(row('Потолок, м', inp(doc, 'H', 'num', { step: 0.1, min: 0, max: 12, def: 0 }), h('small', { cls: 'note' }, '0 — как в зоне')));
@@ -1725,7 +1749,6 @@ function renderRoom(el) {
   else {
     el.append(row('Кромка', inp(doc, 'edge', 'sel', { list: EDGES.map(([k, n]) => [k, k ? n : n + ' (' + (EDGES.find((e) => e[0] === z.edge) || [, z.edge])[1] + ')']) })));
     el.append(row('Без кромки', h('div', { cls: 'chips' }, ...[0, 1, 2, 3].map((s) => { const on = (doc.edgeNone || []).includes(s); const c = h('span', { cls: 'chip' + (on ? ' on' : ''), title: SIDE_NM[s] }, 'СВЮЗ'[s]); c.onclick = () => edit(() => { doc.edgeNone = on ? doc.edgeNone.filter((q) => q !== s) : [...(doc.edgeNone || []), s]; }); return c; }))));
-    el.append(row('Без поля 15 м', inp(doc, 'noMargin', 'bool'), h('small', { cls: 'note' }, 'для палубы, крыши')));
   }
   el.append(h('h4', {}, 'Двери'));
   el.append(h('div', { cls: 'chips' }, ...[0, 1, 2, 3].map((s) => { const c = h('span', { cls: 'chip' + (doc.doors[s] ? ' on' : ''), title: SIDE_NM[s] }, SIDE_NM[s]); c.onclick = () => edit(() => { doc.doors[s] = !doc.doors[s]; }); return c; })));
@@ -2746,7 +2769,7 @@ function openExtras(box) {
     const list = h('div', { cls: 'list' });
     for (const L of layoutInfo(gz.zone)) {
       const mine = overridesOf(gz.zone, L.name);
-      const where = L.kinds.map((k) => ({ normal: 'обычные', big: 'большие участки', arena: 'арены', boss: 'босс', start: 'старт', shop: 'лавка', treasure: 'сокровищница', secret: 'секретка', quiet: 'привал', corridor: 'коридор', colonnade: 'колоннада', columns: 'колонны', mini: 'малые', champion: 'чемпион', nest: 'гнёзда', hives: 'ульи', vault: 'хранилище', mystery: 'загадка', vending: 'автоматы', wshop: 'оружейная', forge: 'мастерская', augment: 'импланты' }[k] || k)).join(', ');
+      const where = L.kinds.map((k) => ({ normal: 'обычные', big: 'большие участки', arena: 'арены', boss: 'босс', start: 'старт', shop: 'лавка', treasure: 'сокровищница', secret: 'секретка', quiet: 'привал', corridor: 'коридор', colonnade: 'колоннада', columns: 'колонны', mini: 'малые', champion: 'чемпион', nest: 'фабрикаторы', hives: 'сборочные узлы', vault: 'хранилище', mystery: 'загадка', vending: 'автоматы', wshop: 'оружейная', forge: 'мастерская', augment: 'импланты' }[k] || k)).join(', ');
       const btns = h('span', {});
       // форма дверей варианта: по ней игра выбирает карту для комнаты этажа
       const shapeOf = (d = [1, 1, 1, 1]) => { const s = [0, 1, 2, 3].filter((i) => d[i]); return s.length === 4 ? 'перекрёсток' : s.length === 3 ? 'Т-стык' : s.length === 1 ? 'тупик' : s[0] % 2 === s[1] % 2 ? 'прямо' : 'поворот'; };
@@ -2816,7 +2839,8 @@ $('bAudit').onclick = () => {
   if ((doc.types.includes('shop') || doc.types.includes('wshop')) && doc.special === 'manual' && !has('vendor') && !doc.items.some((i) => i.k === 'prefab' && (i.id === 'counter' || i.id === 'wagon'))) warn.push('Лавка без продавца: поставьте «Продавца» или префаб прилавка.');
   if (doc.types.includes('start') && !has('player')) warn.push('Старт: игрок появится у южной стены (точка не задана).');
   for (const it of doc.items) if (it.k === 'enemy' && doc.items.some((n) => n.k === 'nogo' && Math.abs(it.x - n.x) < n.w / 2 && Math.abs(it.z - n.z) < n.d / 2)) warn.push(`Враг в запретной зоне (${it.x}, ${it.z}) — его вынесет к центру.`);
-  for (const it of doc.items) if (!(it.k==='water' && it.bank) && (Math.abs(it.x || 0) > doc.w / 2 || Math.abs(it.z || 0) > doc.d / 2)) warn.push(`За границей комнаты: ${it.k === 'prop' ? PROP_NM[it.id] || it.id : it.k} (${it.x}, ${it.z})`);
+  const terrainMargin=doc.indoor?0:(doc.horizon??15);
+  for (const it of doc.items) if (!(it.k==='terrain' && Math.abs(it.x||0)<=doc.w/2+terrainMargin && Math.abs(it.z||0)<=doc.d/2+terrainMargin) && !(it.k==='water' && it.bank) && (Math.abs(it.x || 0) > doc.w / 2 || Math.abs(it.z || 0) > doc.d / 2)) warn.push(`За границей комнаты: ${it.k === 'prop' ? PROP_NM[it.id] || it.id : it.k} (${it.x}, ${it.z})`);
   const box = $('dlgBox'); box.innerHTML = '';
   box.append(h('h3', {}, A.errors ? `Аудит: ошибок ${A.errors}` : 'Аудит: чисто'), h('button', { onclick: () => $('dlg').classList.remove('on') }, 'Закрыть'));
   const sec = (t, L, cls = 'warn') => { if (!L.length) return; box.append(h('h4', {}, t)); for (const s of L) { const p = pos(String(s)); const r = h('div', { cls: 'it ' + cls, style: 'cursor:pointer' }, String(s).replace(/×/g, ' × ')); if (p) r.onclick = () => { V.tx = p[0]; V.tz = p[1]; V.half = 5; V.dist = 8; $('dlg').classList.remove('on'); }; box.append(r); } };
@@ -2851,7 +2875,7 @@ function setView(v) {
 
 // ================================================================== этаж
 const fcv = $('fcv'), fg = fcv.getContext('2d');
-const FCOL = { start: '#3aa860', point: '#2ac8a0', boss: '#c03a3a', shop: '#2aa8a0', wshop: '#c0602a', vending: '#2a8aa8', treasure: '#c8a030', secret: '#8a4ac8', vault: '#a88a30', arena: '#d0702a', champion: '#c84a6a', mutator: '#c85a3a', nest: '#6a8a2a', hives: '#5a7a2a', quiet: '#4a8a7a', forge: '#8a6a4a', augment: '#4a8ac8', mystery: '#8a5ac8', sacrifice: '#8a2a2a', trap: '#a85a2a', big: '#3a6a4a' };
+const FCOL = { start: '#3aa860', point: '#2ac8a0', boss: '#c03a3a', shop: '#2aa8a0', wshop: '#c0602a', vending: '#2a8aa8', treasure: '#c8a030', secret: '#8a4ac8', vault: '#a88a30', arena: '#d0702a', champion: '#c84a6a', mutator: '#c85a3a', nest: '#cd4836', hives: '#ad3629', quiet: '#4a8a7a', forge: '#8a6a4a', augment: '#4a8ac8', mystery: '#8a5ac8', sacrifice: '#8a2a2a', trap: '#a85a2a', big: '#3a6a4a' };
 const fundo = [];
 function fsnap() { fundo.push(JSON.stringify(fdoc)); if (fundo.length > 100) fundo.shift(); }
 function fUndo() { if (!fundo.length) return; fdoc = JSON.parse(fundo.pop()); fsel = null; fchanged(); }

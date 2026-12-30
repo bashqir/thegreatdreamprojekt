@@ -137,6 +137,7 @@ export class Life {
       this.suppressShake = !canWork || cw > .01 || this.restW > .01;
     }
     if (this.workW > 0.01) this.work(kind, sm(this.workW), dt);
+    this.hiding=!!s.hide;
     if (cw > 0.01) this.work('cower', cw, dt);
     // поза разговора: плавно, как работа; жесты ниже ложатся поверх неё
     if(this.role===ROLES.barman){
@@ -155,7 +156,8 @@ export class Life {
     this.restW = clamp((this.restW || 0) + dt * (s.rest ? 1.6 : -1.6), 0, 1);
     if (this.restW > 0.01 && this.restKind) this.work(this.restKind, sm(this.restW), dt);
     // жесты в разговоре
-    if (s.talking) {
+    if(s.exchange) this.exchange(s.exchange);
+    else if (s.talking) {
       this.gestIn -= dt;
       if (!this.gest && this.gestIn <= 0) { const k = this.lean>.5 ? pick(['tap','nod','aside','present']) : pick(['present', 'present', 'spread', 'point', 'nod', 'beat']); this.gest = { k, s: Math.random() < 0.6 ? 'R' : 'L', t: 0, dur: k === 'nod' ? 0.7 : 0.9 + Math.random() * 0.6 }; }
       this.rot('chest', 'up', 0.035 * Math.sin(t * 1.3));
@@ -163,9 +165,9 @@ export class Life {
     if (this.gest) { const g = this.gest; g.t += dt; const e = env(g.t, g.dur, 0.22, 0.35); this.gesture(g, e, g.t / g.dur); if (g.t >= g.dur) { this.gest = null; this.gestIn = s.talking ? 0.15 + Math.random() * 0.7 : 99; } }
     if (!s.talking && this.gestIn > 50) this.gestIn = 0.2;
     // слушает: изредка кивает
-    if (s.listening && !s.talking) { this.nodIn -= dt; if (this.nodIn <= 0 && !this.gest) { this.gest = { k: 'nod', s: 'R', t: 0, dur: 0.7 }; this.nodIn = 2.5 + Math.random() * 4; } }
+    if (!s.exchange && s.listening && !s.talking) { this.nodIn -= dt; if (this.nodIn <= 0 && !this.gest) { this.gest = { k: 'nod', s: 'R', t: 0, dur: 0.7 }; this.nodIn = 2.5 + Math.random() * 4; } }
     // привычки — когда не работает и не жестикулирует
-    const free = !(this.lean>.05) && this.workW < 0.3 && cw < 0.3 && !s.talking && s.still !== false;
+    const free = !s.exchange && !(this.lean>.05) && this.workW < 0.3 && cw < 0.3 && !s.talking && s.still !== false;
     if (!this.fid) { this.fidIn -= dt; if (free && this.fidIn <= 0) { const k = s.listening ? pick(['hip', 'cross', 'chin']) : pick(this.role.fid); const [a, b] = FIDDUR[k]; this.fid = { k, t: 0, dur: (s.listening ? 1.6 : 1) * (a + Math.random() * (b - a)), s: Math.random() < 0.5 ? 'L' : 'R' }; } }
     if (this.fid) { const f = this.fid; if (!free) f.t = Math.max(f.t, f.dur - 0.5); f.t += dt; const e = env(f.t, f.dur, 0.5, 0.5); this.fidget(f, e, f.t / f.dur); if (f.t >= f.dur) { this.fid = null; this.fidIn = 3 + Math.random() * 6; } }
     // руки — в конце, по порядку (каждый следующий запрос смешивается с уже полученной позой)
@@ -276,7 +278,7 @@ export class Life {
     } else if (kind === 'pouf' || kind === 'bag' || kind === 'stool' || kind === 'chair' || kind === 'lean') {
       this.pose(kind, w);
     } else if (kind === 'cower') {  // бой в клубе: присела, пригнулась вперёд, руки к голове
-      this.legs(0.38 * w);
+      this.legs((this.hiding?.94:.38) * w);
       this.rot('spine', 'right', -0.35 * w); this.rot('chest', 'right', -0.25 * w); this.rot('neck', 'right', -0.3 * w);
       for (const q of ['L', 'R']) this.arm(q, this.reach(q, D((q === 'L' ? 1 : -1) * 0.2, 0.55, 0.45), 0.55), this.pole(q, 0.7, 0.2, 0.1), w);
     }
@@ -290,29 +292,41 @@ export class Life {
     const c1 = Math.cos(TAU * B), dip = Math.pow(0.5 + 0.5 * c1, 1.5), air = 0.5 - 0.5 * c1;   // dip — на ударе, air — между ударами
     const sw = Math.sin(Math.PI * B), tw = Math.sin(Math.PI * B / 2 + this.lag * 20);         // за два и за четыре удара
     const lerp = (a, b, k) => a.clone().lerp(b, k);
+    // Load the supporting leg first. The chest and head trail the downbeat.
+    if(this.role===ROLES.dancer){
+      const drive=Math.min(A,1.25*aw), side=Math.cos(Math.PI*B);
+      const hit=Math.pow(.5+.5*Math.cos(TAU*(B-.075)),2);
+      this.rot('hips','up',side*.19*drive);
+      this.rot('spine','right',(.035-.24*hit)*drive);
+      this.rot('chest','up',-.29*Math.cos(Math.PI*(B-.15))*drive);
+      this.rot('head','right',-.13*Math.cos(TAU*(B-.15))*drive);
+      this.rot('shoulderL','fwd',.18*drive*Math.max(0,side));
+      this.rot('shoulderR','fwd',-.18*drive*Math.max(0,-side));
+    }
+    const power=this.role===ROLES.dancer?1:0;
     if (st === 0) {         // пружинит и качает кулаком вверх на каждый удар
-      this.legs((0.1 + 0.22 * dip) * A, 0.05 * sw * A);
+      this.legs((0.1 + (0.22+.26*power) * dip) * A, 0.05 * sw * A);
       this.rot('hips', 'fwd', 0.05 * sw * A); this.rot('chest', 'up', 0.1 * tw * A); this.rot('chest', 'right', -0.08 * dip * A);
       this.rot('neck', 'right', -0.05 * dip * A); this.rot('head', 'right', -0.14 * dip * A);
       const u = 0.5 + 0.5 * c1;
       this.arm('R', lerp(this.reach('R', D(-0.2, 0.35, 0.5), 0.75), this.reach('R', D(-0.08, 1, 0.22), 0.95), u), this.pole('R', 0.6, 0.1, -0.3), aw);
       this.arm('L', this.reach('L', D(0.15, -0.2 - 0.1 * c1, 0.85), 0.55), this.pole('L', 0.5, -0.45, -0.15), aw);
     } else if (st === 1) {  // прыгает на месте, руки вверху покачиваются
-      this.hop += 0.065 * air * air * A;
-      this.legs((0.08 + 0.26 * dip) * A, 0.03 * sw * A);
+      this.hop += (.065+.103*power) * air * air * A;
+      this.legs((0.08 + (.26+.23*power) * dip) * A, 0.03 * sw * A);
       this.rot('chest', 'right', 0.06 * air * A); this.rot('head', 'right', 0.08 * air * A - 0.06 * dip * A); this.rot('chest', 'fwd', -0.05 * sw * A);
-      for (const q of ['L', 'R']) this.arm(q, this.reach(q, D(sx(q) * 0.25 + 0.3 * sw, 0.95, 0.2), 0.93), this.pole(q, 0.6, 0.2, -0.2), aw);
+      for (const q of ['L', 'R']) this.arm(q, this.reach(q, D(sx(q) * 0.25 + 0.3 * sw + power*.32*dip, 0.95-power*.44*dip, 0.2), 0.93), this.pole(q, 0.6, 0.2, -0.2), aw);
     } else if (st === 2) {  // шаг на месте с подъёмом колена, руки работают как на бегу
       const sL = 0.5 * Math.pow(Math.max(0, sw), 2) * A, sR = 0.5 * Math.pow(Math.max(0, -sw), 2) * A;
-      this.legs((0.08 + 0.12 * dip) * A, 0.06 * sw * A, sL, sR);
+      this.legs((0.08 + (.12+.22*power) * dip) * A, 0.06 * sw * A, sL, sR);
       this.rot('hips', 'fwd', 0.06 * sw * A); this.rot('chest', 'up', -0.14 * sw * A); this.rot('head', 'right', -0.1 * dip * A);
-      for (const q of ['L', 'R']) { const f = sx(q) * sw; this.arm(q, this.reach(q, D(sx(q) * 0.12, -0.35 + 0.18 * f, 0.75 + 0.25 * f), 0.58), this.pole(q, 0.35, -0.5, -0.3), aw); }
+      for (const q of ['L', 'R']) { const f = sx(q) * sw; this.arm(q, this.reach(q, D(sx(q) * 0.12, -0.35 + (.18+.55*power) * f, 0.75 + 0.25 * f), 0.58+power*.28*Math.max(0,f)), this.pole(q, 0.35, -0.5, -0.3), aw); }
     } else {                // волна корпусом, руки «плывут» перед грудью из стороны в сторону
-      this.legs((0.12 + 0.18 * dip) * A, 0.06 * sw * A);
+      this.legs((0.12 + (.18+.22*power) * dip) * A, 0.06 * sw * A);
       this.rot('spine', 'fwd', 0.08 * sw * A); this.rot('chest', 'right', -0.1 * dip * A); this.rot('chest', 'up', 0.08 * tw * A);
       this.rot('shoulderL', 'fwd', 0.07 * Math.max(0, sw) * A); this.rot('shoulderR', 'fwd', -0.07 * Math.max(0, -sw) * A);
       this.rot('head', 'right', -0.12 * dip * A); this.rot('head', 'fwd', 0.08 * sw * A);
-      for (const q of ['L', 'R']) this.arm(q, this.reach(q, D(sx(q) * 0.1 + 0.35 * sw, -0.1 + 0.1 * c1, 0.7), 0.6), this.pole(q, 0.6, -0.2, -0.2), aw);
+      for (const q of ['L', 'R']) this.arm(q, this.reach(q, D(sx(q) * 0.1 + (.35+.38*power) * sw, -0.1 + (.1+.43*power) * c1, 0.7), 0.6+.24*power), this.pole(q, 0.6, -0.2, -0.2), aw);
     }
   }
   // посадки и стойка. surf — столешница стойки (в мире): локоть и стакан на неё
@@ -325,8 +339,8 @@ export class Life {
     const top = this.surf != null ? this.locY(this.surf) : null;
     if (kind === 'pouf') {          // низкий пуф: колени высоко, наклонилась вперёд, локти на коленях, стакан в руках
       for (const q of ['L', 'R']) {
-        this.rot('thigh' + q, 'right', .075 * w); this.rot('shin' + q, 'right', -.22 * w);
-        this.rot('foot' + q, 'right', .145 * w);
+        this.rot('thigh' + q, 'right', -.125 * w); this.rot('shin' + q, 'right', (q==='L'?.105:.29) * w);
+        this.rot('foot' + q, 'right', (q==='L'?.02:-.165) * w);
       }
       this.rot('spine', 'right', -0.22 * w); this.rot('chest', 'right', -0.1 * w); this.rot('neck', 'right', 0.18 * w); this.rot('head', 'right', (0.1 + vibe) * w);
       const kn = this.loc(b.shinL).add(this.loc(b.shinR)).multiplyScalar(0.5);
@@ -335,9 +349,9 @@ export class Life {
     } else if (kind === 'bag') {    // кресло-мешок: утонула и откинулась, ноги вытянуты, руки лежат по бокам
       this.rot('spine', 'right', 0.3 * w); this.rot('chest', 'right', 0.1 * w); this.rot('neck', 'right', -0.25 * w); this.rot('head', 'right', (-0.1 + vibe) * w);
       for (const q of ['L', 'R']) {
-        const a = q === 'L' ? .69 : .64;
-        this.rot('thigh' + q, 'right', .04 * w); this.rot('shin' + q, 'right', a * w);
-        this.rot('foot' + q, 'right', -(a + .04) * w);
+        const a = q === 'L' ? .52 : .37;
+        this.rot('thigh' + q, 'right', -.03 * w); this.rot('shin' + q, 'right', a * w);
+        this.rot('foot' + q, 'right', -(a - .03) * w);
       }
       for (const q of ['L', 'R']) this.arm(q, this.reach(q, D(sx(q) * 0.8, -0.6, -0.05), 0.9), this.pole(q, 0.5, 0.1, -0.4), w);
     } else if (kind === 'stool') {  // барный стул: ноги на подножке, левый локоть на стойке, стакан в правой
@@ -350,6 +364,14 @@ export class Life {
         for (const q of ['L', 'R']) this.arm(q, this.loc(b['shin' + q]).add(D(-sx(q) * 0.03, 0.06, -0.12)), this.pole(q, 0.3, -0.4, -0.2), w);
       }
     } else if (kind === 'chair') {  // стул, диван: прямо, чуть откинулась, руки на бёдрах, глоток
+      if(this.lounge){
+        for(const q of ['L','R']){
+          this.rot('thigh'+q,'right',-.15*w);
+          this.rot('shin'+q,'right',.22*w);
+          this.rot('foot'+q,'right',-.07*w);
+        }
+        this.rot('chest','up',.12*w*Math.sin(t*.62));
+      }
       this.rot('spine', 'right', 0.06 * w); this.rot('head', 'right', vibe * w);
       this.arm('L', this.loc(b.shinL).add(D(-0.03, 0.06, -0.12)), this.pole('L', 0.3, -0.4, -0.2), w);
       sipR(this.loc(b.shinR).add(D(0.03, 0.08, -0.1)), this.pole('R', 0.3, -0.4, -0.2));
@@ -366,6 +388,40 @@ export class Life {
         if (gap > 0.04) this.arm('L', D(this.P.shL.x - 0.02, y + 0.03, this.P.shL.z + 0.3), this.pole('L', 0.3, -0.6, -0.1), w);
         sipR(D(this.P.shR.x + 0.1, this.P.shR.y - 0.34, this.P.shR.z + 0.22), this.pole('R', 0.3, -0.5, -0.15));
       }
+    }
+  }
+
+  exchange({chat,mood,speaker,turn}) {
+    const t=chat.t%4, side=turn?'L':'R', sign=turn?1:-1;
+    const window=(start,end,ramp=.32)=>sm((t-start)/ramp)*sm((end-t)/ramp);
+    const w=window(0,4,.5), beat=(k,start,end,strength=1,s=side)=>
+      this.gesture({k,s},window(start,end)*strength,clamp((t-start)/(end-start),0,1));
+    const tilt=(bone,axis,x)=>this.rot(bone,axis,x*w);
+    if(mood===0){ // relaxed
+      tilt('head','fwd',sign*.09);
+      if(speaker){beat('present',.18,1.9);beat('spread',2,3.55,.65);}
+      else{beat('nod',.85,1.6);beat('nod',2.45,3.24);}
+    }else if(mood===1){ // angry interruption
+      tilt('spine','right',speaker?-.24:.12);
+      tilt('head','up',speaker?0:.28*Math.sin(t*9));
+      if(speaker){beat('point',.12,1);beat('point',1,1.84);beat('spread',2,3.6);}
+      else{beat('spread',.56,2);beat('point',2.65,3.94,.88);}
+    }else if(mood===2){ // making a case, then a rebuttal
+      tilt('chest','up',sign*.16*Math.sin(3*t));
+      if(speaker){beat('present',.15,3.6);for(let n=0;n<3;n++)beat('beat',.38+n,1.26+n,1,turn?'R':'L');}
+      else{this.fidget({k:'chin',s:side},window(0,2.4),t/4);beat('aside',2.4,3.92);}
+    }else if(mood===3){
+      if(speaker)beat('aside',0,1.66);
+      const laugh=window(speaker?2:1.55,3.97,.45);
+      this.rot('spine','right',laugh*(-.26+.095*Math.sin(19*t)));
+      this.rot('head','right',laugh*(.31+.085*Math.sin(19*t-.6)));
+      this.arm(side,this.loc(this.rig.bones.head).add(new THREE.Vector3(sign*.05,-.07,.15)),this.pole(side,.25,-.6,.1),laugh*.94);
+    }else{
+      tilt('spine','right',speaker?-.16:-.085);
+      tilt('head','fwd',sign*(.19+.08*Math.sin(2*t)));
+      tilt('head','up',sign*.32*window(1.6,3));
+      if(speaker)beat('present',.4,2.7,.76);
+      else this.fidget({k:'chin',s:side},window(.4,3.55),t/4);
     }
   }
 

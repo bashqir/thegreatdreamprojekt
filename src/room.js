@@ -51,7 +51,7 @@ function quadGrid(w, d, step, uvScale, y = 0, flip = false) {
   const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / uvScale, uv.getY(i) * d / uvScale);
   return g;
 }
-function wallBox(w, h, t, tile = 2, y0 = null) {
+function wallBox(w, h, t, tile = 2, y0 = null, origin = null) {
   // грани режем на куски ~1,5 м по всем осям: на длинных треугольниках аффинная текстура PS1 «плывёт» дугами
   const sg = (v) => Math.max(1, Math.min(48, Math.round(v / 1.5)));
   const g = new THREE.BoxGeometry(w, h, t, sg(w), sg(h), sg(t));
@@ -61,11 +61,11 @@ function wallBox(w, h, t, tile = 2, y0 = null) {
     const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i));
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     const v = y0 == null ? y / tile : (y + h / 2 + y0) / tile;
-    if (ny > 0.5) uv.setXY(i, x / tile, z / tile); else if (nx > 0.5) uv.setXY(i, z / tile, v); else uv.setXY(i, x / tile, v);
+    if (ny > 0.5) uv.setXY(i, x / tile, z / tile); else if (nx > 0.5) uv.setXY(i, z / tile, v); else uv.setXY(i, (x + (origin ?? 0)) / tile, v);
   }
   // запечённое затенение у пола — тёмный низ (PS1-«AO»)
   const col = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) + h / 2; const k = clamp(0.55 + y * 0.25, 0.55, 1); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k; }
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) + h / 2 + (origin == null ? 0 : y0); const k = clamp(0.55 + y * 0.25, 0.55, 1); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k; }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
 }
@@ -126,11 +126,11 @@ export class RoomBuilder {
   solidBox(x, y, z, w, h, d, tex, col = 0xffffff, o = {}) {
     if (y + h / 2 < -0.3 && !o.noNav) o = { ...o, noNav: true };   // целиком под полом (нижний уровень) — навигации не мешает
     // hide — невидимый коллайдер (закрыть проход сквозь декор: лестницы, балконы)
-    if (!o.hide) { const g = wallBox(w, h, d, o.tile || 2, y - h / 2); if (o.ry) g.rotateY(o.ry); g.translate(x, y, z); this.addStatic(g, mat(tex, col, { vc: true })); }
+    if (!o.hide) { const g = wallBox(w, h, d, o.tile || 2, y - h / 2, o.align ? (o.ry ? -z : x) : null); if (o.ry) g.rotateY(o.ry); g.translate(x, y, z); this.addStatic(g, mat(tex, col, o.stable ? { vc:true, stable:true } : { vc:true })); }
     const ca = Math.abs(Math.cos(o.ry || 0)), sa = Math.abs(Math.sin(o.ry || 0));
     const hx = (w * ca + d * sa) / 2, hz = (w * sa + d * ca) / 2;
     // Высокие декоративные фасады без физики тоже закрывают воздушный коридор.
-    if (o.noCol && !o.hide && y + h / 2 > 3 && Math.max(w, h, d) >= 1.5) (this.airBoxes ||= []).push(new THREE.Box3(
+    if (o.noCol && (!o.hide || o.airOnly) && y + h / 2 > 3 && Math.max(w, h, d) >= 1.5) (this.airBoxes ||= []).push(new THREE.Box3(
       new THREE.Vector3(x - hx, y - h / 2, z - hz), new THREE.Vector3(x + hx, y + h / 2, z + hz)));
     // o.fine — объект для точной проверки пуль (модель из редактора); хранится десятым элементом
     if (!o.noCol) { const C = o.ry && Math.abs(Math.sin(2 * o.ry)) > 0.01 ? [x, y, z, w / 2, h / 2, d / 2, o.ry] : [x, y, z, hx, h / 2, hz]; if (o.fine) { while (C.length < 9) C.push(0); C.push({ fine: o.fine }); } this.colliders.push(C); if (h > 0.35 && y + h / 2 > 0.3) (this.wallRects ||= []).push({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz }); }
@@ -246,6 +246,34 @@ export class RoomBuilder {
 
   // ---------- настил: пол эстакады или моста; всё ниже — декорация нижнего уровня
   deck(x, z, w, d) { (this.decks ||= []).push({ x, z, w, d }); }
+  // Stretch only the background vertices. Keep the physics mesh, navigation and
+  // playable terrain samples identical even at the maximum draw distance.
+  horizonMesh(g, base=15, tile=2, positiveV=false) {
+    const m=this.horizon;
+    if(this.indoor || m==null || m===base) return g;
+    const {position:p,uv}=g.attributes;
+    const road=(!this.channel && !this.relief?.length && !this.decks?.length) ? this.groundExt : null;
+    const ends=road ? [-road.z0,road.x1,road.z1,-road.x0] : null;
+    const edge=(x,h,side)=>{
+      if(this.floorClip?.side===side) return 0;
+      const out=Math.abs(x)-h;
+      if(out<=0) return 0;
+      const end=ends ? ends[side]-h : 0;
+      const extent=Math.max(base,end||0);
+      const delta=Math.max(m,end||0)-extent;
+      const t=Math.min(1,out/extent);
+      return Math.sign(x)*delta*(delta>0 ? t*t*t : t);
+    };
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),z=p.getZ(i);
+      const dx=edge(x,this.hw,x<0?3:1),dz=edge(z,this.hd,z<0?0:2);
+      if(!dx&&!dz)continue;
+      p.setX(i,x+dx);p.setZ(i,z+dz);
+      uv.setXY(i,uv.getX(i)+dx/tile,uv.getY(i)+(positiveV?dz:-dz)/tile);
+    }
+    g.userData.horizon=true;
+    return g;
+  }
   buildDecks() {
     const gx = this.gx, gz = this.gz, M = new Uint8Array(gx * gz);
     for (const d of this.decks) this.rect(d.x, d.z, d.w, d.d, (k) => { M[k] = 1; });
@@ -253,7 +281,7 @@ export class RoomBuilder {
     // нижний уровень: земля на глубине below, с запасом за края комнаты
     const dep = this.below > 0 ? this.below : 8; this.below = dep;
     const mg = 60, lo = quadGrid(this.w + mg * 2, this.d + mg * 2, 4, this.belowTile || 3, -dep);
-    this.addStatic(lo, mat(this.belowTex || 'asphalt', this.belowCol ?? 0xffffff, { ground: true }));
+    this.addStatic(this.horizonMesh(lo,mg,this.belowTile || 3), mat(this.belowTex || 'asphalt', this.belowCol ?? 0xffffff, { ground: true }));
     this.colliders.push([0, -dep - 0.5, 0, this.hw + mg, 0.5, this.hd + mg]);
     // пол настила: маска режется на прямоугольники без перекрытий, текстура — по мировым координатам
     const done = new Uint8Array(gx * gz);
@@ -346,7 +374,7 @@ export class RoomBuilder {
       g.translate(horiz?0:mid,(y0+y1)/2,horiz?mid:0);
       if(curve)bendChannel(g,this.channel);
       const ledge=(i===3&&low)||(i===7&&high);
-      this.addStatic(g,mat(ledge?'rock':i===1||i===9?this.floorTex:i===2||i===8?'grass':i>=4&&i<=6?'mud':'dirt',0xffffff,{ground:true}));
+      this.addStatic(this.horizonMesh(g),mat(ledge?'rock':i===1||i===9?this.floorTex:i===2||i===8?'grass':i>=4&&i<=6?'mud':'dirt',0xffffff,{ground:true}));
       if(curve)continue;
       const shift=.22*Math.sin(angle);
       this.colliders.push([horiz?0:mid+shift,(y0+y1)/2-.22*Math.cos(angle),horiz?mid+shift:0,
@@ -399,7 +427,10 @@ export class RoomBuilder {
     if (this.decks && this.decks.length) { this.buildDecks(); if (!this.edgeStyle) this.edgeStyle = 'none'; }
     else if(!this.indoor && (this.relief?.length || this.channel?.ford)){
       if(this.channel?.falls)this.waterfall();
-      buildRelief(this);
+      const exits=[];
+      for(let s=0;s<4;s++)if(this.doors[s]||this.secret.includes(s)||this.cell.secretOpen?.[s])
+        exits.push({...doorAt(this,s),side:s});
+      buildRelief(this,exits);
     } else if(this.channel) this.buildRiver();
     else {
       const m = this.indoor || this.noMargin ? 0 : 15;
@@ -409,7 +440,7 @@ export class RoomBuilder {
       const c = this.floorClip;   // { side, at } — за этой линией пола нет (море ниже причала)
       if (c) { if (c.side === 0) z0 = c.at; if (c.side === 2) z1 = c.at; if (c.side === 1) x1 = c.at; if (c.side === 3) x0 = c.at; }
       const fl = quadGrid(x1 - x0, z1 - z0, 2, 2); fl.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
-      this.addStatic(fl, mat(this.floorTex, this.floorCol ?? 0xffffff, { ground: true }));
+      this.addStatic(this.horizonMesh(fl), mat(this.floorTex, this.floorCol ?? 0xffffff, { ground: true }));
     }
     this.buildPatches();
     if (!this.channel && !this.deckMask && !this.heightAt) this.colliders.push([0, -0.5, 0, this.hw + 20, 0.5, this.hd + 20]);
@@ -424,7 +455,7 @@ export class RoomBuilder {
   // сливаем статику: один меш на материал (редактор зовёт отдельно для каждого предмета)
   mergeStatic(g = this.group) {
     for (const [m, geos] of this.staticParts) {
-      const gs = geos.map((x) => { const y = x.index ? x.toNonIndexed() : x; if (!y.attributes.color) { const c = new Float32Array(y.attributes.position.count * 3).fill(1); y.setAttribute('color', new THREE.BufferAttribute(c, 3)); } for (const k of Object.keys(y.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) y.deleteAttribute(k); return m.map ? tessellate(y, 3) : y; });
+      const gs = geos.map((x) => { const y = x.index ? x.toNonIndexed() : x; if (!y.attributes.color) { const c = new Float32Array(y.attributes.position.count * 3).fill(1); y.setAttribute('color', new THREE.BufferAttribute(c, 3)); } for (const k of Object.keys(y.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) y.deleteAttribute(k); return m.map && !x.userData.horizon && !m.userData?.skipTessellation ? tessellate(y, 3) : y; });
       const merged = mergeGeometries(gs, false);
       const mesh = new THREE.Mesh(merged, m.vertexColors ? m : this.vcMat(m));
       g.add(mesh);
@@ -471,7 +502,7 @@ export class RoomBuilder {
       for (const [a, b] of segs) {
         const L = b - a, c = (a + b) / 2;
         const x = sd.ry ? sd.cx : sd.cx + c, zz = sd.ry ? sd.cz + c : sd.cz;
-        if (this.indoor) { this.solidBox(x, H / 2, zz, L, H, T, this.wallTex, this.wallCol ?? 0xffffff, { ry: sd.ry, noNav: true }); continue; }
+        if (this.indoor) { this.solidBox(x, H / 2, zz, L, H, T, this.wallTex, this.wallCol ?? 0xffffff, { ry: sd.ry, noNav: true, align: secret }); continue; }
         // выезды дорог: невидимая стена остаётся целой, фасады/заборы расступаются на ширину улицы
         const opens = (this.edgeOpen || []).filter((o) => o.side === sd.s);
         if (!opens.length) { this.edgeSegment(sd, x, zz, L, T, H); continue; }
@@ -497,11 +528,12 @@ export class RoomBuilder {
       if ((door || secret) && this.indoor) {
         // перемычка над проёмом; у двери на высоте ещё и стена под ней
         const x = sdD.cx, zz = sdD.cz, dh = sdD.dh, dw = sdD.dw, lh = H - dy - dh;
-        if (lh > 0.05) this.solidBox(x, dy + dh + lh / 2, zz, dw, lh, T, this.wallTex, this.wallCol ?? 0xffffff, { ry: sd.ry, noNav: true });
-        if (dy > 0.02) this.solidBox(x, dy / 2, zz, dw, dy, T, this.wallTex, this.wallCol ?? 0xffffff, { ry: sd.ry, noNav: true });
+        if (lh > 0.05) this.solidBox(x, dy + dh + lh / 2, zz, dw, lh, T, this.wallTex, this.wallCol ?? 0xffffff, { ry: sd.ry, noNav: true, align: secret });
+        if (dy > 0.02) this.solidBox(x, dy / 2, zz, dw, dy, T, this.wallTex, this.wallCol ?? 0xffffff, { ry: sd.ry, noNav: true, align: secret });
         // наличник заходит в проём на 4 см и закрывает торец стены: в одной плоскости с торцом он мерцал (дрожание вершин PS1)
-        for (const k of [-1, 1]) this.solidBox(sd.ry ? x : x + k * (dw / 2 + 0.02), dy + dh / 2, sd.ry ? zz + k * (dw / 2 + 0.02) : zz, 0.12, dh, T + 0.08, 'wood_dark', 0xffffff, { ry: sd.ry, noNav: true, noCol: true });
+        if (door) for (const k of [-1, 1]) this.solidBox(sd.ry ? x : x + k * (dw / 2 + 0.02), dy + dh / 2, sd.ry ? zz + k * (dw / 2 + 0.02) : zz, 0.12, dh, T + 0.08, 'wood_dark', 0xffffff, { ry: sd.ry, noNav: true, noCol: true });
       }
+      if(this.cell.noPortal)continue;
       const nb = this.cell.nbIn ? this.cell.nbIn[sd.s] : null;
       if (door && !this.indoor && nb && nb.indoor) this.entrance(sdD, nb);
       else if (door && this.indoor && dy > 0.02) {
@@ -625,7 +657,25 @@ export class RoomBuilder {
   fragileWall(sd, H, T) {
     const hh = this.indoor ? Math.min(sd.dh ?? DOOR_H, H) : 3;
     const x = sd.cx, z = sd.cz;
-    this.fragile.push({ side: sd.s, x, z, ry: sd.ry, w: sd.dw ?? DOOR_W, h: hh, T, y: sd.dy || 0 });
+    const style=this.edgeNone?.includes(sd.s) ? 'none' : (this.edgeStyle || this.zone.edge);
+    const forest=!this.indoor && (style==='treeline' || this.zoneId==='forest');
+    const city=!this.indoor && !forest && style==='facade';
+    const fence=!this.indoor && !forest && style==='fence';
+    const street=!this.indoor && !forest && (style==='none' || style==='barrier');
+    const facade=this.cacheFacade?.[sd.s] || 'brick';
+    const w=sd.dw ?? DOOR_W;
+    if(city) {
+      // Верхний этаж остаётся на месте, когда нижняя кладка выбита.
+      const ry=-sd.s*Math.PI/2, nx=Math.sin(ry), nz=Math.cos(ry);
+      this.solidBox(x-nx*1.2,hh+3,z-nz*1.2,w,6,2.2,facade,0xffffff,
+        {ry:sd.ry,noNav:true,noCol:true,tile:3,align:true});
+      for(const y of [4.8,7.8]) {
+        const window=new THREE.PlaneGeometry(Math.min(1.1,w*.68),1.3);
+        window.rotateY(ry).translate(x-nx*.08,y,z-nz*.08);
+        this.addStatic(window,mat(null,0x141a1e,{basic:true}));
+      }
+    }
+    this.fragile.push({ side: sd.s, x, z, ry: sd.ry, w, h:hh, T, y:sd.dy||0,forest,city,fence,street,facade,style });
   }
   // обрамление открытого перехода (настройка двери «Открытая»): рамка, ворота, арка, неон, табличка
   doorDress(sd, H) {
@@ -777,6 +827,7 @@ export class RoomBuilder {
       }
     } else if (style === 'facade' || style === 'ruin') {
       const tex = style === 'facade' ? this.pick(['brick', 'brick_white', 'plaster']) : 'concrete';
+      if(style==='facade' && this.secret.includes(sd.s)) (this.cacheFacade ||= {})[sd.s]=tex;
       const hgt = style === 'facade' ? this.R(9, 15) : this.R(2, 5);
       this.solidBox(x + out[0] * 1.2, hgt / 2, z + out[1] * 1.2, L, hgt, 2.2, tex, 0xffffff, { ry: sd.ry, noNav: true, noCol: true, tile: 3 });
       // окна
@@ -856,6 +907,7 @@ export function realizeRoom(B) {
       g.translate(wv.x,0,wv.z);
       if(wv.channel?.curve)bendChannel(g,wv.channel);
     }
+    if(wv.channel && !g.userData.horizon) B.horizonMesh(g,15,wv.channel.surface?2:3,!!wv.channel.surface);
     const m = new THREE.Mesh(g, mat(wv.tex || 'water', 0xffffff)); m.userData.water = true; B.group.add(m);
     if (wv.block) ph.staticBox(wv.x, 1, wv.z, wv.w / 2, 1.5, wv.d / 2);
     room.waterAnim = room.waterAnim || []; room.waterAnim.push(m);
@@ -865,6 +917,7 @@ export function realizeRoom(B) {
     const t = labelTex(s.text, s.o);
     // paint — краска на стене (освещается, фон прозрачный); clear — светящиеся буквы без таблички
     const sm = s.o.paint ? new THREE.MeshLambertMaterial({ map: t, alphaTest: 0.5 }) : new THREE.MeshBasicMaterial({ map: t, alphaTest: s.o.clear ? 0.5 : 0 });
+    if(s.o.decal)Object.assign(sm,{polygonOffset:true,polygonOffsetFactor:-1.5,polygonOffsetUnits:-1});
     const m = new THREE.Mesh(new THREE.PlaneGeometry(s.o.pw || 2, s.o.ph || 0.5), sm);
     m.position.set(s.x, s.y, s.z); m.rotation.y = s.ry; B.group.add(m);
   }
@@ -872,18 +925,79 @@ export function realizeRoom(B) {
   room.marks = B.doorMarks.map((m) => placeMark(B.group, m.kind, FAMILY[B.zoneId], { ...m, hw: B.hw, hd: B.hd, H: B.H, indoor: B.indoor }));
   // тайные стены
   for (const f of B.fragile) {
-    const g = wallBox(f.ry ? f.T : f.w, f.h, f.ry ? f.w : f.T, 2, 0); g.translate(f.x, (f.y || 0) + f.h / 2, f.z);
-    const m = new THREE.Mesh(g, mat(B.indoor ? B.wallTex : 'rock', 0xc8b8a8, { vc: true }));
+    const m = hiddenPassage(B,f);
     B.group.add(m);
     const col = ph.staticBox(f.x, (f.y || 0) + f.h / 2, f.z, (f.ry ? f.T : f.w) / 2, f.h / 2, (f.ry ? f.w : f.T) / 2);
     room.fragile.push({ ...f, mesh: m, col, open: false });
   }
   return room;
 }
+// Только визуальная маскировка. Вся группа снимается вместе с единственной коллизией прохода.
+function hiddenPassage(B,f) {
+  const root=new THREE.Group();
+  root.position.set(f.x,f.y,f.z);
+  root.rotation.y=-f.side*Math.PI/2;
+  if(f.forest) {
+    const place=(id,x,y,z,scale,angle)=>{
+      const obj=buildProp(id);
+      obj.position.set(x,y,z); obj.rotation.y=angle; obj.scale.setScalar(scale); root.add(obj);
+    };
+    const n=Math.max(2,Math.ceil(f.w/1.6));
+    for(let i=0;i<n;i++){
+      const u=f.w*((i+.5)/n-.5);
+      place(i%2?'tree_sugi':'tree_pine',u,-.25,-1.7-i%2,.9+i%3*.1,i*2.7);
+      place('outcrop',u,-.24,-.78,i%2 ? .83 : 1.04,i*2.2);
+      place('bush',u+.17,-.14,.08,1.05,i);
+    }
+    return root;
+  }
+  if(f.street) {
+    // Продолжение той же ленты или бетонной кромки, без коробки посреди улицы.
+    const parts=B.staticParts;
+    B.staticParts=new Map();
+    try {
+      B.closedEdge({ry:f.ry,s:f.side},f.x,f.z,f.w,f.T,f.style==='barrier');
+      root.position.set(0,0,0);root.rotation.y=0;
+      for(const [material,geos] of B.staticParts)for(const geo of geos)
+        root.add(new THREE.Mesh(geo,material));
+    } finally { B.staticParts=parts; }
+    return root;
+  }
+  const tile=f.fence?1.2:f.city?3:2;
+  const height=f.fence?2.4:f.h, thickness=f.fence ? .1 : f.T;
+  const g=wallBox(f.w,height,thickness,tile,f.y,f.ry?-f.z:f.x);
+  // Сохранить направление UV соседних стен даже на обратной стороне.
+  if(f.side===1 || f.side===2) g.rotateY(Math.PI);
+  const surface=B.indoor?B.wallTex:f.city?f.facade:f.fence?'corrugated':'concrete';
+  const face=f.fence?-.25:f.city?-.1:f.T/2;
+  g.translate(0,height/2,face-thickness/2);
+  root.add(new THREE.Mesh(g,mat(surface,B.indoor?(B.wallCol??0xffffff):f.fence?0xd0c8b8:0xffffff,{vc:true})));
+  // Две короткие разветвлённые трещины без прямоугольного контура.
+  const vertices=[];
+  function crack(x,y,path,width){
+    for(const [dx,dy] of path){
+      const a=width*dy/Math.hypot(dx,dy), b=-width*dx/Math.hypot(dx,dy);
+      const X=x+dx,Y=y+dy;
+      vertices.push(x+a,y+b,0,x-a,y-b,0,X+a,Y+b,0,X+a,Y+b,0,x-a,y-b,0,X-a,Y-b,0);
+      x=X;y=Y;width*=.87;
+    }
+  }
+  crack(0,0,[[.036,-.074],[-.057,-.04],[.026,-.09],[-.065,-.076],[.012,-.056]],.011);
+  crack(-.021,-.114,[[-.073,-.015],[-.041,-.052]],.006);
+  crack(.14,-.27,[[-.02,-.038],[.039,-.068],[-.02,-.057]],.006);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  const trace=new THREE.Mesh(geo,mat(null,0x161316,{basic:true,side:'double',transparent:true,opacity:.68}));
+  trace.position.set(-.04,Math.min(f.h*.82,1.48),face+.012);
+  root.add(trace);
+  return root;
+}
+
 // реквизит → меш + физика
 export function spawnProp(room, pr) {
   if (pr.id === 'mystery_box' && room.cell.state.draws?.[pr.key]) return null;
   const d = pr.def;
+  if (pr.id === 'nest' && pr.o.fabType === 'heavy') pr.s = (pr.o.s || 1) * 1.28;
   const obj = buildProp(pr.id, pr.o, pr);
   if (!obj) return null;
   obj.position.set(pr.x, pr.y, pr.z); obj.rotation.y = pr.rot;

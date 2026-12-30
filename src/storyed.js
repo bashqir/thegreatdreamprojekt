@@ -1,3 +1,4 @@
+import { ZONES } from './zones.js';
 // Редактор сюжета (story.html): диалоги — деревом узлов, задания — цепочками, правила, персонажи. Данные — data/story.json.
 // Граф: тащить карточку за шапку, тянуть связь из кружка справа к другой карточке, колесо — масштаб, тащить фон — сдвиг,
 // двойной клик по фону — новый узел, Delete — удалить выделенное, Ctrl+S — сохранить, Ctrl+Z — отменить.
@@ -42,7 +43,7 @@ const SHOP_WHERE = {
 };
 // спутницы (companions.js): реплики в рейде — свои случаи; зоны — как в zones.js
 const ALLIES = ['kanna'];
-const ZONE_NM = [['metro', 'Метро'], ['town', 'Город'], ['highway', 'Шоссе'], ['forest', 'Лес'], ['construction', 'Стройка'], ['office', 'Офис'], ['mall', 'ТЦ'], ['port', 'Порт'], ['bunker', 'Бункер'], ['skyscraper', 'Небоскрёбы']];
+const ZONE_NM = ['metro','town','highway','forest','construction','office','mall','port','bunker','skyscraper'].map(id=>[id,ZONES[id].nm]);
 const ALLY_BARKS = [
   ['room_club', 'Клуб INSOMNIA', 'Реакция на особую комнату после боя'],
   ['room_garage', 'Автомастерская', 'Реакция на особую комнату после боя'],

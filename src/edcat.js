@@ -1,6 +1,8 @@
 // Каталог для редактора уровней: русские названия предметов, группы палитры, текстуры, кромки.
 import { GUNS } from './weapons.js';
+import { deviceNames } from './hackmodels.js';
 export const PROP_NM = {
+  ...deviceNames,
   holo_desk:'Голографический компьютер',holo_table:'Голографический макет города',smart_partition:'Смарт-стекло',android_dock:'Док андроида',cleaner_dock:'Робот-пылесос с базой',coffee_arm:'Кофейный манипулятор',window_cleaner:'Мойщик окон',
   yard_lift: 'Ножничный подъёмник',
   yard_compressor: 'Воздушный компрессор',
@@ -56,7 +58,7 @@ export const PROP_NM = {
   tree_pine: 'Ель', tree_birch: 'Берёза', tree_dead: 'Сухое дерево', tree_sugi: 'Криптомерия суги', tree_matsu: 'Японская сосна', tree_momiji: 'Клён момидзи', cliff_peak:'Скальный пик', cliff_shelf:'Скальные уступы', cliff_arch:'Каменная арка', stone_blade:'Каменный зуб', fallen_sugi:'Поваленная криптомерия', outcrop:'Замшелые скалы', fern:'Папоротник', azalea:'Азалия', bush: 'Куст', stump: 'Пень', log: 'Бревно', rock: 'Камень', haystack: 'Стог', well: 'Колодец', woodpile: 'Поленница', takegaki: 'Бамбуковая ограда', fence: 'Забор (секция)', cart_wood: 'Телега', tent: 'Палатка', scarecrow: 'Пугало',
   kiosk: 'Ларёк', bus_stop: 'Остановка', dumpster: 'Мусорный бак', swing: 'Качели', scaffold: 'Леса строительные', mixer: 'Бетономешалка', rebar: 'Арматура', ibeam: 'Двутавр', cpipe: 'Бетонная труба', bricks: 'Поддон кирпича', portapotty: 'Биотуалет', wheelbarrow: 'Тачка',
   trailer: 'Бытовка', ac_unit: 'Кондиционер', water_tank: 'Водонапорный бак', antenna: 'Антенна', hospital_bed: 'Больничная койка', gas_mask_rack: 'Стойка противогазов', map_table: 'Стол с картой', mattress: 'Матрас', icon_corner: 'Икона', carpet_wall: 'Ковёр на стену',
-  poster: 'Плакат', ceiling_lamp: 'Лампа потолочная', hanging_bulb: 'Лампочка на проводе', safe: 'Сейф', altar: 'Алтарь (жертва)', pedestal: 'Пьедестал', workbench: 'Верстак (мастерская)', aug_station: 'Станция имплантов', mystery_box: 'Ящик загадки', nest: 'Гнездо', info_terminal: 'Инфотерминал (новостная сводка)',
+  poster: 'Плакат', ceiling_lamp: 'Лампа потолочная', hanging_bulb: 'Лампочка на проводе', safe: 'Сейф', altar: 'Алтарь (жертва)', pedestal: 'Пьедестал', workbench: 'Верстак (мастерская)', aug_station: 'Станция имплантов', mystery_box: 'Ящик загадки', nest: 'Мобильный фабрикатор', info_terminal: 'Инфотерминал (новостная сводка)',
   keypad: 'Кодовый замок (кейпад)', card_reader: 'Считыватель карт', door_panel: 'Пульт двери', terminal_wall: 'Терминал настенный', terminal_kiosk: 'Терминал-стойка (сводка)', holo_table: 'Голостол', server_neon: 'Сервер с неоном',
   hex_light: 'Светильник-соты', tri_lamp: 'Треугольный светильник', light_strip: 'Световая полоса', sec_camera: 'Камера наблюдения', ad_screen: 'Рекламный экран', cyber_pillar: 'Колонна с подсветкой', aug_chair: 'Кресло имплантации',
   cables: 'Кабели на полу', vent_hex: 'Решётка-соты', laser_fence: 'Лазерное ограждение', neon_arrow: 'Неоновая стрелка', neon_frame: 'Неоновая рамка проёма', data_pylon: 'Дата-пилон', hex_wall: 'Панель-соты (стена)', holo_sign: 'Голограмма-табло', neon_kanji: 'Неоновые иероглифы',
@@ -65,11 +67,14 @@ export const PROP_NM = {
 Object.assign(PROP_NM, {
   tin: 'Консервная банка', food_box: 'Пачка еды', cig_pack: 'Пачка сигарет', matchbox: 'Коробок спичек', gum_pack: 'Пачка жвачки',
   can_crushed: 'Смятая банка', pack_litter: 'Раздавленная пачка', beer_can: 'Банка пива', liquor: 'Бутылка спиртного',
+  makoto_sign: 'Вывеска Makoto (квадратная)', makoto_banner: 'Вывеска Makoto (длинная)',
+  makoto_shelf: 'Полки с товаром (наклейка)', makoto_poster: 'Постер автомастерской',
   bar_shelf: 'Стеллаж бара (пустой)', poster_adult: 'Плакат 18+', poster_big: 'Плакат большой',
   station_sign: 'Табличка станции', metro_screen: 'Экран метро', metro_icon: 'Указатель метро', ticket_machine: 'Билетный автомат',
 });
 // группы палитры; что не попало — в «Прочее»
 export const PROP_GROUPS = [
+  ['Взлом',Object.keys(deviceNames)],
   ['Мастерская', ['ws_shop_bench', 'ws_bench_tools', 'ws_weld_table', 'ws_stock_rack', 'ws_toolchest', 'ws_toolbox', 'ws_vise', 'ws_anvil', 'ws_generator', 'ws_power_hammer', 'ws_forge', 'ws_anvil_stump', 'ws_tong_rack', 'ws_quench', 'ws_bucket', 'ws_stool', 'ws_drill', 'ws_hammer', 'ws_screwdriver', 'ws_wrench', 'ws_crowbar']],
   ['Жильё', ['bed', 'bed_double', 'bunk', 'mattress', 'nightstand', 'wardrobe', 'dresser', 'sofa', 'sofa_long', 'armchair', 'ottoman', 'table', 'table_cloth', 'table_round', 'table_cross', 'table_coffee', 'table_glass', 'chair', 'chair_cushion', 'chair_round', 'stool', 'bookcase', 'bookcase_open', 'bookcase_wide', 'bookcase_low', 'books', 'tv_cabinet', 'tv', 'tv_old', 'tv_crt', 'rug', 'rug_round', 'carpet_wall', 'icon_corner', 'plant', 'plant_small', 'lamp_floor', 'lamp_table', 'coatrack', 'radio', 'speaker', 'teddy', 'pillow', 'mirror', 'pech', 'stove_old', 'poster']],
   ['Кухня и ванная', ['fridge', 'fridge_small', 'stove', 'kcab', 'kcab_drawer', 'ksink', 'kupper', 'microwave', 'coffee', 'blender', 'toilet', 'bsink', 'bath', 'shower', 'bcabinet', 'washer', 'dryer']],
@@ -84,6 +89,7 @@ export const PROP_GROUPS = [
   ['Природа и село', ['tree_pine', 'tree_birch', 'tree_dead', 'tree_sugi', 'tree_matsu', 'tree_momiji', 'outcrop','cliff_peak','cliff_shelf','cliff_arch','stone_blade','fallen_sugi','fern','azalea','bush', 'stump', 'log', 'rock', 'haystack', 'well', 'woodpile', 'takegaki', 'fence', 'cart_wood', 'tent', 'scarecrow', 'campfire']],
   ['Мусор', ['trash_bag', 'bucket', 'bottle', 'can', 'tire', 'can_crushed', 'pack_litter', 'tin', 'food_box', 'cig_pack', 'matchbox', 'gum_pack']],
   ['Клуб', ['club_stage', 'club_dj_booth', 'club_ledwall', 'club_ledside', 'club_screen', 'club_sub', 'club_pa', 'club_wedge', 'club_movehead', 'club_movehead_hang', 'club_par', 'club_laser', 'club_truss', 'club_discoball', 'club_dancefloor', 'club_barrier', 'club_bar', 'club_booth', 'club_sectional', 'club_beanbag', 'club_hookah', 'club_crt', 'club_crt_mon', 'club_blast_door']],
+  ['Автомастерская Makoto', ['makoto_sign', 'makoto_banner', 'makoto_shelf', 'makoto_poster']],
   ['Бар и клуб', ['bar_shelf', 'beer_can', 'liquor', 'stool', 'poster_adult', 'poster_big', 'poster']],
   ['Метро', ['station_sign', 'metro_screen', 'metro_icon', 'ticket_machine', 'turnstile', 'ticket_booth', 'escalator']],
   ['Свет', ['ceiling_lamp', 'hanging_bulb', 'ceiling_fan']],

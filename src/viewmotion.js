@@ -1,3 +1,4 @@
+import { M4 } from './carbine-motion.js';
 import { tracks } from './fp-tracks.js';
 
 // Имя исходного клипа, длительность визуального импульса, его вес, инерция шага.
@@ -5,7 +6,7 @@ import { tracks } from './fp-tracks.js';
 const profiles = {
   pistol:    ['glock18', .24, 1, .72, [9,25,38]],
   epistol:   ['fiveseven', .21, .32, .62, [13,33]],
-  carbine:   ['galil', .24, .93, 1, [15,56,76]],
+  carbine:   ['m4a1', .21, .94, 1],
   civar:     ['ak47', .17, .86, 1.04],
   smg:       ['mp5', .14, .68, .84, [21,53,68]],
   sniper:    ['scout', .37, .48, 1.25, [36,74,96]],
@@ -22,7 +23,7 @@ const profiles = {
   flamer:    ['m249', .12, .09, 1.18],
 };
 const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
-function sample(data,stride,u,out) {
+export function sample(data,stride,u,out) {
   const end=data.length-stride, f=u*(end/stride), b=Math.floor(f)*stride, t=f-Math.floor(f);
   const a=Math.max(0,b-stride), c=Math.min(end,b+stride), d=Math.min(end,c+stride);
   for(let i=0;i<stride;i++){
@@ -39,24 +40,31 @@ export class ViewMotion {
     this.pose=new Float32Array(6);
   }
   equip(id,obj){
-    this.slide=id==='smg'?obj.getObjectByName('pipe_slide'):null;
+    this.lmg=id==='lmg' ? obj.getObjectByName('lmg_trigger') : null;
+    this.trigger=id==='carbine'?obj.getObjectByName('carbine_trigger'):null;
+    this.slide=id==='carbine'?obj.getObjectByName('carbine_bolt'):id==='smg'?obj.getObjectByName('pipe_slide'):null;
     if(this.slide)this.slide.userData.restZ=this.slide.position.z;
     this.slideT=1;
     this.profile=profiles[id];
     this.shots.length=this.index=0;
   }
   fire(){
-    if(this.slide)this.slideT=0;
+    if(this.slide||this.lmg)this.slideT=0;
     if(!this.profile)return;
-    const variants=tracks[this.profile[0]].shots;
+    const variants=this.profile[0]==='m4a1' ? M4.shots : tracks[this.profile[0]].shots;
     this.shots.push({clip:variants[this.index++%variants.length],t:0});
   }
   tick(dt){
+    if(this.lmg && this.slideT<1){
+      this.slideT=Math.min(1,this.slideT+dt/.088);
+      this.lmg.rotation.x=.22*(1-smooth(this.slideT));
+    }
     if(this.slide && this.slideT<1){
       this.slideT=Math.min(1,this.slideT+dt/.094);
       const t=this.slideT;
       const back=smooth(t/.32)*(1-smooth((t-.39)/.61));
-      this.slide.position.z=this.slide.userData.restZ-.049*back;
+      this.slide.position.z=this.slide.userData.restZ-(this.trigger ? .034 : .049)*back;
+      if(this.trigger)this.trigger.rotation.x=-.19*(1-smooth(t));
     }
     if(!this.shots.length)return;
     for(const shot of this.shots) shot.t+=dt/this.profile[1];
@@ -121,13 +129,25 @@ export function reloadMotion(st,u,o,aim){
     o.roll+=.18*feed;
     o.yaw+=.14*feed;
   }
+  if(st.id==='lmg'){
+    const swap=smooth(u/.18)*(1-smooth((u-.61)/.14));
+    const rack=smooth((u-.64)/.12)*(1-smooth((u-.85)/.15));
+    const seat=smooth(1-Math.abs(u-.612)/.04);
+    o.roll=.42*swap-.34*rack+.15*v[5];
+    o.down=-.145*swap-.103*rack-.023*seat-.14*v[1];
+    o.inward=.063*lift+.17*v[0];
+    o.pull=-.084*lift-.13*v[2]+.031*seat;
+    o.yaw=.16*swap+.1*rack+.19*v[4];
+    o.up=.058*lift-.21*v[3];
+  }
   if(st.id==='smg'){
-    // Открываем бок модели к камере, оставляем место справа для предплечья.
-    o.roll=.29*lift+.13*v[5];
-    o.inward=(.15-.06*aim)*lift+.18*v[0];
-    o.pull=-.095*lift-.15*v[2];
-    o.down=-.107*lift-.16*v[1];
+    // Сначала показываем левый приёмник, затем правую рукоятку затвора.
+    const side=(st.leftShoulder ? -1 : 1)*(2*smooth((u-.72)/.14)-1);
+    o.roll=side*.29*lift+.13*v[5];
+    o.inward=(.068+.06*side-.04*aim)*lift+.18*v[0];
+    o.pull=-(.132+.023*aim)*lift-.15*v[2];
+    o.down=-.076*lift-.16*v[1];
     o.up=.08*lift-.25*v[3];
-    o.yaw=.20*lift+.15*v[4];
+    o.yaw=side*.20*lift+.15*v[4];
   }
 }
