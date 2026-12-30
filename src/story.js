@@ -233,7 +233,7 @@ function choose(labels) {
       el.onclick = (ev) => { ev.stopPropagation(); P.done(+el.dataset.k); };
     }
     P.move = (d) => { P.i = (P.i + d + P.n) % P.n; draw(); if (audio.ready) audio.cue('tick', 'btn0', { vol: 0.2, rev: 0 }); };
-    P.done = (k) => { cine.pick = null; box.remove(); if (audio.ready) audio.cue('click', 'btn1', { vol: 0.4, rev: 0.05 }); res(k); };
+    P.done = (k) => { cine.pick = null; box.remove(); if(!W.editTick)input.lock(document.getElementById('gl')); if (audio.ready) audio.cue('click', 'btn1', { vol: 0.4, rev: 0.05 }); res(k); };
     draw();
   });
 }
@@ -353,13 +353,14 @@ W.cineTick = (dt) => {
 };
 function begin() {
   cine = { skip: false, next: null, cam: null };
-  W.mode = 'cine'; input.unlock(); document.body.classList.add('letterbox', 'cine'); dlgEl.style.display = 'none';
+  // Timed scenes can outlast browser user activation. Only choose() needs a cursor.
+  W.mode = 'cine'; input.clear(); document.body.classList.add('letterbox', 'cine'); dlgEl.style.display = 'none';
 }
 // o.keep — не возвращать в игру (просмотр из редактора катсцен: дальше решает редактор)
 function end(o = {}) {
   dxEnd();
   cine = null; dlgEl.style.display = 'none'; document.body.classList.remove('letterbox', 'cine');
-  input.hit.clear(); input.down.clear();   // Esc, которым пропустили сцену, не должен открыть паузу
+  input.clear();   // Esc, которым пропустили сцену, не должен открыть паузу
   W.cineEndT = performance.now();          // и E, которым долистали, не открывает разговор заново
   fadeEl.style.transition = 'opacity .6s'; fadeEl.style.opacity = 0; cardEl.style.opacity = 0;
   if (!o.keep) { W.mode = 'play'; input.lock(document.getElementById('gl')); }
@@ -448,7 +449,7 @@ export async function startIntro(o = {}) {
   begin(); fadeEl.style.transition = 'none'; fadeEl.style.opacity = 1;
 
   emit('storyStartTutorial',true);
-  W.mode='cine'; input.unlock();
+  W.mode='cine';
   if(W.run.lesson.unavailable)return W.hooks.finishLesson(true);
   cine.skip=false;
   if(W.room.cell.panorama){
@@ -497,7 +498,7 @@ W.hooks.finishLesson = async (skip=false) => {
     saveRaid(m);
   }
   emit('storyEnterHub',{at:'junk'});
-  W.mode='cine';input.unlock();
+  W.mode='cine';
   cine.skip=false;
   await hubIntro();
 };

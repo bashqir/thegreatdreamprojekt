@@ -76,7 +76,7 @@ class Input {
     this.sens = 0.0022; this.invertY = false;
     this.locked = false; this.everLocked = false; this.active = false;
     // free — запасной режим только там, где браузер вообще не умеет захват (встроенные окна)
-    this.free = false; this.lockFails = 0;
+    this.free = false; this.lockFails = 0; this.lockPending = false;
     addEventListener('keydown', (e) => { if (e.repeat || document.getElementById('settingsScr')?.classList.contains('on')) return; this.down.add(e.code); this.hit.add(e.code); if (['Tab', 'Space'].includes(e.code) || (this.active && bindings.owner(e.code))) e.preventDefault(); });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('mousedown', (e) => { if (document.getElementById('settingsScr')?.classList.contains('on')) return; const c = 'Mouse' + e.button; this.down.add(c); this.hit.add(c); });
@@ -91,16 +91,18 @@ class Input {
     addEventListener('wheel', (e) => { this.wh += Math.sign(e.deltaY); }, { passive: true });
     addEventListener('blur', () => this.down.clear());
     document.addEventListener('pointerlockchange', () => {
+      this.lockPending = false;
       this.locked = !!document.pointerLockElement;
       if (this.locked) { this.everLocked = true; this.lockFails = 0; this.free = false; }
       // захват пришёл с опозданием, а мышь уже нужна курсором (окно открылось сразу после конца разговора) — отпустить
       if (this.locked && !this.active) { try { document.exitPointerLock(); } catch (e) { } return; }
       if (this.onLock) this.onLock(this.locked);
     });
-    document.addEventListener('pointerlockerror', () => this.failed());
+    document.addEventListener('pointerlockerror', () => { if (!this.lockPromise && this.lockPending) this.failed(); });
   }
   failed(err) {
     // после Esc Chrome секунду не даёт снова захватить — это не повод сдаваться
+    this.lockPending = false;
     this.lockFails++;
     const hard = err && (err.name === 'WrongDocumentError' || err.name === 'NotSupportedError');
     if (!this.everLocked && (hard || this.lockFails >= 3)) this.free = true;
@@ -108,13 +110,23 @@ class Input {
   // вызывать из обработчика клика/кнопки (жест пользователя)
   lock(el) {
     this.active = true;
-    if (this.locked || !el.requestPointerLock || this.free) return;
-    const plain = () => { try { const r = el.requestPointerLock(); if (r && r.catch) r.catch((e) => this.failed(e)); } catch (e) { this.failed(e); } };
-    try {
-      const r = el.requestPointerLock({ unadjustedMovement: true });
-      // unadjustedMovement поддерживается не везде — тогда обычный захват
-      if (r && r.catch) r.catch((e) => { if (e && e.name === 'NotSupportedError') plain(); else this.failed(e); });
-    } catch (e) { plain(); }
+    if (!el.requestPointerLock) { this.free = true; return; }
+    if (document.pointerLockElement === el || this.lockPending || this.free) return;
+    this.lockPending = true;
+    const request = raw => {
+      const fail = err => {
+        if (raw && err?.name === 'NotSupportedError' && this.active) request(false);
+        else this.failed(err);
+      };
+      try {
+        const result = raw ? el.requestPointerLock({ unadjustedMovement: true }) : el.requestPointerLock();
+        this.lockPromise = !!result?.catch;
+        result?.catch(fail);
+      } catch (err) {
+        if (raw) request(false); else this.failed(err);
+      }
+    };
+    request(true);
   }
   unlock() { this.active = false; if (document.exitPointerLock && (this.locked || document.pointerLockElement)) document.exitPointerLock(); }
   needsClick() { return this.active && !this.locked && !this.free; }

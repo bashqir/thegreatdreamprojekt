@@ -126,12 +126,12 @@ function hideMenu() { if (globe) globe.stop(); $('ticker').style.display = 'none
 const TQ = new URLSearchParams(location.search);
 if (TQ.get('test') && ZONES[TQ.get('zone')]) W.test = TQ.get('test') === 'floor' ? { floor: TQ.get('name') } : { room: TQ.get('name'), as: TQ.get('as') || '' };
 initTitle(() => {
+  if (!TQ.has('cuted')) input.lock($('gl')); // fullscreen consumes the start gesture
   if (SET.fs !== false && !W.test && !TQ.has('cuted')) setFS(true);   // клик по заставке — жест игрока, полный экран разрешён
   audio.init(); audio.resume(); applySet(); music.init(audio);
   // радио в депо — только когда есть ток (Генераторная 1-го уровня); до того в Убежище тихо
   music.gate = (k) => k !== 'menu' || !(W.run && W.run.hub) || modLv(loadRaid(), 'gen') >= 1;
   if (W.test) {
-    input.lock($('gl'));
     scr(null);   // экран меню в разметке открыт по умолчанию — в тесте его текст висел поверх игры
     hideMenu(); hud.show(true); newRun([TQ.get('zone')]); hud.buffs(); setMode('play'); applySet();
     return;
@@ -1001,8 +1001,17 @@ $('bQuit').onclick = () => { if (W.run && W.run.hub) { location.reload(); return
 function pause() { if (W.mode !== 'play') return; setMode('pause'); $('bQuit').textContent = W.run && W.run.hub ? 'На заставку' : W.run?.tutorial ? 'Пропустить пролог' : 'Сдаться'; scr('pauseScr'); input.unlock(); }
 function resume() { scr(null); setMode('play'); input.lock($('gl')); audio.resume(); }
 input.onLock = (locked) => { if (!locked && W.mode === 'play') pause(); };
-$('gl').addEventListener('click', () => { if (W.mode === 'play' && !input.locked) input.lock($('gl')); });
-$('hud').addEventListener('click', () => { if (W.mode === 'play' && !input.locked) input.lock($('gl')); });
+// After Esc or a focus loss the browser may require another trusted gesture.
+addEventListener('mousedown', e => {
+  if (W.mode !== 'play' || !input.needsClick() || document.pointerLockElement) return;
+  if (e.target !== $('gl') && !$('hud').contains(e.target) && e.target !== $('clickhint')) return;
+  e.stopImmediatePropagation(); // recapture must not fire the equipped weapon
+  input.lock($('gl'));
+}, true);
+addEventListener('keydown', e => {
+  if (W.mode === 'play' && input.needsClick() && !e.repeat && !e.altKey && !e.ctrlKey &&
+      ['up','down','left','right'].some(k=>input.matches(k,e.code))) input.lock($('gl'));
+}, true);
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && W.mode === 'pause') resume(); else if (e.code === 'Escape' && W.mode === 'hubui' && (stEl.classList.contains('on') || trEl.classList.contains('on'))) { if (trEl.classList.contains('on')) trBye(trCur); backToHub(trEl.classList.contains('on')); } });
 
 // отладка: профиль кадра (W.prof = {} в консоли или F9) — средние по частям и 20 худших кадров с разбивкой
