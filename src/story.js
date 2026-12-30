@@ -178,7 +178,7 @@ function say(who, text, o = {}) {
         res();
       };
       const timer = o.trackTimed?null:globalThis.setTimeout(finish, o.autoSec * 1000);
-      cine.next = () => { n = text.length; done = true; globalThis.clearInterval(tick); draw(); };
+      cine.next = () => { n = text.length; done = true; globalThis.clearInterval(tick); if(npc?.takano)npc.speakVowel?.(null); draw(); };
       cine.skipNow = finish;
       return;
     }
@@ -669,7 +669,12 @@ W.hooks.storyBossSpawn = (b) => {
     else if(id==='club_brawl'||id==='club_rematch'){
       if(id==='club_rematch')b.def.nm='Хангаку';
       const desk=W.room.props.find(o=>o.id==='club_dj_booth');
-      if(desk) W.room.cutFrame.a=desk.rot;
+      // On the open floor, frame the conversation along the actual approach.
+      // In tight corners or upstairs use the authored stage blocking.
+      if(desk && (Math.abs(b.pos.x)>4.8 || Math.abs(b.pos.z)>4.8 || b.pos.y>1.2)){
+        W.room.cutFrame={ox:desk.x+Math.sin(desk.rot)*6.4,oz:desk.z+Math.cos(desk.rot)*6.4,a:desk.rot};
+        b.pos.y=(W.room.props.find(o=>o.id==='club_dancefloor')?.y??.30)+.03;
+      }
       b.clubIntro=true;
     }
   }
@@ -904,7 +909,11 @@ export async function playCut(id, o = {}) {
     cine.trackClock=null;
   }
   if(rematch&&!o.editor){audio.syn('clank',{vol:.9});music.brawl(false);}
-  if(brawl){W.boss.clubIntro=false;W.boss.def.nm='Хангаку';W.boss.speakVowel?.(null);}
+  if(brawl){
+    const b=W.boss;
+    b.clubIntro=false;b.def.nm='Хангаку';b.speakVowel?.(null);
+    if(b.ch)W.phys.placeCharacter(b.ch,b.pos.x,b.pos.y+b.height/2,b.pos.z);
+  }
   stage?.dispose();
   cutUncast(K);
   if(intro){

@@ -33,6 +33,25 @@ function neon(map,phase){
   };
   return m;
 }
+// CityRig Helmet: the chin is split along the centre, with mirrored UV islands.
+function mouthFrame(base,wide){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(base.image,0,0);
+  const rows=wide?[6,5,4,3,2]:[5,4,3];
+  rows.forEach((width,i)=>{
+    ctx.fillStyle=i===0?'#52394f':i===rows.length-1?'#80526a':'#321f37';
+    ctx.fillRect(3,141+i,width,1);
+    ctx.fillRect(156-width,149+i,width,1);
+  });
+  // Texture.clone shares its Source. Keep the original closed face untouched.
+  const frame=base.clone();
+  frame.source=new T.Source(canvas);
+  frame.needsUpdate=true;
+  return frame;
+}
+
 export class CityWing {
   constructor(b,source){
     this.b=b;this.t=this.stride=this.walk=0;
@@ -48,6 +67,17 @@ export class CityWing {
       if(o.isMesh&&o.material.name==='Neon'){
         this.light=o.material=neon(o.material.map,this.phase);o.renderOrder=2;
       }else if(o.isMesh){
+        if(o.material.name==='Helmet' && o.material.map?.image?.width===256){
+          const face=this.faceMaterial=o.material=patchMaterial(o.material.clone());
+          const closed=face.map;
+          this.mouthFrames=[mouthFrame(closed,false),mouthFrame(closed,true)];
+          b.speakVowel=vowel=>{
+            clearTimeout(this.mouthTimer);
+            face.map=face.emissiveMap=vowel?this.mouthFrames[vowel==='EI'?0:1]:closed;
+            // Voice cues are at least 84 ms apart. Close even without a next cue.
+            if(vowel)this.mouthTimer=setTimeout(()=>b.speakVowel(null),65);
+          };
+        }
         o.material.emissiveMap=o.material.map;
         o.material.emissive.setHex(0xffffff);
         o.material.emissiveIntensity=.85;
@@ -118,6 +148,13 @@ export class CityWing {
     W.room.group.add(trail.mesh);
   }
   dispose(){
+    if(this.mouthFrames){
+      this.b.speakVowel(null);
+      delete this.b.speakVowel;
+      for(const frame of this.mouthFrames)frame.dispose();
+      this.faceMaterial.dispose();
+      this.mouthFrames=null;
+    }
     this.light.dispose();
     for(const r of this.ribbons){
       r.mesh.removeFromParent();r.mesh.geometry.dispose();r.mesh.material.dispose();

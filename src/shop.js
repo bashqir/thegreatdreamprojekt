@@ -1,3 +1,5 @@
+import { dressGuest } from './club-style.js';
+import { buildProp } from './props.js';
 import { dressHangaku, barSpot } from './hangaku-face.js';
 // Продавцы-андроиды за прилавком: Рябь, Искра, Эхо. Диалог с наездом камеры на лицо,
 // 3+ лота (больше — с «Барыгой»/«Коллекционером»), пополнение патронов и аптечек, лот со случайной модификацией.
@@ -45,24 +47,57 @@ const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x < 0.5 ? 4 * x * 
 
 // ---------------------------------------------------------------- продавец в комнате
 import { npcFloor } from './npc-floor.js';
+function sellerDef(v){
+  const def=vdef(v.anonymous?(v.kind==='wshop'?'Cinder':'Ripple'):v.model);
+  if(!v.anonymous)return def;
+  return {...def,nm:v.kind==='wshop'?'Торговец оружием':'Торговец',role:'',pitch:v.pitch};
+}
+function seatSeller(v,room){
+  const {rig,group:g,pos}=v;
+  if(!rig.actions.Sit)return;
+  const seat=buildProp('stool');
+  if(!seat)return;
+  seat.position.copy(pos);seat.rotation.y=v.rot;
+  room.group.add(seat);
+  const height=new THREE.Box3().setFromObject(seat).max.y;
+  v.act='sit';
+  rig.w.Sit=1;rig.w.Idle=0;
+  rig.locomotion(0,0,0,0,{pose:'Sit'});
+  rig.update(0);v.life.snap();v.life.workW=1;
+  g.updateMatrixWorld(true);
+  g.position.y=height-supportHeight(v);
+  g.updateMatrixWorld(true);
+}
+
 export function spawnVendor(room) {
   const sp = room.vendorSpot; if (!sp) return null;
-  const rng = makeRng((room.cell.seed >>> 0) + 17);
+
   const res = (W.run && W.run.meta && W.run.meta.res) || {};
   // жильцы ждут в одной зоне (решение автора 2026-11-25): Латка — за прилавком лавки только в Городе, Фитиль — у оружейного
   // прилавка только на Шоссе; пока их не позвали, они там всегда (лавка на этаже одна и есть всегда — game.js oneLavka)
   const zid = W.zoneId;
   const resHere = sp.kind !== 'wshop' && zid === 'town' && !res.patch && ASSETS.residents.Patch ? 'Patch' : null;
   const wickHere = sp.kind === 'wshop' && zid === 'highway' && !res.wick && ASSETS.residents.Wick;
-  const model = sp.model || (sp.kind === 'wshop' ? (wickHere ? 'Wick' : 'Cinder') : resHere || (rng() < 0.5 ? 'Ripple' : 'Echo'));
+  const identity = sp.model || resHere || (wickHere ? 'Wick' : null);
+  // Story appointments and explicit casts keep their model and recruitment key.
+  const anonymous=!identity;
+  const appearance=makeRng(room.cell.seed ^ (sp.kind==='wshop'?0x71d903:0x42c537));
+  const body=appearance()<.5?'Luna':'Gvozd';
+  const model=identity || (ASSETS.residents[body]?body:sp.kind==='wshop'?'Cinder':'Ripple');
   const asset = ASSETS.enemies[model] || ASSETS.residents[model]; if (!asset) return null;
   const rig = new Rig(asset, { ownMaterials: true });
-  let face = null; try { if (ASSETS.residents[model]) face = attachDialogueFace(rig.root); } catch (e) { face = null; }
+  if(anonymous) dressGuest(rig,model,Math.floor(appearance()*4294967296),true);
+  let face = null; try { if (!anonymous && ASSETS.residents[model]) face = attachDialogueFace(rig.root); } catch (e) { face = null; }
   const y = npcFloor(room, sp.x, sp.z, sp.y);
   const g = new THREE.Group(); g.position.set(sp.x, y, sp.z); g.rotation.y = sp.rot; g.add(rig.root);
   room.group.add(g);
-  const v = { model, def: vdef(model), rig, face, group: g, pos: g.position.clone(), rot: sp.rot, kind: sp.kind, talk: 0 };
-  g.updateMatrixWorld(true); v.life = new Life(rig, { role: model === 'Wick' ? 'wick' : model === 'Patch' ? 'patch' : 'any' }); v.life.role = { ...v.life.role, work: null };
+  const v = { model, anonymous, rig, face, group: g, pos: g.position.clone(), rot: sp.rot, kind: sp.kind, talk: 0 };
+  if(anonymous){v.pitch=(body==='Luna'?1.18:.86)+appearance()*.16;}
+  v.def=sellerDef(v);
+  g.updateMatrixWorld(true);
+  v.life=new Life(rig,{role:anonymous?'stool':model==='Wick'?'wick':model==='Patch'?'patch':'any'});
+  if(anonymous)seatSeller(v,room);
+  if(!v.act)v.life.role={...v.life.role,work:null};
   room.vendor = v;
   return v;
 }
@@ -200,9 +235,9 @@ export function updateVendor(dt) {
   updateResidents(dt); updateCrowd(dt);
   const v = W.room?.vendor; if (!v) return;
   v.talk -= dt;
-  v.rig.locomotion(dt, 0, 0, 0, { pose: v.talk > 0 && v.rig.actions.Talk ? 'Talk' : undefined });
+  v.rig.locomotion(dt, 0, 0, 0, { pose: v.act==='sit'?'Sit':v.talk > 0 && v.rig.actions.Talk ? 'Talk' : undefined });
   v.rig.update(dt);
-  if (v.life) v.life.update(dt, { talking: v.talk > 0, listening: !!shop, near: W.player ? W.player.pos.distanceTo(v.pos) : 99, work: false });
+  if (v.life) v.life.update(dt, { talking: v.talk > 0, listening: !!shop, near: W.player ? W.player.pos.distanceTo(v.pos) : 99, work: v.act==='sit', keepSeat: v.act==='sit' });
   if (v.face) { v.face.update(dt); if (v.talk <= 0 && v._mouth) { v._mouth = false; v.face.setMouth('rest'); } }
   const p = W.player;
   if (p && (shop || p.pos.distanceTo(v.pos) < 7)) v.rig.headLook(shop ? W.camera.position : p.headPos(), 0.75, 0.9);
@@ -261,7 +296,7 @@ export const shopOpen = () => !!shop;
 export function openShop(v = W.room?.vendor) {
   if (!v || shop) return;
   const cam = W.camera;
-  v.def = vdef(v.model);   // имя, цвет и голос могли поменять в редакторе
+  v.def = sellerDef(v);   // имя, цвет и голос могли поменять в редакторе
   shop = { v, t: 0, from: { p: cam.position.clone(), q: cam.quaternion.clone() }, closing: false, typing: null, hidden: [], camDist: 0, dlg: null, node: null, said: null };
   if (v.rig) v.rig.update(0); clearView();
   if (v.machine && W.player) { W.player.group.visible = false; if (W.player.gunObj) W.player.gunObj.visible = false; }   // у автомата Санко стоит вплотную — в кадре её нет

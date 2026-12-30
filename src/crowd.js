@@ -13,6 +13,7 @@ import { ASSETS } from './assets.js';
 import { Rig } from './character.js';
 import { npcFloor } from './npc-floor.js';
 import { spawnDJ, danceDJ } from './club-dj.js';
+import { dressGuest } from './club-style.js';
 import { Life } from './life.js';
 import { CLUB } from './club.js';
 import { attachDialogueFace } from './dialogue-faces.js';
@@ -118,11 +119,16 @@ export function surfNear(room, x, y, z) {
 const seatKind = (sp) => sp.seatKind || ((sp.seat ?? 0.45) <= 0.42 ? 'pouf' : (sp.seat ?? 0.45) >= 0.65 ? 'stool' : 'chair');
 // sp: { x, y, z, rot, model, act, seat (высота сиденья над полом, для sit), seatKind, surf }
 function spawnPatron(room, sp, rng) {
-  const avail = PATRON_MODELS.filter(assetOf);
+  const pool = PATRON_MODELS.filter(assetOf);
+  // Keep the entire old cast alongside the two modular bodies.
+  const modular = pool.filter(m => m === 'Luna' || m === 'Gvozd');
+  const avail = room.club ? pool.concat(modular, modular, modular) : pool;
   const model = sp.model && assetOf(sp.model) ? sp.model : avail[Math.floor(rng() * avail.length)];
   const asset = assetOf(model); if (!asset) return null;
   const rig = new Rig(asset, { ownMaterials: true });
-  tint(rig, Math.floor(rng() * 5));
+  const roll = rng(), look = sp.look ?? Math.floor(roll * 4294967296);
+  if (room.club || model === 'Gvozd') dressGuest(rig,model,look,!room.club);
+  else tint(rig, Math.floor(roll * 5));
   const g = new THREE.Group(), act = PATRON_ACTS[sp.act] ? sp.act : 'stand';
   const floor = sp.furniture ? sp.y : npcFloor(room, sp.x, sp.z, sp.y);
   const y0 = floor + (act === 'sit' ? (sp.seat ?? 0.45) : 0);
@@ -131,7 +137,7 @@ function spawnPatron(room, sp, rng) {
   g.updateMatrixWorld(true);
   const role = act === 'dance' ? 'dancer' : act === 'bar' ? 'leaner' : act === 'sit' ? seatKind(sp) : 'patron';
   const v = { model, rig, group: g, act, pos: new THREE.Vector3(sp.x, floor, sp.z), rot: sp.rot || 0, y0, talk: 0, talkT: 1 + rng() * 4, mate: null, life: new Life(rig, { role }) };
-  if(room.club)v.spot={...sp,model};
+  if(room.club)v.spot={...sp,model,look};
   v.seatProp=sp.seatProp;v.furniture=sp.furniture; v.pairId=sp.pairId; v.life.lounge=role==="chair" && !!sp.furniture;
   if (role === 'leaner' || role === 'stool') v.life.surf = sp.surf ?? surfNear(room, sp.x, floor, sp.z);
   if (act === 'sit' && rig.actions.Sit) { rig.w.Sit = 1; rig.w.Idle = 0; }
@@ -595,8 +601,9 @@ function leaveClub(room,v){
   if(v.mate){v.mate.mate=null;v.mate.chat=null;}
   v.group.removeFromParent();
   v.rig.dispose();
-  // Each patron owns the material clones. The textures and geometry are shared.
+  // Each patron owns the material clones. Only the assembled outfit belongs to the guest.
   v.rig.root.traverse(o=>{
+    if(o.geometry?.name==='Insomnia')o.geometry.dispose();
     if(o.isMesh)for(const m of [].concat(o.material))m.dispose();
   });
 }

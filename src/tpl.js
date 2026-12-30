@@ -558,6 +558,17 @@ export function doorWants(c, floor) {
 // Заготовки редактора, включая сохранённые версии встроенных планировок,
 // выбираются до планирования генератором. Веса действуют только между картами.
 export function pickRoomTpl(c, zoneId, rng, floor = null, lay = null, alternatives = null) {
+  if(zoneId==='town' && c.type==='point' && c.pointId==='club'){
+    const club=roomTpl(zoneId,'gen_club');
+    if(!club || club.on===false)return null;
+    const fits=doorFits(club,c);
+    if(fits.length)return {t:club,k:fits[Math.floor(rng()*fits.length)]};
+    // A four-way junction needs a service entrance beside the stage.
+    // Keep the editor template immutable, including on subsequent floors.
+    const doorCfg=[...(club.doorCfg||[])];
+    doorCfg[0]={open:'neon',off:13.6};
+    return {t:{...club,doors:[true,true,true,true],doorCfg},k:0};
+  }
   if (c.tplName) {
     if (lay) return null;
     const t = roomTpl(zoneId, c.tplName); if (!t) return null;

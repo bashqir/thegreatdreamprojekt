@@ -1222,6 +1222,9 @@ export function planCell(c, zoneId, rng = makeRng((c.seed >>> 0) + 4242)) {
   if (c.big && Z.big && zoneId !== 'port') name = null;
   if (name && c.noLay && c.noLay.includes(name)) name = null;
   if (c.forceLay && BY_NAME[zoneId + ':' + c.forceLay]) name = c.forceLay;
+  if(zoneId==='town' && c.type==='point' && c.pointId==='club'){
+    name='club';c.w=Math.max(35,c.w);c.d=Math.max(35,c.d);
+  }
   let fn = name && BY_NAME[zoneId + ':' + name];
   if (!fn) {
     let pool = (Z[kind] || Z.normal).slice();

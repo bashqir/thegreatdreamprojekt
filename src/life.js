@@ -121,7 +121,7 @@ export class Life {
     // s.dance — танцевать вместо своей работы (Санко в клубе). Пока вес спадает, доигрывается прежнее занятие
     const want = s.dance ? 'dance' : this.role.work; if (want) this.kindNow = want;
     const kind = this.kindNow;
-    const canWork = !!want && s.work !== false && !s.cower && !s.talking && !s.listening && ((s.near ?? 99) > 2.6 || LOOSE.has(want));
+    const canWork = !!want && s.work !== false && !s.cower && (s.keepSeat || (!s.talking && !s.listening)) && ((s.near ?? 99) > 2.6 || LOOSE.has(want));
     this.workT -= dt; if (this.workT <= 0 && !(kind === 'bar' && this.workOn && t % 11 >= 6)) { this.workOn = !this.workOn; this.workT = this.workOn ? 10 + Math.random() * 9 : 3 + Math.random() * 3; }
     // танцуют без перерывов. Вес работы растёт и спадает с постоянной скоростью, а в позу идёт по S-кривой:
     // экспонента срывала руки с места в первый же кадр (замер 2026-12-09: скачок кисти 1 см за кадр)

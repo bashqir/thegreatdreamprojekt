@@ -49,6 +49,50 @@ export class Brawl {
   constructor(b){
     this.b=b;this.turn=0;this.kind=0;this.t=0;this.mode='open';this.skip=new Set();
   }
+  // Before the encounter she is a visitor. Only a clear sight line starts dialogue.
+  search(dt){
+    const b=this.b,p=W.player;
+    if(!this.seek)this.seek={wait:6,distance:0,scan:0,check:0,turn:1};
+    const s=this.seek;
+    b.vel.set(0,0,0);
+    if((s.wait-=dt)>0){b.animate(dt);return false;}
+    const dist=b.pos.distanceTo(p.pos);
+    if((s.check-=dt)<=0){
+      s.check=.12;
+      const bearing=Math.atan2(p.pos.x-b.pos.x,p.pos.z-b.pos.z);
+      const facing=Math.cos(bearing-b.yaw-(s.look||0));
+      s.sees=(dist<3.6 || facing>.12) && W.phys.los(b.chestPos(),p.headPos(),GROUPS.rayStatic);
+      if(s.sees){
+        s.last=p.pos.clone();s.scan=0;s.distance=0;
+        if(dist<3.45 && Math.abs(p.pos.y-b.pos.y)<.8){
+          b.face(p.pos,dt,20);this.path=null;this.route=0;
+          return true;
+        }
+      }
+    }
+    const before=b.pos.clone();
+    if(s.scan>0){
+      s.scan-=dt;
+      s.look=s.turn*Math.sin((1-s.scan/1.85)*Math.PI*2)*1.12;
+      b.yaw+=s.look*dt*.8;
+    }else{
+      // Follow the last sighting or check the part of the room where footsteps came from.
+      if(!s.target || s.sees){
+        s.target=s.last || p.pos.clone();
+        if(!s.sees)this.route=0;
+      }
+      s.look=s.sees?0:.46*Math.sin(s.distance*1.35);
+      this.chase(s.target,dt,s.sees?2.45:1.55);
+      if(!s.sees && (s.distance>=5.6 || b.pos.distanceTo(s.target)<1 || b.stuck>.55)){
+        s.scan=1.85;s.turn*=-1;s.distance=0;s.target=s.last=null;
+        b.vel.set(0,0,0);
+      }
+    }
+    b.integrate(dt);s.distance+=before.distanceTo(b.pos);b.animate(dt);
+    const a=b.yaw+s.look;
+    b.rig?.headLook(s.sees?p.headPos():V(b.pos.x+Math.sin(a)*3,b.pos.y+1.5,b.pos.z+Math.cos(a)*3),.95,1.15);
+    return false;
+  }
   finish(){
     if(this.item)drop(this.item);
     this.item=null;

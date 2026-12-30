@@ -256,7 +256,7 @@ function placePoint(floor, zid, atStart) {
 function pointRoom(room) {
   const s = room.point; if (!s || W.run.tutorial) return false;
   if (!W.test) { const mm = loadRaid(); if (findPoint(mm, s)) { saveRaid(mm); W.run.meta = mm; if (!s.trial) hud.toast(`Новая точка высадки: ${s.nm}`, 5000); } }
-  const done = room.cell.trialWon || (!W.test && trialDone(W.run.meta, s));
+  const done = pointWon();
   if (s.trial?.kind === 'parking') {
     const meter = room.interact.find(p => p.def.interact === 'parking');
     if (meter) meter.used = done;
@@ -271,6 +271,7 @@ function pointRoom(room) {
 // служебный ход из точки высадки открыт, когда её дилемма решена
 function pointWon() {
   const R = W.room, s = R && R.point; if (!s) return false;
+  if (s.id==='club' && W.run.meta?.story?.flags?.replayHangaku) return false;
   return !s.trial || !!R.cell.trialWon || (!W.test && trialDone(W.run.meta, s));
 }
 
@@ -865,6 +866,14 @@ function spawnBoss(room, forced = null) {
       W.phys.placeCharacter(b.ch,b.pos.x,b.pos.y+b.height/2,b.pos.z);
     }
   }
+  if(id==='club_free' && room.point?.id==='club'){
+    b.yaw=room.props.find(o=>o.id==='club_dj_booth')?.rot||0;
+    room.searchingHangaku=b;
+    return;
+  }
+  beginBoss(b);
+}
+function beginBoss(b){
   W.enemies.push(b); W.boss = b;
   emit('storyBossSpawn', b);   // система координат арены для катсцен и катсцена «перед боем»
   hud.toast(`${b.def.mini ? '⚔' : '☠'} ${b.def.nm}`, 3000);
@@ -1072,7 +1081,7 @@ function transition(fn) {
 }
 // ---------------------------------------------------------------- бой: зачистка, награды
 function checkClear() {
-  const R = W.room; if (!R || !R.locked || R.dream) return;
+  const R = W.room; if (!R || !R.locked || R.dream || R.searchingHangaku) return;
   if (W.enemies.some((e) => !e.dead && !e.removed && !(e.type==='turret'&&(W.floor.offline||W.room.cell.state.offline)))) return;
   if (R.arrivePending > 0) return;   // ещё летят или вылезают
   const c = R.cell;
@@ -1457,7 +1466,13 @@ function wireHooks() {
     R.cell.trialWon = true;
     if (W.test) { hud.toast(`Точка высадки: ${s.nm} (тест, не сохраняется)`, 4000); return; }
     const mm = loadRaid();
-    if(b.id==='club_free'&&mm.story?.flags)delete mm.story.flags.hangaku_rematch;
+    if(b.id==='club_free'&&mm.story?.flags){
+      const flags=mm.story.flags;
+      const replay=flags.replayHangaku || flags.hangaku_rematch;
+      delete flags.hangaku_rematch;
+      delete flags.replayHangaku;
+      if(replay && trialDone(mm,s)){saveRaid(mm);W.run.meta=mm;}
+    }
     if (winPoint(mm, s)) { saveRaid(mm); W.run.meta = mm; hud.toast(`Новая точка высадки: ${s.nm}`, 5000); }
   };
   H.playerHurt = (d) => { if (W.run) W.run.dmgTaken = (W.run.dmgTaken || 0) + d; };
@@ -1646,6 +1661,11 @@ export function update(dt) {
   // после боя (катсцена спасения) комната «спокойна»: запоздалые волны по таймерам сразу убираются
   if (W.room && W.room.calm && W.enemies.length) W.hooks.clearFight();
   for (let i = W.enemies.length - 1; i >= 0; i--) { const e = W.enemies[i]; e.update(sdt); if (e.removed) W.enemies.splice(i, 1); }
+  const guest=W.room.searchingHangaku;
+  if(guest && W.mode==='play' && guest.brawl.search(sdt)){
+    W.room.searchingHangaku=null;
+    beginBoss(guest);
+  }
   pm('enemies'); updateOffice(sdt); updateGimmicks(sdt); pm('gimmicks');
   updateProjectiles(sdt); pm('projectiles');
   for (let i = W.hazards.length - 1; i >= 0; i--) { const h = W.hazards[i]; h.update(sdt); if (h.done) { h.dispose && h.dispose(); W.hazards.splice(i, 1); } }

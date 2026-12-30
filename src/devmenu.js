@@ -86,6 +86,23 @@ const ACTS = {
     s.intro = 'done'; s.q.gen = 'active'; s.q.debt = 'active'; s.debt = DEBT; m.money += GEN_GIFT.money; give(m, GEN_GIFT.items);
   }, 'Вступление пропущено: как после разговора с Шустрилой'),
   // ---- ресурсы
+  resetEncounters: () => {
+    const reset = m => {
+      const story = m.story ||= {};
+      const flags = story.flags ||= {};
+      delete flags.hangaku_rematch;
+      flags.replayHangaku = true;
+      story.cutsSeen = (story.cutsSeen || []).filter(id =>
+        !['club_brawl','club_rematch','club_after'].includes(id));
+    };
+    const m = loadRaid();
+    reset(m);
+    saveRaid(m);
+    if (W.run?.meta) reset(W.run.meta);
+    for (const cell of W.floor?.cells?.values() || [])
+      if (cell.pointId === 'club') delete cell.trialWon;
+    say('При следующем входе в INSOMNIA Хангаку встретит тебя впервые. Высадка сохранена.');
+  },
   resetBossIntro: () => {
     const m = loadRaid();
     const seen = m.story?.cutsSeen || [];
@@ -158,6 +175,7 @@ function render() {
     ${b('docLead', 'Открыть «Найди Дока»')}${b('fail', 'Засчитать проваленный рейд')}${b('debt', 'Закрыть долг Шустриле')}
     <h3>Рейд</h3>
     ${b('resetBossIntro', 'Сбросить встречу с боссом')}
+    ${b('resetEncounters', 'Сбросить уникальные встречи')}
     ${b('god', W.god ? 'Бессмертие: вкл' : 'Бессмертие: выкл')}
     ${inRaid ? b('kill', 'Убить всех в комнате') + b('heal', 'Здоровье и патроны') + b('map', 'Открыть карту') + b('boss', 'К боссу') : '<div class="small">Остальное — в рейде</div>'}
     <div class="note">${note}</div>`;

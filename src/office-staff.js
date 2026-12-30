@@ -1,5 +1,7 @@
 // Варианты двух клубных моделей. Номера граней относятся к assets/npc, исходные
 // геометрия, текстуры и материалы остаются у посетителей клуба.
+import { maleEars } from './club-hair.js';
+import { paintMaleFace } from './club-face.js';
 import * as T from 'three';
 import { ASSETS } from './assets.js';
 import { Rig } from './character.js';
@@ -49,7 +51,9 @@ function paint(src, luna, panic) {
     rect(col,x,135,2,82);rect('#e3d3b5',x,151+Math.floor(k*14),2,7);
     rect('#907a61',x,200+Math.floor(k*12),2,9);
   }
-  if(panic){
+  if(!luna){
+    g.save();g.translate(18,222);paintMaleFace(g,1,panic);g.restore();
+  }else if(panic){
     const dark='#332536';
     // Растушёвка до цвета щеки конкретной модели, без прямоугольной заплатки.
     function blend(cx,cy,w,h) {
@@ -89,14 +93,13 @@ function tailor(mesh,luna) {
     const f=i/3;
     // Пучки, ремень сумки, ремонтная накладка, карманы и инструменты.
     if(luna ? (f>=785&&f<847)||f>=883 :
-      (f>=294&&f<478)||(f>=520&&f<580)||(f>=738&&f<798)||f>=1584)continue;
+      (f>=294&&f<478)||(f>=520&&f<580)||(f>=738&&f<798)||f>=1506)continue;
     kept.push(i,i+1,i+2);
     if(f<168)continue;
     if(f>=(luna?764:1448)){
       for(let j=i;j<i+3;j++){
         // У мужской стрижки боковые грани ссылались на одноцветный тёмный шов.
         if(uv.getX(j)*512<151)uv.setXY(j,(188+250*p.getX(j))/512,(200-430*(p.getY(j)-1.4))/512);
-        if(!luna&&f>=1532) p.setX(j,p.getX(j)*.93);
         if(luna&&f>=847&&f<871&&p.getY(j)<1.43)p.setY(j,p.getY(j)+.009);
       }
       continue;
@@ -111,6 +114,16 @@ function tailor(mesh,luna) {
         const row=hand||y<.17?478:y<.865?417:315;
         uv.setXY(j,(collar?470:350+x*200)/512,(collar?290:row+12*Math.sin(20*y))/512);
       }
+    }
+  }
+  if(!luna){
+    // Reuse the discarded temple blocks' vertex space in the office mesh.
+    const ears=maleEars(geo),base=1506*3;
+    for(let i=0;i<ears.attributes.position.count;i++){
+      for(const key of ['position','normal','skinIndex','skinWeight'])
+        geo.attributes[key].copyAt(base+i,ears.attributes[key],i);
+      uv.setXY(base+i,(18+ears.attributes.uv.getX(i)*128)/512,(222+ears.attributes.uv.getY(i)*128)/512);
+      kept.push(base+i);
     }
   }
   geo.setIndex(kept);geo.userData.shared=true;
